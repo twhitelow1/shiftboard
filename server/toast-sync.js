@@ -5,6 +5,7 @@
 import { addDays, todayStr, daysBetween } from '../core/time.js';
 import { applyDay, applyLists, integration, saveIntegration } from '../core/toast.js';
 import { createToastClient, ToastError } from './toast.js';
+import { applyToastItems, inventoryInUse } from '../core/inventory.js';
 
 export const MAX_RANGE_DAYS = 92;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -57,7 +58,12 @@ export async function runToastSync({ db, env = process.env, client, from, to, re
       if (out.done.length && elapsed + Math.max(slowest, 1500) > budgetMs) { out.next = date; break; }
       const t0 = clock();
       const [orders, entries] = await Promise.all([client.orders(date), client.timeEntries(date)]);
-      const result = await db.run((store) => applyDay(store, { date, orders, entries, replaceManual, timeZone, at: stamp() }), { write: true });
+      const result = await db.run((store) => {
+        const r = applyDay(store, { date, orders, entries, replaceManual, timeZone, at: stamp() });
+        // Inventory control: the same orders' item mix (checks → selections), when it's in use and not turned off. No extra Toast calls.
+        if (inventoryInUse(store) && String(env.TOAST_ITEM_MIX || '').toLowerCase() !== 'off') r.items = applyToastItems(store, { date, orders }).items;
+        return r;
+      }, { write: true });
       out.done.push(result);
       slowest = Math.max(slowest, clock() - t0);
     }

@@ -21,11 +21,12 @@ import calendar from './calendar.js'; // import from a calendar page (core/calen
 import recipes from './recipes.js'; // recipes and cocktail batches, read-only (core/recipes.js)
 import staffReviews from './staff-reviews.js'; // staff performance reviews, managers only (core/perf-reviews.js); drafts, never finalizes
 import schedulePlan from './schedule-plan.js'; // Draft with AI: the week's pars, drafts, applying one (core/schedule-plan.js, server/schedule-ai/)
+import inventory from './inventory.js'; // inventory control, a plan add-on (core/inventory.js): reads, and two preview + confirm writes
 
 // The Feedback box (core/feedback.js) has no tools, on purpose: people write to it anonymously, and its entries and
 // replies stay inside ShiftBoard's own screens. Neither the Claude connector nor Ask ShiftBoard reads, sends or
 // summarizes them (no AI processing of entries in this version). Don't add feedback tools without a privacy review.
-const FEATURE_TOOLS = [me, schedule, requests, eightySix, stock, training, recipes, events, programming, ratings, staffReviews, calendar, team, importTools, schedulePlan];
+const FEATURE_TOOLS = [me, schedule, requests, eightySix, stock, training, recipes, events, programming, ratings, staffReviews, calendar, team, importTools, schedulePlan, inventory];
 
 export const TOOLS = Object.freeze(FEATURE_TOOLS.flat());
 

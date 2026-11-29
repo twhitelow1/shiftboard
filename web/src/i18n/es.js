@@ -28,6 +28,7 @@ import shiftPaste from './es-shiftpaste.js'; // copy & paste a shift on the sche
 import sheetEdit from './es-sheetedit.js'; // typing on the sheet, other rooms on the main row, room codes, note color
 import conflicts from './es-conflicts.js'; // blocked days on the schedule and the person panel
 import aiDraft, { roles as aiDraftRoles, scheduleLog as aiDraftLog } from './es-aidraft.js'; // Draft with AI: the week's pars, rules, previews, the schedule's banner
+import inventory, { roles as inventoryRoles, claude as inventoryClaude } from './es-inventory.js'; // Inventory control (an add-on)
 const catalog = {
   lang: {
     change: 'Cambiar idioma',
@@ -2348,6 +2349,7 @@ const catalog = {
   ...aiDraft,
   ...ratings,
   ...staffReviews,
+  ...inventory,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows
@@ -2368,5 +2370,7 @@ Object.assign(catalog.claude, staffReviewsClaude); // the connector's consent li
 Object.assign(catalog.scheduleLog, quickShiftLog); // Schedule log: the Days off group
 Object.assign(catalog.roles, aiDraftRoles); // Roles & features: Draft with AI
 Object.assign(catalog.scheduleLog, aiDraftLog); // Schedule log: the AI drafts group and "via AI draft"
+Object.assign(catalog.roles, inventoryRoles); // Roles & features: Inventory control
+Object.assign(catalog.claude, inventoryClaude); // the connector's consent line for the inventory tools
 
 export default catalog;
