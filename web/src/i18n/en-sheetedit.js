@@ -1,0 +1,33 @@
+// Typing on the sheet (pages/SheetEdit.jsx, core/cell-entry.js), shifts from other rooms on a person's main row, room
+// short codes and a note's color. es-sheetedit.js has the same keys. Spread into en.js.
+export default {
+  sheetEdit: {
+    inputLabel: 'Type a shift: 4p, 10-5, 4p RH, off',
+    close: 'close',
+    nextDay: '(next day)',
+    clears: 'Clears the cell',
+    badTime: 'Can’t read that time. Try 4p, 10-5 or 4-cl',
+    unknownWord: '“{word}” isn’t a room code or a tag',
+    sameTimes: 'The start and end are the same',
+    cleared: 'Cleared {count}',
+    dayOffDone: 'Marked as a day off',
+    noPosition: 'No position is set up in {room}',
+    givePositionTitle: 'Give them the position?',
+    more: 'More',
+    moreTitle: 'More: notes, note color, move, day off (Alt+Enter)',
+    mirrorTitle: 'Works in {room} this day (the shift is listed under {room})',
+    crossRoomSetting: 'Show shifts in other rooms on a person’s main row',
+    crossRoomToggle: 'Other rooms on main row',
+    crossRoomHelp: 'A Moon Rabbit bartender working Rabbit Hole also shows on their Moon Rabbit row with the room’s code (4PM RH). Hours count the shift once.',
+    codeLabel: 'Short code',
+    codeHelp: 'On the sheet (4PM RH), when typing a shift and in the PDF.',
+    codeSuggested: 'Empty: uses {code}. On the sheet (4PM {code}), when typing a shift and in the PDF.',
+    codeSaved: 'Short code saved',
+    noteStyle: 'Note style',
+    noteColor: 'Note color',
+    defaultColor: 'Default color',
+    bold: 'Bold',
+    noteStyleHelp: 'A colored or bold note shows in the shift’s cell on the sheet and in the PDF.',
+    color0: 'Red', color1: 'Orange', color2: 'Amber', color3: 'Green', color4: 'Teal', color5: 'Blue', color6: 'Purple', color7: 'Pink',
+  },
+};

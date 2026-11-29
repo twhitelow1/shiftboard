@@ -12,7 +12,7 @@
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 export const dayOffId = (userId, date) => `doff_${userId}_${date}`;
-const MOVE_FIELDS = ['date', 'start', 'end', 'jobCodeId', 'area', 'userId', 'tag', 'notes', 'breakMin', 'eventId', 'staffingLineId', 'listPerson'];
+const MOVE_FIELDS = ['date', 'start', 'end', 'jobCodeId', 'area', 'userId', 'tag', 'notes', 'breakMin', 'eventId', 'staffingLineId', 'listPerson', 'noteStyle'];
 
 export function quickShiftApi({ store, api, fail, needAuth, needMgr, isMgr, now, slog, saveShift, roleAllows, settings }) {
   const userById = (id) => store.get('users', id);

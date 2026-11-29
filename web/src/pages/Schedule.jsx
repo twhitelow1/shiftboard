@@ -73,6 +73,8 @@ export default function Schedule() {
   const { isMgr, employees, jobs, people, me, settings, call, version, today, layout } = app;
   // Out times on/off for the whole restaurant (settings.startTimesOnly), right from the toolbar for admins.
   const toggleOutTimes = async () => { try { await call('settings.update', { startTimesOnly: !settings.startTimesOnly }); app.refresh(); } catch (e) { app.toast(e.message, 'bad'); } };
+  // Shifts in other rooms on a person's main row (settings.crossRoomRows, on unless turned off; core/layout.js mirrorShifts).
+  const toggleCrossRoom = async () => { try { await call('settings.update', { crossRoomRows: settings.crossRoomRows === false }); app.refresh(); } catch (e) { app.toast(e.message, 'bad'); } };
   const [ws, setWs] = useWeek();
   const [data, setData] = useState(null);
   const [daysOff, setDaysOff] = useState([]); // days off a manager marked (core/quick-shift.js): DAY OFF on the sheet and grid
@@ -273,6 +275,7 @@ export default function Schedule() {
           <button className="btn sm ghost" onClick={() => setImportOpen(true)} title={t('schedule.importASchedulePdfExcel')}><Icon name="upload" />{t('schedule.import')}</button>
           <button className="btn sm ghost" onClick={() => setClearOpen(true)} title={t('schedule.deleteThisWeeksShiftsAnd')}><Icon name="trash" />{t('schedule.clearWeek')}</button>
           {app.isAdmin && <label className="check small" title={t('settings.showOutTimes')}><input type="checkbox" checked={!settings.startTimesOnly} onChange={toggleOutTimes} />{t('schedule.outTimes')}</label>}
+          {app.isAdmin && view === 'sheet' && <label className="check small desktop-only" title={t('sheetEdit.crossRoomSetting')}><input type="checkbox" checked={settings.crossRoomRows !== false} onChange={toggleCrossRoom} />{t('sheetEdit.crossRoomToggle')}</label>}
           {!IS_DEMO && <button className="btn sm ghost desktop-only" onClick={exportCsv}><Icon name="download" />{t('schedule.csv')}</button>}
           {!IS_DEMO && <button className="btn sm ghost desktop-only" onClick={() => window.print()}><Icon name="print" />{t('schedule.print')}</button>}
         </div>}
@@ -298,7 +301,7 @@ export default function Schedule() {
           )}
           <TradeHint shifts={shifts} />
           {/* Like the house PDF. Print always uses this layout. */}
-          <ScheduleSheet className={view === 'sheet' ? 'sheet-print' : 'sheet-print print-only'} sections={sheetSections} days={days} data={data} fc={fc} ws={ws} programming={prog.byDate}
+          <ScheduleSheet className={view === 'sheet' ? 'sheet-print' : 'sheet-print print-only'} sections={sheetSections} pool={allSections} days={days} data={data} fc={fc} ws={ws} programming={prog.byDate}
             onAdd={addAt} onOpen={openDialog} onSaved={load} daysOff={daysOff} onUndoDayOff={isMgr ? undoDayOff : undefined} onEditSection={isMgr ? (sec) => setEditSection(allSections.find((x) => x.key === sec.key) || sec) : undefined}
             onArrange={isMgr ? setArrange : undefined} paste={view === 'sheet' ? paste : null} conflicts={isMgr ? cx : null} onPerson={isMgr ? setPersonId : undefined} />
 

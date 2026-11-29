@@ -3,6 +3,8 @@ import { useApp, Icon, Modal, useAction, JobDot } from '../ui.jsx';
 import { sameArea, textOn } from '../../../core/areas.js';
 import { plural } from './ScheduleSheet.jsx';
 import { useT } from '../i18n/index.js';
+import { roomCodes, cleanCode } from '../../../core/room-codes.js'; // short codes: RH, MR, REST
+import '../sheet-edit.css';
 
 // Settings → Rooms & positions: the schedule's rooms (its colored banners: Restaurant, Moon Rabbit,
 // Rabbit Hole…) in order, each with the positions worked there, in order. Managers add, rename,
@@ -68,8 +70,10 @@ function RoomsEditor({ lay, onChange, reload, only = null, focus = '', onRenamed
     if (r?.rooms) onChange(r); else if (!r) reload();
     return r;
   };
-  const save = (rooms, ok, colors = {}) => apply(() => call('layout.save', { rev: lay.rev, rooms: rooms.map((r) => ({ ...r, ...(colors[r.room] ? { color: colors[r.room] } : {}) })) }), ok);
+  // codes: { room: 'RH' | '' } for the rooms whose short code changes (core/room-codes.js); the others keep theirs.
+  const save = (rooms, ok, colors = {}, codes = {}) => apply(() => call('layout.save', { rev: lay.rev, rooms: rooms.map((r) => ({ ...r, ...(colors[r.room] ? { color: colors[r.room] } : {}), ...(r.room in codes ? { code: codes[r.room] } : {}) })) }), ok);
   const rooms = payload(lay);
+  const codesShown = roomCodes(lay.rooms.map((r) => r.room), { roomCodes: Object.fromEntries(lay.rooms.filter((r) => r.code).map((r) => [r.room, r.code])) });
   const moveRoom = (i, d) => {
     const j = i + d;
     if (j < 0 || j >= rooms.length) return;
@@ -103,6 +107,7 @@ function RoomsEditor({ lay, onChange, reload, only = null, focus = '', onRenamed
               <button type="button" className="room-toggle" onClick={() => toggle(r.room)} aria-expanded={isOpen} aria-label={t('rooms.open', { room: r.room })}>
                 <Icon name={isOpen ? 'down' : 'right'} size={16} />
                 <span className="room-swatch" style={{ background: r.color, color: textOn(r.color) }}>{r.room}</span>
+                <span className="badge" title={t('sheetEdit.codeLabel')}>{codesShown[r.room]}</span>
                 <span className="small muted room-count">{t('rooms.positionsCount', { count: r.positions.length })}{hidden ? ` · ${t('rooms.hiddenCount', { count: hidden })}` : ''}</span>
               </button>
               <button type="button" className="btn ghost icon sm" disabled={busy || i === 0} onClick={() => moveRoom(i, -1)} aria-label={t('rooms.moveRoomUp', { room: r.room })}><Icon name="up" /></button>
@@ -129,6 +134,10 @@ function RoomBody({ lay, index, jobs, busy, apply, save, rooms, canRemove = fals
   const r = lay.rooms[index];
   const [name, setName] = useState(r.room);
   const [color, setColor] = useState(r.color);
+  const [code, setCode] = useState(r.code || '');
+  useEffect(() => setCode(r.code || ''), [r.code]);
+  const suggested = roomCodes(lay.rooms.map((x) => x.room), { roomCodes: Object.fromEntries(lay.rooms.filter((x) => x.code && x.room !== r.room).map((x) => [x.room, x.code])) })[r.room];
+  const saveCode = () => { const c = cleanCode(code); if (c !== (r.code || '')) save(rooms, t('sheetEdit.codeSaved'), {}, { [r.room]: c }); };
   const [adding, setAdding] = useState('');
   const [newName, setNewName] = useState('');
   const [removing, setRemoving] = useState(null); // jobCodeId being removed
@@ -181,6 +190,11 @@ function RoomBody({ lay, index, jobs, busy, apply, save, rooms, canRemove = fals
         </label>
         <label className="field"><span>{t('rooms.color')}</span>
           <input type="color" className="color-input" value={color} onChange={(e) => setColor(e.target.value)} aria-label={t('rooms.color')} />
+        </label>
+        <label className="field"><span>{t('sheetEdit.codeLabel')}</span>
+          <input className="input code-input" value={code} maxLength={6} placeholder={suggested} onChange={(e) => setCode(cleanCode(e.target.value))}
+            onBlur={saveCode} onKeyDown={(e) => { if (e.key === 'Enter') saveCode(); }} aria-describedby={`code-help-${index}`} />
+          <span className="help" id={`code-help-${index}`}>{code ? t('sheetEdit.codeHelp') : t('sheetEdit.codeSuggested', { code: suggested })}</span>
         </label>
       </div>
 
