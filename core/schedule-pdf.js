@@ -21,7 +21,7 @@ import { range, dow, parseDate, dayName } from './time.js';
 import { buildSections, offPrimary, OFF_PRIMARY_COLOR } from './layout.js';
 import { bannerColor, textOn, sameArea } from './areas.js';
 import { isManagerJob, isModShift } from './mod.js';
-import { atLeast, offSchedule } from './roles.js';
+import { offSchedule } from './roles.js';
 
 import { PAPER, cleanPdfOptions } from './pdf-options.js';
 export { PAPER, cleanPdfOptions };
@@ -82,13 +82,14 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
   const shiftText = (s) => ({ time: sheetTime(s, startOnly), tag: String(s.tag || '').trim() });
   const byStart = (a, b) => String(a.start).localeCompare(String(b.start));
 
-  // The M.O.D. block: managers and up who are on the schedule, people who hold a manager position, and anyone
-  // with a manager-on-duty shift this week (core/mod.js, the same rule as the manager-on-duty card).
+  // The M.O.D. block: people who hold a manager position, and anyone with a manager-on-duty shift this week
+  // (core/mod.js, the same rule as the manager-on-duty card). A manager, admin or Super Admin with no manager
+  // position isn't listed just for their role.
   const modShifts = shifts.filter((s) => s.userId && isModShift(people.get(s.userId), jobs[s.jobCodeId]));
   const modIds = new Set(modShifts.map((s) => s.userId));
   for (const e of people.values()) {
     if (e.active === false || offSchedule(e)) continue;
-    if (atLeast(e, 'manager') || (e.jobCodes || []).some((j) => isManagerJob(jobs[j.jobCodeId]))) modIds.add(e.id);
+    if ((e.jobCodes || []).some((j) => isManagerJob(jobs[j.jobCodeId]))) modIds.add(e.id);
   }
   const order = (u) => u.order ?? 1e9;
   const modRows = [...modIds].map((id) => people.get(id)).filter(Boolean)

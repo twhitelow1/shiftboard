@@ -22,7 +22,8 @@ function fixture() {
   user('mid', 'Milo Center', 'manager', 'job_mgr', '(555) 020-0002'); // 12–20: on now
   user('kit', 'Kit Range', 'employee', 'job_kmgr', '(555) 020-0003'); // a manager position: 13–22, on now
   user('close', 'Cleo Night', 'manager', 'job_mgr', '(555) 020-0004'); // 17–close: later
-  user('floor', 'Finn Floor', 'manager', 'job_srv', '(555) 020-0005'); // a manager working a server shift: 19–23, later
+  user('floor', 'Finn Floor', 'manager', 'job_srv', '(555) 020-0005'); // a manager working a server shift: 19–23, NOT on duty (not the M.O.D. slot)
+  user('own', 'Oona Owner', 'super_admin', 'job_srv', '(555) 020-0007'); // a Super Admin with no manager shift: never on the list
   user('srv', 'Sam Plate', 'employee', 'job_srv', '(555) 020-0009'); // staff: never on the list
   const shift = (userId, jobCodeId, start, end, published = true) => store.insert('shifts', { date: DAY, start, end, jobCodeId, userId, area: '', published });
   shift('open', 'job_mgr', '09:00', '15:00');
@@ -43,18 +44,18 @@ test('every manager on today’s schedule: on now (in charge first), later today
     ['Milo Center', 'now', true], // front of house beats the kitchen
     ['Kit Range', 'now', false],
     ['Cleo Night', 'later', false],
-    ['Finn Floor', 'later', false],
     ['Opal Morning', 'earlier', false],
   ]);
   assert.equal(r.person.id, 'mid', 'the card still names the one in charge');
   assert.deepEqual([r.managers[2].shift.start, r.managers[2].shift.estimatedEnd, r.managers[2].shift.jobName], ['17:00', true, 'Manager'], 'until close');
   // Call / Text for everyone on duty; someone who already went home keeps their number from staff.
-  assert.deepEqual(r.managers.map((m) => Boolean(m.phone)), [true, true, true, true, false]);
+  assert.deepEqual(r.managers.map((m) => Boolean(m.phone)), [true, true, true, false]);
+  assert.ok(!r.managers.some((m) => m.id === 'floor' || m.id === 'own'), 'only people scheduled in a manager position');
   assert.ok(!JSON.stringify(r).includes('020-0009'), 'staff phones never show');
   assert.equal(f.as('mid')('mod.get').managers.at(-1).phone, '(555) 020-0001', 'managers see it');
   // Later: the closer is in charge, the opener and the mid are earlier (latest finish first).
   f.clock.now = new Date(2026, 11, 4, 21, 0);
-  assert.deepEqual(f.as('srv')('mod.get').managers.map((m) => [m.id, m.state]), [['close', 'now'], ['kit', 'now'], ['floor', 'now'], ['mid', 'earlier'], ['open', 'earlier']]);
+  assert.deepEqual(f.as('srv')('mod.get').managers.map((m) => [m.id, m.state]), [['close', 'now'], ['kit', 'now'], ['mid', 'earlier'], ['open', 'earlier']]);
   // A manager picked by hand comes first, even with no shift that day.
   f.store.insert('users', { id: 'boss', name: 'Bo Picked', role: 'manager', active: true, phone: '(555) 020-0006', jobCodes: [] });
   f.as('mid')('mod.setOverride', { date: DAY, userId: 'boss' });
@@ -66,7 +67,7 @@ test('another day (managers looking ahead) lists everyone by start time', () => 
   const f = fixture();
   f.clock.now = new Date(2026, 11, 3, 12, 0);
   const ahead = f.as('mid')('mod.get', { date: DAY });
-  assert.deepEqual(ahead.managers.map((m) => [m.id, m.state]), [['open', 'planned'], ['mid', 'planned'], ['kit', 'planned'], ['close', 'planned'], ['floor', 'planned']]);
+  assert.deepEqual(ahead.managers.map((m) => [m.id, m.state]), [['open', 'planned'], ['mid', 'planned'], ['kit', 'planned'], ['close', 'planned']]);
 });
 
 test('nobody on the schedule: no managers, the call-out line', () => {
@@ -78,19 +79,20 @@ test('nobody on the schedule: no managers, the call-out line', () => {
   assert.deepEqual([r.status, r.person, r.managers, r.callOutPhone], ['none', null, [], '(555) 020-0100']);
 });
 
-test('the same rule for the printed M.O.D. block: manager role or a manager position', () => {
+test('the same rule for the printed M.O.D. block: only shifts in a manager position', () => {
   const f = fixture();
   assert.ok(isManagerJob({ defaultRole: 'manager' }) && !isManagerJob({ defaultRole: 'employee' }));
-  assert.ok(isModShift({ role: 'manager' }, { defaultRole: 'employee' }), 'a manager working the floor');
+  assert.ok(!isModShift({ role: 'manager' }, { defaultRole: 'employee' }), 'a manager working the floor is not on duty');
+  assert.ok(!isModShift({ role: 'super_admin' }, { defaultRole: 'employee' }), 'nor is a Super Admin outside the M.O.D. slot');
   assert.ok(isModShift({ role: 'employee' }, { defaultRole: 'manager' }), 'a manager position');
   assert.ok(!isModShift({ role: 'supervisor' }, { defaultRole: 'employee' }));
   const boot = f.as('mid')('app.bootstrap');
   const week = f.as('mid')('shifts.list', { start: '2026-11-30', end: '2026-12-06' });
   const model = sheetModel({ boot, week, weekStart: '2026-11-30' });
-  assert.deepEqual(model.mod.map((r) => r.name).sort(), ['CLEO NIGHT', 'FINN FLOOR', 'KIT RANGE', 'MILO CENTER', 'OPAL MORNING']);
-  const friday = model.mod.find((r) => r.name === 'FINN FLOOR').cells[4];
-  assert.deepEqual(friday, { kind: 'shift', parts: [{ time: '7-11PM', tag: '' }] });
-  assert.equal(model.mod.find((r) => r.name === 'FINN FLOOR').cells[0].kind, 'off');
+  assert.deepEqual(model.mod.map((r) => r.name).sort(), ['CLEO NIGHT', 'KIT RANGE', 'MILO CENTER', 'OPAL MORNING']);
+  const friday = model.mod.find((r) => r.name === 'CLEO NIGHT').cells[4];
+  assert.equal(friday.kind, 'shift');
+  assert.equal(model.mod.find((r) => r.name === 'CLEO NIGHT').cells[0].kind, 'off');
 });
 
 // The managers on duty are for every restaurant, not only those with Training (the floor screen and My shifts show them).
