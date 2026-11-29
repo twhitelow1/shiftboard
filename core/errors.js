@@ -91,6 +91,7 @@ export const ERRORS_ES = {
   // ----- rooms and positions (Settings → Rooms & positions, core/layout.js) -----
   'Send the rooms and their positions': 'Manda los salones y sus puestos',
   'Every room needs a name': 'Cada salón necesita un nombre',
+
   'That room isn’t on the schedule': 'Ese salón no está en el horario',
   'That position isn’t in this room': 'Ese puesto no está en este salón',
   'Pick a different position to move them to': 'Elige otro puesto para pasarlos',
@@ -606,6 +607,7 @@ export const ERROR_PATTERNS_ES = [
   [/^Move or delete its (\d+) pages? first$/, (m) => (m[1] === '1' ? 'Primero mueve o borra su página' : `Primero mueve o borra sus ${m[1]} páginas`)],
   [/^There's already a room called (.+) here$/, (m) => `Ya hay un salón llamado ${m[1]} aquí`],
   [/^There’s already a room called (.+)$/, (m) => `Ya hay un salón llamado ${m[1]}`],
+  [/^Two rooms can’t have the same short code \((.+)\)$/, (m) => `Dos salones no pueden tener el mismo código corto (${m[1]})`],
   [/^Pick at most (\d+) days$/, (m) => `Elige ${m[1]} días como máximo`],
   [/^Paste into at most (\d+) cells at a time$/, (m) => `Pega en ${m[1]} celdas como máximo a la vez`],
   [/^Import at most (\d+) rooms at a time$/, (m) => `Importa como máximo ${m[1]} salones a la vez`],

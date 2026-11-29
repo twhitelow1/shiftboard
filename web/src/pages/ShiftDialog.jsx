@@ -8,6 +8,8 @@ import '../quick-shift.css';
 import { clipTime } from './ShiftPaste.jsx';
 import { useConflictConfirm, TimeOffApproved, PendingRequest } from './ScheduleConflicts.jsx'; // ask before scheduling over a blocked day; time off on the day
 import { useT, fmtTime, prettyDate, dowShort } from '../i18n/index.js';
+import { NOTE_COLORS, cleanNoteStyle } from '../../../core/cell-entry.js'; // a note's font color and bold
+import '../sheet-edit.css';
 
 /**
  * Opens the right dialog for the viewer: managers edit other people's shifts; your own shift (any
@@ -79,7 +81,7 @@ function ShiftEditor({ shift, onClose, warnings, events, quick, weekShifts, days
     if (!jobCodeId) jobCodeId = first.find((r) => r.room === room)?.positions[0]?.id || '';
     return {
       id: shift.id, date: shift.date, start: shift.start || '16:00', end: shift.end || '', jobCodeId, room,
-      userId: shift.userId || '', tag: shift.tag || '', notes: shift.notes || '', breakMin: shift.breakMin || 0, eventId: shift.eventId || '', staffingLineId: shift.staffingLineId || null,
+      userId: shift.userId || '', tag: shift.tag || '', notes: shift.notes || '', noteStyle: shift.noteStyle || null, breakMin: shift.breakMin || 0, eventId: shift.eventId || '', staffingLineId: shift.staffingLineId || null,
       untilClose: shift.id ? !shift.end : true,
     };
   });
@@ -140,7 +142,7 @@ function ShiftEditor({ shift, onClose, warnings, events, quick, weekShifts, days
   }, [locked, chips]);
 
   const save = async () => {
-    const payload = { ...f, area: areaForRoom(f.room, job, settings), end: f.untilClose ? null : f.end, userId: f.userId || null, eventId: f.eventId || null,
+    const payload = { ...f, noteStyle: cleanNoteStyle(f.noteStyle) || (shift.noteStyle ? null : undefined), area: areaForRoom(f.room, job, settings), end: f.untilClose ? null : f.end, userId: f.userId || null, eventId: f.eventId || null,
       published: shift.id ? undefined : publishNow, listPerson: !!f.userId && !holder };
     delete payload.room;
     // Onto a blocked day (unavailable, standing request off, time off): asks first, then sends overrideConflict (ScheduleConflicts.jsx).
@@ -194,7 +196,22 @@ function ShiftEditor({ shift, onClose, warnings, events, quick, weekShifts, days
       </div>
     </Field>
   );
-  const notesField = <Field label={t('common.notes')}><textarea className="input" rows="2" value={f.notes} onChange={set('notes')} placeholder={t('shiftDialog.visibleToTheEmployee')} /></Field>;
+  // The note's font color (8 colors or the default) and bold: shown on the sheet cell and in the PDF (shift.noteStyle).
+  const ns = f.noteStyle || {};
+  const setNs = (patch) => setF((x) => ({ ...x, noteStyle: cleanNoteStyle({ ...(x.noteStyle || {}), ...patch }) }));
+  const notesField = (
+    <Field label={t('common.notes')}>
+      <textarea className="input" rows="2" value={f.notes} onChange={set('notes')} placeholder={t('shiftDialog.visibleToTheEmployee')} style={{ color: ns.color || undefined, fontWeight: ns.bold ? 700 : undefined }} />
+      <div className="note-style" role="group" aria-label={t('sheetEdit.noteStyle')}>
+        <span className="small muted">{t('sheetEdit.noteColor')}</span>
+        <button type="button" className={`note-swatch default ${!ns.color ? 'on' : ''}`} onClick={() => setNs({ color: '' })} title={t('sheetEdit.defaultColor')} aria-label={t('sheetEdit.defaultColor')} aria-pressed={!ns.color}>A</button>
+        {NOTE_COLORS.map((c, i) => <button type="button" key={c} className={`note-swatch ${ns.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setNs({ color: c })}
+          title={t(`sheetEdit.color${i}`)} aria-label={t(`sheetEdit.color${i}`)} aria-pressed={ns.color === c} />)}
+        <label className="check small" style={{ marginLeft: 6 }}><input type="checkbox" checked={!!ns.bold} onChange={(e) => setNs({ bold: e.target.checked })} /><b>{t('sheetEdit.bold')}</b></label>
+      </div>
+      <div className="help">{t('sheetEdit.noteStyleHelp')}</div>
+    </Field>
+  );
   const chipLabel = (c) => `${shiftTime(c)}${c.tag ? ` · ${c.tag}` : ''}`;
   const chipButton = (c, n, extra) => (
     <button type="button" key={c.key} className={`chip quick-chip ${chipOn(c) ? 'on' : ''}`} onClick={() => applyChip(c)} aria-keyshortcuts={locked ? String(n) : undefined}>

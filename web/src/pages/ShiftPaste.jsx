@@ -6,7 +6,8 @@
 // first too. The last paste can be undone. The copied shift is kept in sessionStorage for this tab's session.
 //
 // Cells register as they render (sheet and grid each have a scope): their row and column make the selection a range
-// in one row or one column (Shift+click, or drag).
+// in one row or one column (Shift+click, or drag). On the sheet the arrow keys move the selection (Shift+arrow
+// stretches it) and the sheet's typing (SheetEdit.jsx) uses this same selection: one model for both.
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp, Modal, Icon, useAction, shiftTime } from '../ui.jsx';
 import { useT, fmtTime, prettyDate } from '../i18n/index.js';
@@ -53,6 +54,32 @@ export function useShiftPaste({ enabled }) {
   };
   const begin = (scope) => { reg.current[scope] = { rows: new Map(), cells: new Map() }; };
   const selectedCells = (s = sel) => (s ? [...(reg.current[s.scope]?.cells.values() || [])].filter((c) => inRange(s, s.scope, c.row, c.col)) : []);
+  const cellAt = (scope, row, col) => reg.current[scope]?.cells.get(`${row}|${col}`) || null;
+  /** The selected cell when exactly one is selected (its { row, col, target, shifts, info }), else null. */
+  const active = (s = sel) => (s && s.a.row === s.b.row && s.a.col === s.b.col ? cellAt(s.scope, s.b.row, s.b.col) : null);
+  const focusCell = (scope, row, col) => {
+    const el = document.querySelector(`[data-rc="${scope}:${row}|${col}"]`);
+    if (el && document.activeElement !== el) { el.focus({ preventScroll: true }); el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
+  };
+  /** Move the selection (dr rows, dc columns) to the next cell that has a person; extend keeps the start (Shift+arrow). */
+  const move = (dr, dc, { extend = false, s = live.current.sel } = {}) => {
+    if (!s) return null;
+    const r = reg.current[s.scope];
+    if (!r) return null;
+    let row = s.b.row, col = s.b.col;
+    for (let i = 0; i < 400; i++) {
+      row += dr; col += dc;
+      const c = cellAt(s.scope, row, col);
+      if (!c) { if (dc && !dr) return null; if (row < 0 || row > r.rows.size) return null; continue; }
+      if (!c.target && dr) continue; // an OPEN row: skip it going up or down
+      const b = { row, col };
+      const a = extend && (s.a.row === row || s.a.col === col) ? s.a : b;
+      setSel({ scope: s.scope, a, b });
+      setTimeout(() => focusCell(s.scope, row, col), 0);
+      return c;
+    }
+    return null;
+  };
   const findShift = (id) => Object.values(reg.current).flatMap((r) => [...r.cells.values()].flatMap((c) => c.shifts || [])).find((s) => s.id === id);
 
   const finish = (r) => {
@@ -91,6 +118,9 @@ export function useShiftPaste({ enabled }) {
       const { clip: c, sel: s, busy: b } = live.current;
       if (document.querySelector('.overlay')) return; // a dialog is open
       if (e.key === 'Escape' && s) { setSel(null); return; }
+      // Arrows move the sheet's selection (Shift+arrow stretches it along a row or a column).
+      const arrow = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      if (arrow && s?.scope === 'sheet' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) { e.preventDefault(); move(arrow[0], arrow[1], { extend: e.shiftKey, s }); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || isTyping(e.target)) return;
       const k = String(e.key).toLowerCase();
       if (k === 'c') {
@@ -118,12 +148,12 @@ export function useShiftPaste({ enabled }) {
    * A cell: scope ('sheet' | 'grid'), rowKey (unique per row in that scope), col (day index), target ({ userId, date,
    * jobCodeId?, area? }, null when nobody's row), shifts (the cell's, for Ctrl+C). Returns { selected, props, pasteButton(empty) }.
    */
-  const cell = (scope, rowKey, col, target, shifts = []) => {
+  const cell = (scope, rowKey, col, target, shifts = [], info = null) => {
     if (!enabled) return { selected: false, props: {}, pasteButton: () => null };
     const r = reg.current[scope] || (begin(scope), reg.current[scope]);
     if (!r.rows.has(rowKey)) r.rows.set(rowKey, r.rows.size);
     const row = r.rows.get(rowKey);
-    r.cells.set(`${row}|${col}`, { row, col, target, shifts });
+    r.cells.set(`${row}|${col}`, { row, col, target, shifts, info, scope });
     const here = { row, col };
     const selected = inRange(sel, scope, row, col);
     const multi = selected && (sel.a.row !== sel.b.row || sel.a.col !== sel.b.col);
@@ -131,6 +161,7 @@ export function useShiftPaste({ enabled }) {
     const span = multi ? (sel.a.row === sel.b.row ? Math.abs(sel.a.col - sel.b.col) : Math.abs(sel.a.row - sel.b.row)) + 1 : 1;
     const props = {
       'data-pcell': '',
+      'data-rc': `${scope}:${row}|${col}`,
       tabIndex: target ? 0 : undefined,
       onMouseDown: (e) => {
         if (e.button !== 0 || e.target.closest?.('.paste-btn, .copy-btn')) return;
@@ -154,7 +185,7 @@ export function useShiftPaste({ enabled }) {
         <Icon name="copy" size={12} />{multi ? t('shiftPaste.pasteSelected', { count: span }) : t('shiftPaste.paste')}
       </button>
     ) : null);
-    return { selected, props, pasteButton };
+    return { selected, single: selected && !multi, row, col, props, pasteButton };
   };
 
   const copyButton = (s, i = 0) => (enabled && s?.id ? (
@@ -199,7 +230,8 @@ export function useShiftPaste({ enabled }) {
     </>
   ) : null;
 
-  return { enabled, clip, copy, begin, cell, copyButton, pasteInto, pill, overlays, clear: () => setClip(null) };
+  return { enabled, clip, copy, begin, cell, copyButton, pasteInto, pill, overlays, clear: () => setClip(null),
+    sel, setSel, active, move, selectedCells, focusCell, busy };
 }
 
 /** "Before pasting": the shifts already there (Replace or add another?), positions they'd get, days off and time off. */

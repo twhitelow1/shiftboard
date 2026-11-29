@@ -24,6 +24,7 @@ import programming, { roles as programmingRoles, claude as programmingClaude } f
 import ratings, { roles as ratingsRoles, claude as ratingsClaude } from './es-ratings.js'; // ratings and skill mix (managers only)
 import quickShift, { scheduleLog as quickShiftLog } from './es-quickshift.js'; // the shift dialog's quick mode: copy a time, move a shift, day off
 import shiftPaste from './es-shiftpaste.js'; // copy & paste a shift on the schedule
+import sheetEdit from './es-sheetedit.js'; // typing on the sheet, other rooms on the main row, room codes, note color
 import conflicts from './es-conflicts.js'; // blocked days on the schedule and the person panel
 const catalog = {
   lang: {
@@ -2340,6 +2341,7 @@ const catalog = {
   ...calendarImport,
   ...quickShift,
   ...shiftPaste,
+  ...sheetEdit,
   ...conflicts,
   ...ratings,
 };

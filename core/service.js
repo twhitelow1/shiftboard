@@ -32,6 +32,8 @@ import { stockApi } from './stock.js';
 import { recipesApi } from './recipes.js';
 import { rosterApi } from './roster.js';
 import { layoutService, addRoom, roomOfShift, entryRooms } from './layout.js';
+import { cleanNoteStyle } from './cell-entry.js'; // a shift note's color and bold
+import { cleanCode } from './room-codes.js'; // room short codes (Settings → Rooms & positions)
 import { profileApi } from './profile.js';
 import { consentState, smsConsentOf, emailConsentOf, smsStatusOf, recordConsent, consentText } from './consent.js';
 import { SECRET_FIELDS, twoStepOf, twoStepMap, passwordProblem } from './auth-factors.js';
@@ -356,6 +358,8 @@ export function createService(store, opts = {}) {
     area: cleanArea(a.area), // where it's worked (Restaurant, Moon Rabbit…); the job code is the position
     tag: (a.tag || '').trim(), notes: (a.notes || '').trim(), breakMin: Number(a.breakMin) || 0,
     eventId: a.eventId || null, staffingLineId: a.staffingLineId || null,
+    // The note's font color and bold (core/cell-entry.js): only when sent, so nothing else's answer changes.
+    ...('noteStyle' in a ? { noteStyle: cleanNoteStyle(a.noteStyle) } : {}),
   });
 
   // Banner colors: { name: '#rrggbb' } with valid names and colors only.
@@ -544,13 +548,15 @@ export function createService(store, opts = {}) {
     'settings.update': (actor, patch) => {
       needAdmin(actor);
       const allowed = ['restaurantName', 'weekStartDow', 'closedDays', 'hours', 'openEndHours', 'overtimeHours', 'requireSwapApproval',
-        'requirePickupApproval', 'supervisorsCanApprove', 'startTimesOnly', 'emailNotifications', 'minSwapNoticeHours', 'tags', 'rooms', 'areas', 'areaColors', 'brandColor', 'navColor', 'bgColor', 'appearance', 'departments', 'dayparts', 'forecastWeeks', 'targetLaborPct', 'laborRules', 'language', 'notifyAvailabilityChanges'];
+        'requirePickupApproval', 'supervisorsCanApprove', 'startTimesOnly', 'emailNotifications', 'minSwapNoticeHours', 'tags', 'rooms', 'areas', 'areaColors', 'brandColor', 'navColor', 'bgColor', 'appearance', 'departments', 'dayparts', 'forecastWeeks', 'targetLaborPct', 'laborRules', 'language', 'notifyAvailabilityChanges', 'crossRoomRows', 'roomCodes'];
       const clean = {};
       for (const k of allowed) if (k in patch) clean[k] = patch[k];
       if ('areas' in clean) clean.areas = uniqueAreas(Array.isArray(clean.areas) ? clean.areas : []);
       if ('areaColors' in clean) clean.areaColors = cleanColors(clean.areaColors);
       if ('appearance' in clean) clean.appearance = ['light', 'dark'].includes(clean.appearance) ? clean.appearance : 'auto';
       if ('language' in clean) clean.language = ['en', 'es'].includes(clean.language) ? clean.language : 'auto';
+      if ('crossRoomRows' in clean) clean.crossRoomRows = clean.crossRoomRows !== false; // shifts in other rooms on a person's main row (core/layout.js mirrorShifts)
+      if ('roomCodes' in clean) clean.roomCodes = Object.fromEntries(Object.entries(clean.roomCodes && typeof clean.roomCodes === 'object' ? clean.roomCodes : {}).map(([k, v]) => [cleanArea(k), cleanCode(v)]).filter(([k, v]) => k && v));
       if ('notifyAvailabilityChanges' in clean) clean.notifyAvailabilityChanges = clean.notifyAvailabilityChanges !== false; // tell people when someone else changes their availability
       for (const k of ['brandColor', 'navColor', 'bgColor']) {
         if (k in clean) clean[k] = /^#[0-9a-f]{6}$/i.test(String(clean[k] || '')) ? String(clean[k]).toLowerCase() : '';

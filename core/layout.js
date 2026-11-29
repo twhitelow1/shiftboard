@@ -18,6 +18,7 @@ import { uid } from './store.js';
 import { cleanArea, sameArea, findArea, scheduleAreas, uniqueAreas, bannerColor } from './areas.js';
 import { offSchedule } from './roles.js';
 import { weekStart } from './time.js';
+import { cleanCode } from './room-codes.js';
 
 export const LAYOUT_COL = 'layout';
 export const LAYOUT_ID = 'layout';
@@ -172,11 +173,12 @@ export function seedLayout({ settings = {}, jobCodes = [], users = [], shifts = 
 /**
  * Check and clean a layout sent by a manager: [{ room, color?, positions: [{ jobCodeId, label?, hidden? }] }].
  * Room names are cleaned and must be unique; positions must exist (a repeat in one room is dropped).
- * Returns { rooms, colors } (colors: { room: '#rrggbb' } for the rooms that sent one).
+ * Returns { rooms, colors, codes } (colors: { room: '#rrggbb' } for the rooms that sent one; codes: { room: 'RH' | '' }
+ * for the rooms that sent a short code, '' clearing it: core/room-codes.js).
  */
 export function cleanLayout(raw, { jobExists, fail }) {
   if (!Array.isArray(raw) || raw.length > MAX_ROOMS) fail(400, 'Send the rooms and their positions');
-  const rooms = [], colors = {};
+  const rooms = [], colors = {}, codes = {};
   for (const r of raw) {
     const room = cleanArea(r?.room);
     if (!room) fail(400, 'Every room needs a name');
@@ -191,9 +193,14 @@ export function cleanLayout(raw, { jobExists, fail }) {
       positions.push({ jobCodeId: p.jobCodeId, ...(label ? { label } : {}), ...(p.hidden ? { hidden: true } : {}) });
     }
     if (/^#[0-9a-f]{6}$/i.test(String(r.color || ''))) colors[room] = String(r.color).toLowerCase();
+    if (r.code != null) {
+      const code = cleanCode(r.code);
+      if (code && Object.values(codes).includes(code)) fail(400, `Two rooms can’t have the same short code (${code})`);
+      codes[room] = code;
+    }
     rooms.push({ room, positions });
   }
-  return { rooms, colors };
+  return { rooms, colors, codes };
 }
 
 /**
@@ -275,6 +282,37 @@ export function buildSections({ layout, jobs = {}, employees = [], shifts = [], 
     }
   });
   return { sections, stray: [...stray.values()] };
+}
+
+/**
+ * Shifts in other rooms on a person's rows (settings.crossRoomRows, on unless it's false): a Moon Rabbit bartender
+ * working a shift in Rabbit Hole sees it on their Moon Rabbit row too, with the room's code ("4PM RH"). Display
+ * only: the shift stays in its own section (rows[].shifts), and hours, labor and coverage count it there, once.
+ *   sections  buildSections' sections (the rows these go on)
+ *   pool      the sections every shift comes from (all rooms, even when the sheet shows one); defaults to sections
+ * A row gets the person's shifts in OTHER rooms only when the person holds the row's position in the row's room
+ * (a row they're on just because of a shift there gets nothing), and only shifts the schedule shows (not stray).
+ * Returns Map(`${section.key}|${userId}` → [{ shift, room }]).
+ */
+export function mirrorShifts({ sections = [], pool = sections, settings = {} }) {
+  const out = new Map();
+  if (settings.crossRoomRows === false) return out;
+  const byUser = new Map();
+  for (const sec of pool) {
+    for (const r of sec.rows) for (const sh of r.shifts) {
+      if (!byUser.has(sh.userId)) byUser.set(sh.userId, []);
+      byUser.get(sh.userId).push({ shift: sh, room: sec.room });
+    }
+  }
+  for (const sec of sections) {
+    if (!sec.job) continue;
+    for (const r of sec.rows) {
+      if (!holdsIn(r.user, sec.job, sec.room)) continue;
+      const list = (byUser.get(r.user.id) || []).filter((x) => !sameArea(x.room, sec.room));
+      if (list.length) out.set(`${sec.key}|${r.user.id}`, list);
+    }
+  }
+  return out;
 }
 
 /**
@@ -485,9 +523,11 @@ export function layoutService({ store, settings, putSettings, fail, needMgr, now
       const k = `${roomOfShift(s, job).toLowerCase().replace(/[^a-z0-9]/g, '')}|${job.id}`;
       counts.set(k, (counts.get(k) || 0) + 1);
     }
+    const savedCode = (room) => { const k = Object.keys(st.roomCodes || {}).find((x) => sameArea(x, room)); return k ? st.roomCodes[k] : ''; };
     const rooms = doc.rooms.map((r, i) => ({
       room: r.room,
       color: bannerColor(st, r.room, i),
+      ...(savedCode(r.room) ? { code: savedCode(r.room) } : {}), // a saved short code only (the editor suggests one otherwise)
       positions: r.positions.map((p) => {
         const job = jobs[p.jobCodeId];
         return { jobCodeId: p.jobCodeId, label: p.label || '', hidden: !!p.hidden,
@@ -525,6 +565,15 @@ export function layoutService({ store, settings, putSettings, fail, needMgr, now
         const colors = Object.fromEntries(Object.entries(settings().areaColors || {}).filter(([k]) => !Object.keys(clean.colors).some((n) => sameArea(n, k))));
         putSettings({ areaColors: { ...colors, ...clean.colors } });
       }
+      // Short codes (core/room-codes.js): only the rooms that sent one change; '' clears it.
+      if (Object.keys(clean.codes).length) {
+        const cur = settings().roomCodes || {};
+        const next = Object.fromEntries(Object.entries(cur).filter(([k]) => !Object.keys(clean.codes).some((n) => sameArea(n, k))));
+        for (const [k, v] of Object.entries(clean.codes)) if (v) next[k] = v;
+        const clash = Object.entries(next).find(([k, v]) => Object.entries(next).some(([k2, v2]) => k2 !== k && v2 === v));
+        if (clash) fail(400, `Two rooms can’t have the same short code (${clash[1]})`);
+        if (JSON.stringify(next) !== JSON.stringify(cur)) putSettings({ roomCodes: next });
+      }
       // The first save keeps the layout even when nothing changed: it's the manager's now.
       if (cur.seeded || JSON.stringify(clean.rooms) !== JSON.stringify(cur.rooms)) write(clean.rooms, actor);
       return view();
@@ -560,7 +609,7 @@ export function layoutService({ store, settings, putSettings, fail, needMgr, now
       const st = settings();
       const rekey = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [sameArea(k, old) ? name : k, v]));
       const order = Object.fromEntries(Object.entries(st.sectionOrder || {}).map(([k, v]) => [sameArea(k, old) ? name.toLowerCase() : k, v]));
-      putSettings({ areaColors: rekey(st.areaColors), sectionOrder: order, departments: uniqueAreas((st.departments || []).map(swap)) });
+      putSettings({ areaColors: rekey(st.areaColors), sectionOrder: order, departments: uniqueAreas((st.departments || []).map(swap)), ...(st.roomCodes ? { roomCodes: rekey(st.roomCodes) } : {}) });
       const rooms = clone(cur.rooms).map((x) => (sameArea(x.room, old) ? { ...x, room: name } : x));
       write(rooms, actor);
       return view();
