@@ -30,6 +30,7 @@ import { trainingApi } from './training.js';
 import { eightySixApi } from './eighty-six.js';
 import { stockApi } from './stock.js';
 import { recipesApi } from './recipes.js';
+import { inventoryApi } from './inventory.js'; // Inventory control, a plan add-on (inventory.* RPCs)
 import { rosterApi } from './roster.js';
 import { layoutService, addRoom, roomOfShift, entryRooms } from './layout.js';
 import { cleanNoteStyle } from './cell-entry.js'; // a shift note's color and bold
@@ -1963,6 +1964,9 @@ export function createService(store, opts = {}) {
   Object.assign(api, stockApi({ store, now, settings, notify, fail, api, langOf: L, planHas: (k) => !opts.planFeatures || opts.planFeatures[k] !== false,
     // Scan to add (core/upc.js, server/upc/): the picture server/upc/ downloaded for products.addFromScan, and the daily lookup cap.
     scan: opts.scan || null, upcCap: opts.upcCap || null }));
+  // Inventory control (plan add-on `inventory`): inventory.* (core/inventory.js). New RPCs only.
+  const inventory = inventoryApi({ store, now, settings, notify, fail, langOf: L, planHas: (k) => !opts.planFeatures || opts.planFeatures[k] !== false });
+  Object.assign(api, inventory.methods);
   // Positive impact (impact.*: review mentions, reservation requests, kudos) and OpenTable (opentable.*): core/impact.js, core/opentable.js.
   const onReview = []; // new reviews from any source: the managers' review alerts (core/review-reply.js)
   const impact = impactLinks({ store, api, fail, needAuth, needMgr, needAdmin, notify, now, settings, langOf: L, onReview });
@@ -1994,5 +1998,7 @@ export function createService(store, opts = {}) {
     impact,
     /** Review alerts and Yelp's excerpts, for server/google-sync.js and server/yelp-sync.js. */
     reviews,
+    /** Inventory control's views (status, variances, shopping list…), for server/inventory-routes.js. */
+    inventory: inventory.views,
   };
 }

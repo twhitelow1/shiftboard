@@ -20,6 +20,7 @@ import { uid } from '../../core/store.js';
 import { canManageSchedule } from '../../core/roles.js';
 import { extractDocument, levelOf } from '../../core/import-detect.js';
 import { importTargets, importTarget } from './import-registry.js';
+import './import-inventory.js'; // Inventory control's supplier invoices (a draft to review), after the registry is loaded
 import { classifyWithAi } from './import-ai.js';
 import * as H from './history.js';
 

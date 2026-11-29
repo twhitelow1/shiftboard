@@ -23,6 +23,7 @@ import Recipes from './pages/Recipes.jsx'; // Recipes and cocktail batches (core
 import StaffReviews, { MyReviews } from './pages/StaffReviews.jsx'; // staff performance reviews (core/perf-reviews.js)
 import EightySix from './pages/EightySix.jsx';
 import Stock, { Library } from './pages/Stock.jsx'; // Stock lists and the product catalog (#/stock, #/stock/products)
+import Inventory from './pages/Inventory.jsx'; // Inventory control, a plan add-on (#/inventory/<tab>)
 import Reports from './pages/Reports.jsx';
 import Account from './pages/Security.jsx';
 import Announcements from './pages/Announcements.jsx';
@@ -85,6 +86,7 @@ const NAV = [
   { key: 'training', group: 'floor', label: 'main.training', icon: 'book', feature: 'training' },
   { key: 'recipes', group: 'floor', label: 'recipes.nav', icon: 'glass', feature: 'recipes' }, // plan: Menu training; role: Recipes
   { key: 'forecast', group: 'manage', label: 'main.forecastLabor', icon: 'chart', mgr: true, feature: 'forecast' },
+  { key: 'inventory', group: 'manage', label: 'inventory.nav', icon: 'layers', feature: 'inventoryManage' }, // Inventory control: plan add-on ∩ role (core/inventory.js)
   { key: 'reports', group: 'manage', label: 'reports.nav', icon: 'report', mgr: true, feature: 'reports' }, // managers and up (core/reports.js)
   { key: 'impact', label: 'main.impact', icon: 'star', mgr: true, feature: 'impact', hide: true }, // a card in Reports
   { key: 'kudos', group: 'people', label: 'main.myKudos', icon: 'sparkle', feature: 'impact' },
@@ -107,7 +109,7 @@ const NAV_GROUPS = ['', 'floor', 'people', 'manage'];
 const readClosed = () => { try { return JSON.parse(localStorage.getItem('sb.navClosed') || '{}'); } catch { return {}; } };
 
 // Shorter page titles for the phone's top bar, where the language switch and the bell sit too.
-const PHONE_TITLE = { swaps: 'main.phoneTitleSwaps', events: 'main.phoneTitleEvents', forecast: 'main.phoneTitleForecast', venue: 'main.phoneTitleVenue', team: 'main.phoneTitleTeam', 'trade-stats': 'tradeStats.phoneTitle', ask: 'assistant.phoneTitle', stock: 'stock.phoneTitle', feedback: 'feedback.phoneTitle', 'feedback-inbox': 'feedback.inboxPhoneTitle' };
+const PHONE_TITLE = { swaps: 'main.phoneTitleSwaps', events: 'main.phoneTitleEvents', forecast: 'main.phoneTitleForecast', venue: 'main.phoneTitleVenue', team: 'main.phoneTitleTeam', 'trade-stats': 'tradeStats.phoneTitle', ask: 'assistant.phoneTitle', stock: 'stock.phoneTitle', inventory: 'inventory.phoneTitle', feedback: 'feedback.phoneTitle', 'feedback-inbox': 'feedback.inboxPhoneTitle' };
 
 // The address has no restaurant, or the restaurant's account is paused (server/platform/). Signed out or in.
 function NoticeCard({ title, help, icon = 'alert' }) {
@@ -312,7 +314,7 @@ function App() {
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix, reports: Reports,
     account: Account, announcements: Announcements, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
-    account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library,
+    account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library, inventory: Inventory,
     recipes: Recipes, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
   }[route] || Schedule;
 

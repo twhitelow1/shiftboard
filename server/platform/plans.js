@@ -39,8 +39,14 @@ export const FEATURES = [
   // Ask ShiftBoard (server/assistant/, server/ai/): Claude built into the app, metered and capped per restaurant
   // (aiMonthlyCapUsd below; DubLow can change one restaurant's cap in the console). Pro and Beta, like the connector.
   { key: 'assistant', label: 'Ask ShiftBoard', hint: 'Claude built into the app: answers about the schedule, the 86 List and more; changes only after a tap on Confirm' },
+  // Inventory control (core/inventory.js): an add-on in no plan by default (Beta has everything). DubLow switches it on for
+  // a restaurant in the console (tenants.features: { inventory: true }), like any override. Its AI (reading invoices, the
+  // inventory helper) is metered under the restaurant's AI cap, purpose 'inventory_ai' (server/inventory-routes.js).
+  { key: 'inventory', label: 'Inventory control (add-on)', hint: 'Vendors and price changes, receiving from invoice photos, counts, Toast item sales vs. recipes, variance, liquor cost and weekly shopping lists, with an AI inventory helper', addOn: true },
 ];
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);
+/** Add-ons: in no self-serve plan; switched on per restaurant (the console shows them as add-ons). */
+export const ADD_ON_KEYS = FEATURES.filter((f) => f.addOn).map((f) => f.key);
 
 /**
  * Each plan: its name, monthly price in cents (working prices), whether restaurants can pick it at
@@ -137,6 +143,7 @@ const NAMESPACE_FEATURE = {
   announcements: 'announcements',
   feedback: 'feedback',
   stock: 'stock', products: 'stock',
+  inventory: 'inventory', // Inventory control (add-on)
 };
 const METHOD_FEATURE = { 'settings.laborRules': 'forecast' };
 // Methods that need more than one feature: each report needs Reports and its own feature.
@@ -165,6 +172,7 @@ export const ROUTE_FEATURES = [
   ['/api/training', 'training'],
   ['/api/eighty-six', 'eightySix'],
   ['/api/stock', 'stock'],
+  ['/api/inventory', 'inventory'],
   ['/api/venue', 'venue'],
   ['/api/sms', 'sms'],
   ['/api/twilio', 'sms'],
