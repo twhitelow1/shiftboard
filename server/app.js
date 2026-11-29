@@ -53,6 +53,7 @@ import { createCalendarReading, mountCalendarImport } from './calendar/index.js'
 import { createUpcLookup, UPC_METHODS } from './upc/index.js';
 import { mountAssistant } from './assistant/index.js';
 import { mountBeoAi } from './beo-ai-routes.js';
+import { mountStaffReviewAi } from './staff-review-ai.js';
 import { mountImport } from './import-routes.js';
 import { selfPromotionRefusal, SA_WEB_ONLY } from '../core/super-admin.js';
 
@@ -724,6 +725,8 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
 
   // "Read it with AI" for a BEO that isn't Tripleseat's layout (server/beo-ai-routes.js): metered like every AI call.
   mountBeoAi(app, { db, env, tenant, now, has, userOf: (req) => whoIs(req), aiClient });
+  // "Suggest scores with AI" on a staff review (server/staff-review-ai.js): drafts only, never saved or finalized.
+  mountStaffReviewAi(app, { db, env, tenant, now, userOf: (req) => whoIs(req), aiClient });
   // Smart import → Read it with AI (server/import-routes.js); the rest of the import is plain RPC (core/import-api.js).
   mountImport(app, { db, env, tenant, now, has, aiClient, signedIn: (req) => whoIs(req) });
 

@@ -62,6 +62,11 @@ export function routeForLink(link: string | undefined, has: (f: Feature) => bool
       // '#/stock/saved/<id>': a saved list shared with me, or a par request on mine (core/stock-saved.js).
       if (a === 'saved') return b && b !== 'new' ? { pathname: '/saved-list', params: { id: b } } : { pathname: '/stock', params: { tab: 'saved' } };
       return a && a !== 'new' && a !== 'edit' ? { pathname: '/stock-list', params: { id: a } } : '/stock';
+    case 'my-reviews':
+      return '/my-reviews';
+    case 'staff-reviews':
+      // A manager's reminder that a cycle's reviews are due: the read-only Team tab (writing is on the website).
+      return has('reviewsView') ? { pathname: '/my-reviews', params: { tab: 'team' } } : '/my-reviews';
     case 'feedback-inbox':
       if (!has('feedbackInbox')) break;
       return '/feedback-inbox';

@@ -9,13 +9,15 @@ import { useApp, Icon, Avatar, Empty, useAction } from '../ui.jsx';
 import { useT, tx, prettyDate, fmtTime, stamp } from '../i18n/index.js';
 import { AvailabilityWeek, AvailabilityHistory } from './AvailabilityEditor.jsx';
 import { RequestForm, STATUS } from './TimeOff.jsx';
+import { PersonReviews } from './StaffReviews.jsx'; // the Reviews tab (staff performance reviews, reviewsView)
 import '../conflicts.css';
 import '../availability.css';
 
 export default function PersonPanel({ userId, weekShifts = [], onClose }) {
   const t = useT();
-  const { people } = useApp();
+  const { people, has, me } = useApp();
   const [tab, setTab] = useState('availability');
+  const reviews = has('reviewsView') && userId !== me?.id;
   const person = people?.[userId];
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -33,7 +35,7 @@ export default function PersonPanel({ userId, weekShifts = [], onClose }) {
           <button className="btn ghost icon sm" onClick={onClose} aria-label={t('common.close')}><Icon name="x" /></button>
         </div>
         <div className="tabs pp-tabs" role="tablist">
-          {[['overview', 'personPanel.tabOverview'], ['availability', 'personPanel.tabAvailability'], ['requests', 'personPanel.tabRequests']].map(([k, label]) => (
+          {[['overview', 'personPanel.tabOverview'], ['availability', 'personPanel.tabAvailability'], ['requests', 'personPanel.tabRequests'], ...(reviews ? [['reviews', 'staffReviews.tab']] : [])].map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(label)}</button>
           ))}
         </div>
@@ -41,6 +43,7 @@ export default function PersonPanel({ userId, weekShifts = [], onClose }) {
           {tab === 'overview' && <Overview person={person} weekShifts={weekShifts.filter((s) => s.userId === userId)} onClose={onClose} />}
           {tab === 'availability' && <AvailabilityTab userId={userId} />}
           {tab === 'requests' && <Requests person={person} />}
+          {tab === 'reviews' && reviews && <PersonReviews person={person} inPanel onClose={onClose} />}
         </div>
       </aside>
     </>,
