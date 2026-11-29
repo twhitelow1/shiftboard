@@ -1179,6 +1179,9 @@ const es: Messages = {
     short: { one: 'falta {count}', other: 'faltan {count}' },
     shortOfPar: { one: 'falta {count} para el par', other: 'faltan {count} para el par' },
   },
+  aiDraft: {
+    ready: 'Hay un borrador con IA de la semana del {week} listo para revisar. Revísalo y publícalo en el sitio web.',
+  },
   skillMix: {
     title: 'Mezcla de niveles',
     allMet: 'Todas las reglas se cumplen',

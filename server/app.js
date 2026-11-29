@@ -54,6 +54,7 @@ import { createUpcLookup, UPC_METHODS } from './upc/index.js';
 import { mountAssistant } from './assistant/index.js';
 import { mountBeoAi } from './beo-ai-routes.js';
 import { mountImport } from './import-routes.js';
+import { createScheduleAi, mountScheduleAi, SCHEDULE_AI_METHODS } from './schedule-ai/index.js';
 import { selfPromotionRefusal, SA_WEB_ONLY } from '../core/super-admin.js';
 
 const COOKIE = 'sb_session';
@@ -407,6 +408,8 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   // Scan to add: barcode lookups (server/upc/), for the RPCs below and Ask ShiftBoard's / the connector's lookup_upc.
   const upc = createUpcLookup({ db, env, now, ...(upcFetch ? { fetch: upcFetch } : {}) });
   const announcer = mountAnnouncements(app, { db, env, mailer, channels, expoPush, background, appUrl, has, brandOf, now });
+  // Draft with AI (server/schedule-ai/): the model call between core/schedule-plan.js's package and its validator.
+  const scheduleAi = createScheduleAi({ db, env, tenant, now, aiClient });
 
   app.post('/api/rpc/:method', async (req, res) => {
     const method = req.params.method;
@@ -433,6 +436,13 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
       if (UPC_METHODS.has(method)) {
         const opts = { hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, planFeatures: planFeatures() };
         const result = await upc.rpc(caller, method, structuredClone(body), opts);
+        return res.json({ result: result ?? null });
+      }
+      // Draft with AI: the model is asked outside the write lock (server/schedule-ai/); what it proposes is validated in core.
+      if (SCHEDULE_AI_METHODS.has(method)) {
+        const opts = { hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, planFeatures: planFeatures(),
+          onCommit: (changes) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); } };
+        const result = await scheduleAi.rpc(caller, method, structuredClone(body), opts);
         return res.json({ result: result ?? null });
       }
       // The second step again (making yourself Super Admin): checked before the write, and only once the rest
@@ -708,7 +718,7 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   // The Claude connector (server/mcp/): /mcp, OAuth (/oauth/*, /.well-known/*), the consent screen and Connected apps.
   // Its tools call the same RPCs as the app (server/tools/), and what they change notifies people the same way.
   mountMcp(app, {
-    db, env, tenant, now, has, paused, calendar, upc, secret: () => secret, session, sessionToken, ready,
+    db, env, tenant, now, has, paused, calendar, upc, scheduleAi, secret: () => secret, session, sessionToken, ready,
     serviceOpts: (req) => ({ hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, announce: announcer.info, planFeatures: planFeatures() }),
     onCommit: (changes, req) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); },
     invite: inviteImported,
@@ -717,10 +727,17 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   // Ask ShiftBoard (server/assistant/): Claude in the app, as the signed-in person, with the same tools as the
   // connector; metered and capped per restaurant (server/ai/). What its confirmed changes do notifies people as usual.
   mountAssistant(app, {
-    db, env, tenant, now, has, session, sessionToken, planFeatures, aiClient, invite: inviteImported, calendar, upc,
+    db, env, tenant, now, has, session, sessionToken, planFeatures, aiClient, invite: inviteImported, calendar, upc, scheduleAi,
     serviceOpts: (req) => ({ hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, announce: announcer.info, planFeatures: planFeatures() }),
     onCommit: (changes, req) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); },
   });
+
+  // Draft with AI's weekly auto-draft (Vercel Cron, CRON_SECRET); the platform runs every restaurant's (server/platform/).
+  mountScheduleAi(app, { env, scheduleAi, ready });
+  app.locals.scheduleDraftCron = async ({ budgetMs } = {}) => {
+    await ready();
+    return scheduleAi.autoDraft({ budgetMs, opts: { planFeatures: planFeatures(), onCommit: (changes) => pushToPhones(changes) } });
+  };
 
   // "Read it with AI" for a BEO that isn't Tripleseat's layout (server/beo-ai-routes.js): metered like every AI call.
   mountBeoAi(app, { db, env, tenant, now, has, userOf: (req) => whoIs(req), aiClient });

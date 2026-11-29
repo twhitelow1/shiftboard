@@ -430,6 +430,7 @@ export function mountMcp(app, d) {
       serviceOpts: d.serviceOpts(req), onCommit: (changes) => d.onCommit(changes, req), invite: d.invite ? (ids, by) => d.invite(ids, by, req) : null,
       calendar: d.calendar ? { read: (u, o) => d.calendar.read(u, { ...o, ai: false }) } : null, // the connector reads feeds and structured data only (no AI)
       upc: d.upc || null, // lookup_upc (server/upc/)
+      scheduleAi: d.scheduleAi || null, // draft_week_schedule (server/schedule-ai/)
     });
     const settings = createService(db.store).settings();
     const tools = visibleTools(TOOLS, auth.user, { has: d.has, scopes: auth.scopes, settings });

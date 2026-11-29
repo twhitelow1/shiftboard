@@ -1181,6 +1181,9 @@ const en = {
     shortOfPar: { one: '{count} short of par', other: '{count} short of par' },
   },
   // The day view's Skill mix card (managers only; components/SkillMixDay.tsx). Ratings are never shown on the phone.
+  aiDraft: {
+    ready: 'An AI draft of the week of {week} is ready to review. Review and publish it on the website.',
+  },
   skillMix: {
     title: 'Skill mix',
     allMet: 'All rules met',

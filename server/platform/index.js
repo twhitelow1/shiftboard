@@ -184,7 +184,7 @@ export function createPlatformApp({ conn, env = process.env, staticDir, mailerFo
     const budget = Math.floor((Number(env.CRON_BUDGET_MS) || BUDGET_MS) * share); // share: two syncs in one cron run split the time
     const started = Date.now();
     const snap = await registry.snapshot({ fresh: true });
-    const list = snap.list.filter((t) => !isPaused(t.status) && t.resolved[feature]);
+    const list = snap.list.filter((t) => !isPaused(t.status) && (!feature || t.resolved[feature]));
     const offset = list.length ? Math.floor(Date.now() / 3_600_000) % list.length : 0;
     const order = [...list.slice(offset), ...list.slice(0, offset)];
     const tenants = [];
@@ -274,6 +274,13 @@ export function createPlatformApp({ conn, env = process.env, staticDir, mailerFo
   };
   cronRoute('/api/cron/reviews', reviewsCronAll);
   app.locals.reviewsCronAll = reviewsCronAll;
+  // Draft with AI's weekly auto-draft (server/schedule-ai/): every restaurant, each when its day and time have come.
+  const scheduleDraftCronAll = () => cronAll({
+    feature: null, label: 'Schedule auto-draft', configured: () => true, lastCron: () => null,
+    run: (rt, budgetMs) => rt.app.locals.scheduleDraftCron({ budgetMs }),
+  });
+  cronRoute('/api/cron/schedule-draft', scheduleDraftCronAll);
+  app.locals.scheduleDraftCronAll = scheduleDraftCronAll;
   /** Open the default restaurant (its schema, first account or demo data) before the first request. */
   app.locals.warmDefault = async () => {
     await ready();

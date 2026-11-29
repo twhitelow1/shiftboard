@@ -1,0 +1,41 @@
+/* Draft with AI (pages/DraftWithAi.jsx, AiDraftBar.jsx, ScheduleRules.jsx). Uses the app's color tokens, light and dark. */
+.aid-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.aid-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--radius-sm); background: var(--brand-soft); color: var(--text); border: 1px solid var(--border); font-size: 13px; }
+.aid-banner.ready { text-decoration: none; background: var(--warn-soft); }
+.aid-banner .link { font-weight: 600; }
+.aid-page h2 { font-size: 16px; }
+.aid-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.aid-pars, .aid-grid, .aid-fc { border-collapse: collapse; width: 100%; font-size: 13px; }
+.aid-pars th, .aid-pars td, .aid-grid th, .aid-grid td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: center; vertical-align: top; }
+.aid-pars thead th, .aid-grid thead th { background: var(--surface-2); font-weight: 600; position: sticky; top: 0; white-space: nowrap; }
+.aid-pars tbody th, .aid-grid tbody th { text-align: left; font-weight: 600; white-space: nowrap; background: var(--surface); position: sticky; left: 0; z-index: 1; }
+.aid-pars tr.event th { font-style: italic; }
+.aid-pars td.edited { background: var(--brand-soft); }
+.aid-pars th.closed, .aid-pars td.closed { color: var(--text-3); background: var(--surface-3); }
+.aid-num { width: 46px; padding: 4px; text-align: center; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+.aid-num:focus { outline: 2px solid var(--brand); outline-offset: 0; }
+.aid-hint { font-size: 11px; color: var(--text-3); line-height: 1.2; }
+.aid-hint.ok { color: var(--ok); }
+.aid-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.aid-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.aid-fc th, .aid-fc td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+.aid-fc tbody th { text-align: left; color: var(--text-2); font-weight: 500; }
+.aid-event { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.aid-event:last-child { border-bottom: 0; }
+.aid-rule { display: flex; flex-direction: column; gap: 4px; }
+.aid-understood, .aid-unclear { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; padding: 4px 8px; border-radius: 6px; }
+.aid-understood { background: var(--ok-soft); color: var(--text); }
+.aid-unclear { background: var(--warn-soft); color: var(--text); }
+.aid-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+.aid-grid td { min-width: 92px; }
+.aid-grid tr.aid-notes td { color: var(--text-2); text-align: left; background: var(--surface-2); }
+.aid-chip { position: relative; text-align: left; border-left: 3px solid var(--jc); background: var(--surface-2); border-radius: 6px; padding: 3px 6px; margin: 2px 0; cursor: help; }
+.aid-chip.filler { background: var(--surface-3); }
+.aid-chip .aid-t { display: block; font-weight: 600; font-size: 12px; }
+.aid-chip .aid-sub { display: block; font-size: 11px; color: var(--text-2); }
+.aid-chip .aid-warn { position: absolute; top: 2px; right: 4px; color: var(--warn); font-weight: 700; font-size: 11px; }
+.badge.brand { background: var(--brand-soft); color: var(--brand); }
+@media (max-width: 700px) {
+  .aid-two { grid-template-columns: 1fr; }
+  .aid-num { width: 40px; }
+}

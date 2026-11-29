@@ -33,6 +33,7 @@ import Kudos from './pages/Kudos.jsx';
 import Assistant from './pages/Assistant.jsx'; // Ask ShiftBoard (#/ask)
 import Feedback from './pages/Feedback.jsx'; // Feedback box (#/feedback): write, My feedback, You said, we did
 import FeedbackInbox from './pages/FeedbackInbox.jsx'; // the readers' inbox (#/feedback-inbox)
+import DraftWithAi from './pages/DraftWithAi.jsx'; // Draft with AI (#/draft-ai/<week>/<run>): the week's pars, rules, AI drafts
 import { SignIn, ResetPassword, LinkSignIn } from './pages/SignIn.jsx';
 import { Welcome, ConsentGate } from './pages/Onboarding.jsx';
 import ConnectClaude from './pages/ConnectClaude.jsx'; // connecting Claude (OAuth sign-in and consent)
@@ -76,6 +77,7 @@ const NAV = [
   { key: 'schedule-log', group: 'manage', label: 'scheduleLog.title', icon: 'clock', mgr: true, feature: 'schedule' }, // every schedule change (core/schedule-log.js)
   { key: 'my-changes', label: 'scheduleLog.mineTitle', icon: 'clock', hide: true }, // what changed for me (linked from My Shifts)
   { key: 'who-works-where', label: 'whoWorks.title', icon: 'users', mgr: true, hide: true }, // positions × rooms (from Rooms & positions)
+  { key: 'draft-ai', label: 'aiDraft.title', icon: 'sparkle', mgr: true, hide: true, feature: 'scheduleDraft' }, // from the schedule's toolbar and Settings
   { key: 'events', label: 'main.eventsBeos', short: 'common.events', icon: 'glass', feature: 'events' },
   { key: 'timeoff', label: 'main.timeOff', icon: 'sun', badge: 'timeoff', feature: 'timeOff' },
   { key: 'tips', group: 'floor', label: 'main.tips', icon: 'dollar', feature: 'tips' },
@@ -307,7 +309,7 @@ function App() {
     account: Account, announcements: Announcements, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
     account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library,
-    recipes: Recipes, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere,
+    recipes: Recipes, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
   }[route] || Schedule;
 
   const signOut = async () => { await logout(); setBoot(null); setAuthed(false); };

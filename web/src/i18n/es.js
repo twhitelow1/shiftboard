@@ -25,6 +25,7 @@ import ratings, { roles as ratingsRoles, claude as ratingsClaude } from './es-ra
 import quickShift, { scheduleLog as quickShiftLog } from './es-quickshift.js'; // the shift dialog's quick mode: copy a time, move a shift, day off
 import shiftPaste from './es-shiftpaste.js'; // copy & paste a shift on the schedule
 import conflicts from './es-conflicts.js'; // blocked days on the schedule and the person panel
+import aiDraft, { roles as aiDraftRoles, scheduleLog as aiDraftLog } from './es-aidraft.js'; // Draft with AI: the week's pars, rules, previews, the schedule's banner
 const catalog = {
   lang: {
     change: 'Cambiar idioma',
@@ -2341,6 +2342,7 @@ const catalog = {
   ...quickShift,
   ...shiftPaste,
   ...conflicts,
+  ...aiDraft,
   ...ratings,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
@@ -2358,5 +2360,7 @@ Object.assign(catalog.smartImport, availabilityImport); // Time off → Availabi
 Object.assign(catalog.roles, ratingsRoles); // Roles & features: See ratings & skill mix, Change ratings & rules
 Object.assign(catalog.claude, ratingsClaude); // the connector's consent line for set_rating
 Object.assign(catalog.scheduleLog, quickShiftLog); // Schedule log: the Days off group
+Object.assign(catalog.roles, aiDraftRoles); // Roles & features: Draft with AI
+Object.assign(catalog.scheduleLog, aiDraftLog); // Schedule log: the AI drafts group and "via AI draft"
 
 export default catalog;
