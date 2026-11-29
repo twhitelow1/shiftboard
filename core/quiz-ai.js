@@ -149,7 +149,8 @@ export function quizDraftApi(c) {
       if (questions.length < 3) fail(502, 'The AI’s quiz couldn’t be read. Try again.');
       const title = text(args.title, 80) || text(input.title_en, 80) || prep.suggestedTitle || 'Quiz';
       const doc = {
-        id: uid('qzd'), title, es: { title: text(args.title, 80) ? '' : text(input.title_es, 80) }, // the AI's Spanish name only goes with its own name source: prep.pkg.source, focus: prep.pkg.focus,
+        // The AI's Spanish name only goes with its own name (not one the manager typed).
+        id: uid('qzd'), title, es: { title: text(args.title, 80) ? '' : text(input.title_es, 80) }, source: prep.pkg.source, focus: prep.pkg.focus,
         refs: { itemIds: list(args.itemIds).slice(0, 60), categories: list(args.categories).map((x) => text(x, 40)).slice(0, 30), recipeIds: list(args.recipeIds).slice(0, 60), pageId: args.pageId ? String(args.pageId) : null },
         questions, status: 'draft', passingScore: 80, jobCodeIds: [], dueDate: null, quizId: null, questionIds: [],
         ai: { costUsd: Number(input.costUsd) || 0 }, createdAt: iso(), createdBy: actor.id, updatedAt: iso(), updatedBy: actor.id,
