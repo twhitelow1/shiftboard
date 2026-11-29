@@ -26,10 +26,11 @@ export default function Training() {
   const [tab, setTab] = useState<Tab>(() => pick(params.tab));
   useEffect(() => { if (params.tab) setTab(pick(params.tab)); }, [params.tab]);
   const summary = useRpc<TrainingSummary>('training.summary');
+  const sign = useRpc<{ toSign: number }>('signoffs.list'); // policies to sign (My learning)
 
   return (
-    <Screen title={t('training.title')} onRefresh={() => summary.reload()}>
-      <ToDo s={summary.data} onTab={setTab} />
+    <Screen title={t('training.title')} onRefresh={() => { summary.reload(); sign.reload(); }}>
+      <ToDo s={summary.data} toSign={sign.data?.toSign || 0} onTab={setTab} />
       <GridTabs value={tab} onChange={setTab} tabs={[
         { value: 'menu', label: t('training.tabs.menu'), icon: 'book' },
         { value: 'quizzes', label: t('training.tabs.quizzes'), icon: 'quiz', count: summary.data?.quizzes.length },
@@ -63,15 +64,16 @@ function GridTabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string
 }
 
 /** Quizzes for my position I haven't passed, and manual pages to read. Nothing when there's nothing to do. */
-function ToDo({ s, onTab }: { s: TrainingSummary | null; onTab: (t: Tab) => void }) {
+function ToDo({ s, toSign, onTab }: { s: TrainingSummary | null; toSign: number; onTab: (t: Tab) => void }) {
   const { t, tn } = useI18n();
   const c = useColors();
-  if (!s || (!s.quizzes.length && !s.pages.length)) return null;
+  if (!s || (!s.quizzes.length && !s.pages.length && !toSign)) return null;
   const overdue = s.quizzes.filter((q) => q.overdue).length;
   const items = [
     s.quizzes.length ? { key: 'q', icon: 'quiz' as const, text: [tn('training.quizzesToDo', s.quizzes.length), overdue ? tn('training.overdue', overdue) : ''].filter(Boolean).join(' · '), tone: overdue ? c.bad : c.warn, go: () => onTab('quizzes') } : null,
     s.pages.length ? { key: 'p', icon: 'cards' as const, text: tn('training.pagesToRead', s.pages.length), tone: c.brand,
       go: () => (s.pages.length === 1 ? router.push({ pathname: '/manual/[id]', params: { id: s.pages[0].id } }) : onTab('manual')) } : null,
+    toSign ? { key: 's', icon: 'cards' as const, text: tn('learning.toDoSign', toSign), tone: c.warn, go: () => router.push('/learning') } : null,
   ].filter(Boolean) as { key: string; icon: 'quiz' | 'cards'; text: string; tone: string; go: () => void }[];
   return (
     <Card style={{ gap: 8 }}>

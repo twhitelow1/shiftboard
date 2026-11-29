@@ -125,6 +125,7 @@ export default function More() {
         {has('events') ? <ListRow icon="glass" title={t('more.events')} sub={t('more.eventsHelp')} onPress={() => router.push('/events')} /> : null}
         {!showTimeOffTab(has) ? <ListRow icon="sun" title={t('more.timeOff')} onPress={() => router.push(timeOffRoute(has))}
           right={canApprove && approvals ? <Badge tone="warn" text={String(approvals)} /> : null} /> : null}
+        {has('training') ? <ListRow icon="trophy" title={t('learning.menu')} sub={t('learning.menuHelp')} onPress={() => router.push('/learning')} /> : null}
         <ListRow icon="star" title={has('reviewsView') ? `${t('reviews.title')} · ${t('reviews.teamMenu')}` : t('reviews.title')} sub={t('reviews.menuHelp')} onPress={() => router.push('/my-reviews')} />
         <ListRow icon="clock" title={t('more.availability')} sub={t('more.availabilityHelp')} onPress={() => router.push('/availability')} />
         <ListRow icon="clock" title={isMgr ? t('schedLog.title') : t('schedLog.mineTitle')} sub={t('schedLog.menuHelp')} onPress={() => router.push('/schedule-log')} />
