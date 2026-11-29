@@ -68,6 +68,8 @@ export default {
     // batch
     batch: 'Batch',
     batchHelp: 'Spirits and liqueurs only, the same ratios, in metric. Juices, syrups, egg, bitters and tops stay fresh for each drink.',
+    byEqual: 'oz → L',
+    equalHelp: 'Each ounce in the recipe becomes a liter: 2 oz → 2 L.',
     byLiters: 'Liters',
     byDrinks: 'Drinks',
     custom: 'Custom',

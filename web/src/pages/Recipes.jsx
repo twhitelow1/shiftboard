@@ -177,11 +177,11 @@ function RecipeCard({ r }) {
 function BatchPanel({ r }) {
   const t = useT();
   const lang = t.lang;
-  const [mode, setMode] = useState('liters');
+  const [mode, setMode] = useState('equal'); // default: each oz becomes 1 L
   const [liters, setLiters] = useState(1);
   const [custom, setCustom] = useState('');
   const [drinks, setDrinks] = useState(10);
-  const size = mode === 'drinks' ? { drinks: Math.max(1, Math.round(Number(drinks) || 1)) } : { liters: custom !== '' ? Number(String(custom).replace(',', '.')) || 0 : liters };
+  const size = mode === 'equal' ? { equal: true } : mode === 'drinks' ? { drinks: Math.max(1, Math.round(Number(drinks) || 1)) } : { liters: custom !== '' ? Number(String(custom).replace(',', '.')) || 0 : liters };
   const catOf = (pid) => r.ingredients.find((i) => i.productId === pid)?.product?.category || '';
   const b = useMemo(() => computeBatch(r, size, { productCategoryOf: catOf }), [r, mode, liters, custom, drinks]); // eslint-disable-line react-hooks/exhaustive-deps
   const print = () => {
@@ -196,11 +196,11 @@ function BatchPanel({ r }) {
       <div className="rcp-batch-head">
         <h3><Icon name="glass" size={18} />{t('recipes.batch')}</h3>
         <div className="seg" role="radiogroup">
-          {['liters', 'drinks'].map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m === 'liters' ? 'recipes.byLiters' : 'recipes.byDrinks')}</button>)}
+          {['equal', 'liters', 'drinks'].map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m === 'equal' ? 'recipes.byEqual' : m === 'liters' ? 'recipes.byLiters' : 'recipes.byDrinks')}</button>)}
         </div>
       </div>
       <div className="tiny faint">{t('recipes.batchHelp')}</div>
-      {mode === 'liters' ? (
+      {mode === 'equal' ? <div className="small rcp-sizes">{t('recipes.equalHelp')}</div> : mode === 'liters' ? (
         <div className="row wrap rcp-sizes" role="group" aria-label={t('recipes.litersLabel')}>
           {BATCH_LITERS.map((l) => <button key={l} type="button" className={`chip ${custom === '' && liters === l ? 'on' : ''}`} onClick={() => { setLiters(l); setCustom(''); }}>{fmtLiters(l, lang)}</button>)}
           <label className="row rcp-custom"><span className="small">{t('recipes.custom')}</span>
@@ -214,11 +214,11 @@ function BatchPanel({ r }) {
         <div className="rcp-print-only"><h2>{t('recipes.printTitle', { name: r.name })}</h2></div>
         {b.empty ? <div className="alert info">{t('recipes.nothingToBatch')}</div> : (
           <>
-            <div className="small muted rcp-makes">{mode === 'liters' ? t('recipes.makes', { count: num(b.drinks, lang) }) : t('recipes.forDrinks', { count: b.drinks })} · {fmtLiters(b.totalLiters, lang)}</div>
+            <div className="small muted rcp-makes">{mode !== 'drinks' ? t('recipes.makes', { count: num(b.drinks, lang) }) : t('recipes.forDrinks', { count: b.drinks })} · {fmtLiters(b.totalLiters, lang)}</div>
             <table className="rcp-table">
               <thead><tr><th>{t('recipes.ingredient')}</th><th className="num">ml</th><th className="num">L</th></tr></thead>
               <tbody>
-                {b.lines.map((l) => <tr key={l.name}><td>{l.name}{l.note ? <span className="muted"> ({l.note})</span> : null}<div className="tiny faint">{[l.amount, unitLabel(t, l.unit)].filter(Boolean).join(' ')} × {num(b.drinks, lang)}</div></td><td className="num">{l.ml.toLocaleString(lang)}</td><td className="num">{num(l.liters, lang)}</td></tr>)}
+                {b.lines.map((l) => <tr key={l.name}><td>{l.name}{l.note ? <span className="muted"> ({l.note})</span> : null}<div className="tiny faint">{[l.amount, unitLabel(t, l.unit)].filter(Boolean).join(' ')}{b.mode === 'equal' ? ` → ${num(l.liters, lang)} L` : ` × ${num(b.drinks, lang)}`}</div></td><td className="num">{l.ml.toLocaleString(lang)}</td><td className="num">{num(l.liters, lang)}</td></tr>)}
               </tbody>
               <tfoot><tr><th>{t('recipes.total')}</th><th className="num">{b.totalMl.toLocaleString(lang)}</th><th className="num">{num(b.totalLiters, lang)}</th></tr></tfoot>
             </table>
