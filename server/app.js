@@ -54,6 +54,8 @@ import { createUpcLookup, UPC_METHODS } from './upc/index.js';
 import { mountAssistant } from './assistant/index.js';
 import { mountBeoAi } from './beo-ai-routes.js';
 import { mountImport } from './import-routes.js';
+import { mountInventory } from './inventory-routes.js'; // Inventory control (plan add-on): AI reading, files, the inventory helper
+import { seedInventoryDemo } from '../core/inventory-seed.js';
 import { selfPromotionRefusal, SA_WEB_ONLY } from '../core/super-admin.js';
 
 const COOKIE = 'sb_session';
@@ -133,6 +135,7 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
       seedStockDemo(store); // Stock lists: the catalog, templates, today's lists and staff-added products to review
       seedRatingsDemo(store); // Ratings: a few servers and bartenders rated, and one skill-mix rule (core/ratings.js)
       seedRecipesDemo(store); // Recipes: three invented cocktails, a house syrup and a kitchen prep (core/recipes.js)
+      seedInventoryDemo(store); // Inventory control: invented vendors, invoices, counts and item sales (core/inventory-seed.js)
       console.log('Seeded demo data. Sign in as moe@demo.shiftboard / demo1234');
       return;
     }
@@ -726,6 +729,8 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   mountBeoAi(app, { db, env, tenant, now, has, userOf: (req) => whoIs(req), aiClient });
   // Smart import → Read it with AI (server/import-routes.js); the rest of the import is plain RPC (core/import-api.js).
   mountImport(app, { db, env, tenant, now, has, aiClient, signedIn: (req) => whoIs(req) });
+  // Inventory control (plan add-on `inventory`): reading invoices and reports, invoice files, the inventory helper (server/inventory-routes.js).
+  mountInventory(app, { db, env, tenant, now, has, aiClient, signedIn: (req) => whoIs(req), serviceOpts: () => ({ planFeatures: planFeatures() }) });
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

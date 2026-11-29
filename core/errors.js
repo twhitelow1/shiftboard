@@ -8,6 +8,7 @@
 
 import { PROGRAMMING_ERRORS_ES } from './programming-errors.js';
 import { RATINGS_ERRORS_ES } from './ratings-errors.js';
+import { INVENTORY_ERRORS_ES, INVENTORY_ERROR_PATTERNS_ES } from './inventory-errors.js';
 
 const ROLES_ES = { 'Super Admin': 'superadministrador', Admin: 'administrador', Manager: 'gerente', Supervisor: 'supervisor', Employee: 'empleado' };
 const roleEs = (r) => ROLES_ES[r] || r;
@@ -19,6 +20,7 @@ const tipLabelEs = (l) => TIP_LABELS_ES[l] || (/^(.+) sales$/.test(l) ? `Ventas 
 export const ERRORS_ES = {
   ...PROGRAMMING_ERRORS_ES, // Regular programming (core/programming.js)
   ...RATINGS_ERRORS_ES, // Ratings and skill mix (core/ratings.js)
+  ...INVENTORY_ERRORS_ES, // Inventory control (core/inventory.js)
   // Recipes (core/recipes.js, core/import-api.js)
   'Only managers can edit recipes': 'Solo los gerentes pueden editar recetas',
   'Give the recipe a name': 'Ponle nombre a la receta',
@@ -586,6 +588,7 @@ export const ERRORS_ES = {
 
 /** Messages with names or numbers in them: [English pattern, Spanish]. */
 export const ERROR_PATTERNS_ES = [
+  ...INVENTORY_ERROR_PATTERNS_ES, // Inventory control (core/inventory.js)
   [/^Request failed \((\d+)\)$/, (m) => `La solicitud falló (${m[1]})`],
   [/^Unknown method (.+)$/, (m) => `Método desconocido: ${m[1]}`],
   // Scheduling over a blocked day (core/schedule-conflicts.js)

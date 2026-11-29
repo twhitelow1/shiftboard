@@ -78,6 +78,9 @@ export const ROLE_FEATURES = [
   // ('off': not a switch for them). Checked inside core/ratings.js, not per RPC, so turning them off never refuses a method.
   { key: 'ratingsView', group: 'feature', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
   { key: 'ratingsEdit', group: 'capability', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
+  // Inventory control (core/inventory.js, plan add-on `inventory`): managers and admins by default, supervisors when turned
+  // on, never employees (they keep reporting low stock and 86s). Checked inside core/inventory.js, not per RPC.
+  { key: 'inventoryManage', group: 'feature', plan: 'inventory', cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
   { key: 'coworkerContacts', group: 'feature', plan: null, cells: { employee: false, supervisor: true, manager: 'on', admin: 'on' } },
   { key: 'tradeRequests', group: 'capability', plan: null, cells: ALL(true) },
   { key: 'approve', group: 'capability', plan: null, cells: { employee: null, supervisor: true, manager: 'on', admin: 'on' }, setting: 'supervisorsCanApprove' },
