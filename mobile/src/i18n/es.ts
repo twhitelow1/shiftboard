@@ -1276,6 +1276,7 @@ const es: Messages = {
     reported86: 'En la Lista 86: {names}',
   },
   recipes: {
+    byEqual: 'oz → L',
     title: 'Recetas',
     menuHelp: 'Cómo preparamos cada bebida y preparación, y los lotes de cocteles en litros',
     beverage: 'Bebidas',

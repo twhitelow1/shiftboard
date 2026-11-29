@@ -66,6 +66,8 @@ export default {
     readOnly: 'Solo los gerentes pueden cambiar las recetas.',
     batch: 'Lote',
     batchHelp: 'Solo destilados y licores, en las mismas proporciones, en sistema métrico. Jugos, jarabes, huevo, amargos y lo que se agrega al final van frescos en cada bebida.',
+    byEqual: 'oz → L',
+    equalHelp: 'Cada onza de la receta se vuelve un litro: 2 oz → 2 L.',
     byLiters: 'Litros',
     byDrinks: 'Bebidas',
     custom: 'Otro',

@@ -328,3 +328,14 @@ test('Ask ShiftBoard: a dropped recipe document is detected and read as recipes'
   const parsed = await t.parse(doc, { ai: { available: false }, lang: 'en' });
   assert.equal(parsed.payload.records.length, 4);
 });
+
+test('batch default oz → L: every ounce becomes a liter, only liquor and liqueurs', async () => {
+  const { computeBatch } = await import('../core/recipe-batch.js');
+  const r = { ingredients: [{ amount: '2', unit: 'oz', name: 'Rye whiskey' }, { amount: '.75', unit: 'oz', name: 'Orange liqueur' }, { amount: '.75', unit: 'oz', name: 'Lemon juice' }] };
+  const b = computeBatch(r, { equal: true });
+  assert.equal(b.mode, 'equal');
+  assert.deepEqual(b.lines.map((l) => [l.name, l.ml, l.liters]), [['Rye whiskey', 2000, 2], ['Orange liqueur', 750, 0.75]]);
+  assert.equal(b.totalLiters, 2.75);
+  assert.equal(b.perDrinkOz, 2.75);
+  assert.ok(b.fresh.some((f) => f.name === 'Lemon juice'), 'juice stays fresh');
+});

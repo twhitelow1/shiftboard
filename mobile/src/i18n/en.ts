@@ -1278,6 +1278,7 @@ const en = {
     reported86: 'On the 86 List: {names}',
   },
   recipes: {
+    byEqual: 'oz → L',
     title: 'Recipes',
     menuHelp: 'How we make every drink and prep, and cocktail batches in liters',
     beverage: 'Beverage',

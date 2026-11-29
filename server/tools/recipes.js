@@ -60,13 +60,14 @@ export default [
       name: z.string().min(1).max(80).describe('The cocktail\'s name'),
       liters: z.number().positive().max(200).optional().describe('Target batch volume in liters, e.g. 1.75'),
       drinks: z.number().int().min(1).max(5000).optional().describe('Or: how many drinks'),
+      equal: z.boolean().optional().describe('oz → L: every ounce in the recipe becomes a liter (2 oz → 2 L). The default when no liters or drinks are given.'),
       id: z.string().max(40).optional(),
     },
     feature: 'training', consent: 'menu',
     async handler(user, args, ctx) {
       const { hit, list } = await find(ctx, args);
       if (!hit) return notFound(args.name, list);
-      const b = await ctx.read('recipes.batch', { id: hit.id, ...(args.drinks ? { drinks: args.drinks } : { liters: args.liters || 1 }) });
+      const b = await ctx.read('recipes.batch', { id: hit.id, ...(args.drinks ? { drinks: args.drinks } : args.liters ? { liters: args.liters } : { equal: true }) });
       if (b.empty) return { summary: `${b.name} has nothing to batch (no spirits or liqueurs with an amount).`, data: b };
       const lines = b.lines.map((l) => `${l.name} ${l.ml} ml`).join(', ');
       const fresh = b.fresh.map((f) => ingredientLine(f)).join(', ');

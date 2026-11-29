@@ -149,7 +149,7 @@ export const BATCH_LITERS = [1, 1.75, 3];
 /**
  * The batch version of a cocktail.
  * recipe: { ingredients: [{ amount, unit, name, note, batch?, productId? }] }
- * size: { drinks } or { liters }
+ * size: { equal: true } (the default view: every ounce becomes a liter, so 2 oz → 2 L), { drinks } or { liters }
  * productCategoryOf(productId) → the linked product's category (or '')
  * → { mode, drinks, drinksWhole, liters, lines: [{ name, perDrinkMl, ml, liters, oz }], totalMl, totalLiters,
  *     perDrinkMl, perDrinkOz, fresh: [{ amount, unit, name, note }], warnings: [{ code, name }], empty }
@@ -167,11 +167,12 @@ export function computeBatch(recipe, size = {}, { productCategoryOf = () => '' }
   const perDrink = batch.reduce((t, { r }) => t + r.ml, 0);
   const wantLiters = Number(size.liters);
   const wantDrinks = Number(size.drinks);
-  const mode = wantLiters > 0 ? 'liters' : 'drinks';
-  let drinks = mode === 'liters' ? (perDrink > 0 ? (wantLiters * 1000) / perDrink : 0) : wantDrinks > 0 ? wantDrinks : 1;
+  const mode = size.equal ? 'equal' : wantLiters > 0 ? 'liters' : 'drinks';
+  // oz → L: the same number, in liters (1 L ÷ 1 oz ≈ 33.8 drinks), so each batch line reads like the recipe card.
+  let drinks = mode === 'equal' ? 1000 / OZ_ML : mode === 'liters' ? (perDrink > 0 ? (wantLiters * 1000) / perDrink : 0) : wantDrinks > 0 ? wantDrinks : 1;
   drinks = Math.min(drinks, 100000);
   const lines = batch.map(({ ing, r }) => {
-    const ml = roundMl(r.ml * drinks);
+    const ml = mode === 'equal' && r.unit === 'oz' ? Math.round((r.ml / OZ_ML) * 1000) : roundMl(r.ml * drinks);
     return { name: ing.name, note: ing.note || '', amount: ing.amount, unit: r.unit, perDrinkMl: r2(r.ml), ml, liters: litersOf(ml), oz: r1(ml / OZ_ML) };
   });
   const totalMl = lines.reduce((t, l) => t + l.ml, 0);
