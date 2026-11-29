@@ -19,11 +19,11 @@ module.exports = {
   /** What the phone shows before the camera or photo library opens, in each language. {app} is the name above. */
   permissions: {
     en: {
-      camera: '{app} uses the camera so you can add a picture to the 86 List, like the empty bottle or the shelf.',
+      camera: '{app} uses the camera so you can add a picture to the 86 List, like the empty bottle or the shelf, and scan a bottle’s barcode to add it to the product library.',
       photos: '{app} opens your photos so you can add a picture to the 86 List, like the empty bottle or the shelf.',
     },
     es: {
-      camera: '{app} usa la cámara para que agregues una foto a la Lista 86, como la botella vacía o el estante.',
+      camera: '{app} usa la cámara para que agregues una foto a la Lista 86, como la botella vacía o el estante, y escanees el código de barras de una botella para agregarla a la biblioteca de productos.',
       photos: '{app} abre tus fotos para que agregues una a la Lista 86, como la botella vacía o el estante.',
     },
   },

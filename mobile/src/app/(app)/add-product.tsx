@@ -67,6 +67,7 @@ export default function AddProduct() {
   return (
     <Screen title={t('stock.addProduct')} back bottomInset>
       <Txt v="small" tone="muted">{t('stock.addProductSub')}</Txt>
+      <Button icon="barcode" title={t('scan.scanInstead')} onPress={() => router.replace('/scan-product')} block />
       <Field label={t('stock.productName')} value={name} onChangeText={setName} placeholder={t('stock.productNamePh')} autoFocus autoCorrect={false} maxLength={80} />
       {matches.length ? (
         <Card style={{ gap: 10, backgroundColor: c.warnSoft, borderColor: c.warn }}>

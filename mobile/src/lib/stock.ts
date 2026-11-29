@@ -23,7 +23,32 @@ export interface StockList extends StockListSummary {
 export interface StockLists { lists: StockListSummary[]; canManage: boolean; canQuick: boolean; today: string }
 export interface Product {
   id: string; name: string; aliases: string[]; category: string; unit: string; size: string; location: string; supplier: string; notes: string;
-  photos: StockPhoto[]; review: 'new' | 'ok'; status: string; addedBy: { id: string; name: string } | null;
+  photos: StockPhoto[]; review: 'new' | 'ok'; status: string; addedBy: { id: string; name: string } | null; upc?: string; upcs?: string[]; brand?: string;
+}
+
+// ---------- scan to add (core/upc.js on the server) ----------
+/** What products.lookupUpc found for a barcode (server/upc/ asks Go-UPC, UPCitemdb and Open Food Facts). */
+export interface UpcProduct { upc: string; name: string; brand: string; size: string; sizeMl: number | null; abv?: number; category: string; libraryCategory: string; imageUrl: string; source: string }
+export interface UpcLookup {
+  code: string; found: boolean; product: UpcProduct | null; existing: Product | null; existingBy: 'upc' | 'name' | null; source: string; remainingToday: number; needsLookup?: boolean;
+}
+/** Is this a barcode: 8, 12, 13 or 14 digits with the right check digit (or a UPC-E)? Same rule as the server's. */
+export function validBarcode(raw: string) {
+  const s = String(raw || '').replace(/[\s-]/g, '');
+  if (!/^\d+$/.test(s) || ![8, 12, 13, 14].includes(s.length)) return false;
+  const ok = (code: string) => {
+    const d = code.split('').map(Number);
+    const check = d.pop();
+    let sum = 0;
+    for (let i = d.length - 1, w = 3; i >= 0; i--, w = w === 3 ? 1 : 3) sum += d[i] * w;
+    return (10 - (sum % 10)) % 10 === check;
+  };
+  if (ok(s)) return true;
+  if (s.length !== 8 || !/^[01]/.test(s)) return false;
+  const d = s.slice(1, 7), last = d[5];
+  const body = '012'.includes(last) ? `${d[0]}${d[1]}${last}0000${d[2]}${d[3]}${d[4]}` : last === '3' ? `${d[0]}${d[1]}${d[2]}00000${d[3]}${d[4]}`
+    : last === '4' ? `${d[0]}${d[1]}${d[2]}${d[3]}00000${d[4]}` : `${d[0]}${d[1]}${d[2]}${d[3]}${d[4]}0000${last}`;
+  return ok(`${s[0]}${body}${s[7]}`);
 }
 export interface Catalog {
   products: Product[]; categories: { id: string; name: string; nameEs: string }[]; units: { id: string; en: string; es: string }[];

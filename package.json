@@ -33,6 +33,8 @@
     "@electric-sql/pglite": "^0.5.16",
     "@simplewebauthn/browser": "14.0.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "@zxing/browser": "0.1.5",
+    "@zxing/library": "0.21.3",
     "concurrently": "^10.0.5",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.0",

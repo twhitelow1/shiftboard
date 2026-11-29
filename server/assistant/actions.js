@@ -33,7 +33,7 @@ const TITLES = {
 };
 // A label that means something else for one tool (a product's category isn't a menu section).
 const TOOL_LABELS = {
-  add_product: { category: ['Category', 'Categoría'], createNew: ['Add even if it looks like a duplicate', 'Agregar aunque parezca duplicado'] },
+  add_product: { category: ['Category', 'Categoría'], upc: ['Barcode', 'Código de barras'], createNew: ['Add even if it looks like a duplicate', 'Agregar aunque parezca duplicado'] },
   create_stock_list: { name: ['List', 'Lista'], template: ['Save as a template', 'Guardar como plantilla'] },
   set_programming: { rooms: ['Rooms', 'Salones'], wholeVenue: ['Whole venue', 'Todo el lugar'], pars: ['Staffing pars', 'Personal par'], color: ['Color', 'Color'] },
   override_programming_for_date: { programming: ['Programming', 'Programación'], action: ['Change', 'Cambio'], pars: ['Staffing pars', 'Personal par'] },

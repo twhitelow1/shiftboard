@@ -45,6 +45,27 @@ export function IntegrationsCard() {
       {data?.mode === 'platform' && !data.encryption && <div className="alert warn"><Icon name="alert" size={16} /><div>{t('integrations.noEncryption')}</div></div>}
       {data?.envFallback && <div className="help">{t('integrations.envFallback')}</div>}
       {data?.groups.filter((g) => show(g.key)).map((g) => <IntegrationPanel key={g.key} group={g} data={data} onSaved={setData} />)}
+      {data && (!has || has('stock')) && <BarcodePanel barcode={data.barcode} />}
+    </div>
+  );
+}
+
+/** Scan to add's barcode lookup (server/upc/): DubLow's keys on the server, shown only as set / not set. */
+function BarcodePanel({ barcode }) {
+  const t = useT();
+  const row = (name, v) => <li key={name}><b>{name}</b>: {v}</li>;
+  return (
+    <div className="col" style={{ gap: 6, paddingTop: 8, borderTop: '1px solid var(--border)' }} data-testid="barcode-panel">
+      <h3 style={{ margin: 0 }}>{t('integrations.barcodeTitle')}</h3>
+      <div className="help">{t('integrations.barcodeNote')}</div>
+      {barcode && (
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {row('Go-UPC (GO_UPC_KEY)', barcode.goUpc ? t('integrations.barcodeSet') : t('integrations.barcodeNotSet'))}
+          {row('UPCitemdb (UPCITEMDB_KEY)', barcode.upcitemdb === 'paid' ? t('integrations.barcodeSet') : t('integrations.barcodeTrial'))}
+          {row('Open Food Facts', t('integrations.barcodeFree'))}
+        </ul>
+      )}
+      <div className="help">{t('integrations.barcodeKeys')}</div>
     </div>
   );
 }

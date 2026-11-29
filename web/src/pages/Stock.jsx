@@ -11,6 +11,8 @@ import { SmartImportButton } from './SmartImportButton.jsx';
 import { useT, fmtTime, prettyDate, stamp } from '../i18n/index.js';
 import { productMatches } from '../../../core/products.js';
 import StockSaved from './StockSaved.jsx';
+import { ScanButton, ScanDialog } from './ScanProduct.jsx';
+import { validUpc } from '../../../core/upc.js';
 import '../stock.css';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -531,6 +533,7 @@ export function AddProduct({ start = '', cat, onClose, onPicked }) {
   const [matches, setMatches] = useState([]);
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [scan, setScan] = useState(false);
   const cam = useRef(null);
   const lib = useRef(null);
   useEffect(() => {
@@ -555,9 +558,12 @@ export function AddProduct({ start = '', cat, onClose, onPicked }) {
       onPicked(p);
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
+  // Scan a barcode instead (pages/ScanProduct.jsx): what it finds, or the product it adds, is the one picked.
+  if (scan) return <ScanDialog cat={cat} start={validUpc(name) ? name.replace(/\D/g, '') : ''} onClose={() => setScan(false)} onOpen={onPicked} onAdded={onPicked} />;
   return (
     <Modal title={t('stock.addProduct')} sub={t('stock.addProductSub')} onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !name.trim()} onClick={save}>{matches.length ? t('stock.addAnyway') : t('stock.addIt')}</button></>}>
+      <button type="button" className="btn block" style={{ marginBottom: 10 }} onClick={() => setScan(true)}><Icon name="barcode" />{t('scan.scanInstead')}</button>
       <Field label={t('stock.productName')}><input className="input" value={name} maxLength={80} autoFocus placeholder={t('stock.productNamePh')} onChange={(e) => setName(e.target.value)} /></Field>
       {matches.length > 0 && (
         <div className="stk-dups" role="status">
@@ -622,11 +628,14 @@ function Products({ cat: first }) {
   const [cats, setCats] = useState(false);
   const [archived, setArchived] = useState(false);
   const [buyers, setBuyers] = useState(false);
+  const [scanCode, setScanCode] = useState('');
   const [tick, setTick] = useState(0);
   useEffect(() => { call('products.list', { archived }).then(setCat).catch((e) => toast(e.message, 'bad')); }, [version, tick, archived]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cat) return <div className="empty">{t('common.loading')}</div>;
   const words = norm(q).split(' ').filter(Boolean);
-  const shown = cat.products.filter((p) => (!filter || p.category === filter) && (!words.length || productMatches(p, q, `${catName(cat.categories, p.category, t.lang)} ${p.supplier}`)));
+  // A barcode typed or pasted in the search finds its product too (scan to add keeps them on products: upcs).
+  const shown = cat.products.filter((p) => (!filter || p.category === filter) && (!words.length || productMatches(p, q, `${catName(cat.categories, p.category, t.lang)} ${p.supplier} ${p.brand || ''} ${(p.upcs || []).join(' ')}`)));
+  const typedCode = validUpc(q) ? q.replace(/\D/g, '') : '';
   const used = new Set(cat.products.map((p) => p.category));
   return (
     <>
@@ -638,6 +647,7 @@ function Products({ cat: first }) {
         {!viewAs && (
           <div className="stk-head-btns">
             {cat.canManage && cat.newCount > 0 && <a className="btn" href="#/stock/products/review"><Icon name="inbox" />{t('stock.reviewN', { count: cat.newCount })}</a>}
+            <ScanButton cat={cat} onOpen={(p) => { setTick((n) => n + 1); setOpen(p); }} onAdded={(p) => { setTick((n) => n + 1); setOpen(p); }} />
             <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />{t('stock.addProduct')}</button>
           </div>
         )}
@@ -652,7 +662,9 @@ function Products({ cat: first }) {
           <button key={c.id} type="button" className={`chip ${filter === c.id ? 'on' : ''}`} aria-pressed={filter === c.id} onClick={() => setFilter(filter === c.id ? '' : c.id)}>{catName(cat.categories, c.id, t.lang)}</button>
         ))}
       </div>
-      {!shown.length ? <Empty icon="box" title={t('stock.noProducts')} /> : (
+      {!shown.length && typedCode && !viewAs ? (
+        <div className="empty"><button className="btn primary" onClick={() => setScanCode(typedCode)}><Icon name="barcode" />{t('scan.lookUpTyped', { code: typedCode })}</button></div>
+      ) : !shown.length ? <Empty icon="box" title={t('stock.noProducts')} /> : (
         <div className="stk-library">
           {shown.map((p) => (
             <button key={p.id} type="button" className={`card stk-tile ${p.status}`} onClick={() => setOpen(p)}>
@@ -676,6 +688,7 @@ function Products({ cat: first }) {
           <SmartImportButton target="products" className="btn sm ghost" />
         </div>
       )}
+      {scanCode && <ScanDialog cat={cat} start={scanCode} onClose={() => setScanCode('')} onOpen={(p) => { setScanCode(''); setQ(''); setTick((n) => n + 1); setOpen(p); }} onAdded={(p) => { setScanCode(''); setQ(''); setTick((n) => n + 1); setOpen(p); }} />}
       {adding && <AddProduct cat={cat} onClose={() => setAdding(false)} onPicked={(p) => { setAdding(false); setTick((n) => n + 1); setOpen(p); }} />}
       {open && <ProductDialog id={open.id} cat={cat} onClose={() => setOpen(null)} onChanged={() => setTick((n) => n + 1)} />}
       {buyers && <BuyersDialog onClose={() => setBuyers(false)} />}

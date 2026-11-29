@@ -40,6 +40,7 @@ import {
   buyersFor, productCategories, DEFAULT_CATEGORIES, UNITS, unitName, matchesFor, newProduct, productKey, cleanUnit, ensureCatalog, cleanAliases,
   PHOTOS_PER_PRODUCT, MAX_CATEGORIES,
 } from './products.js';
+import { parseUpc, cached, productByUpc, withUpc, usedToday, libraryCategory, scanPhoto, DAILY_CAP, CATEGORY_GUESSES } from './upc.js';
 
 export { buyersFor };
 export const STATES = ['got', 'short', 'out'];
@@ -88,7 +89,7 @@ export function productPhotoFor(store, actor, id) {
   return prod && (prod.photos || []).some((x) => x.id === p.id) ? p : null;
 }
 
-export function stockApi({ store, now, settings, notify, fail, api, planHas = () => true, langOf }) {
+export function stockApi({ store, now, settings, notify, fail, api, planHas = () => true, langOf, scan = null, upcCap = null }) {
   const nowIso = () => now().toISOString();
   const today = () => todayStr(now());
   const needAuth = (a) => { if (!a) fail(401, 'Please sign in'); };
@@ -128,6 +129,8 @@ export function stockApi({ store, now, settings, notify, fail, api, planHas = ()
       updatedAt: p.updatedAt || null, mergedInto: p.mergedInto || null,
       photos: (p.photos || []).map((ph) => ({ id: ph.id, w: ph.w || 0, h: ph.h || 0, canRemove: !!viewer && (mgr || ph.by === viewer.id) })),
       canEdit: mgr || (!!viewer && p.addedBy === viewer.id && p.review === 'new'),
+      // Barcodes (scan to add, core/upc.js): only on products that have one, so nothing else's answer changed.
+      ...(p.upc || p.upcs?.length ? { upc: p.upc || p.upcs[0], upcs: p.upcs?.length ? p.upcs : [p.upc] } : {}), ...(p.brand ? { brand: p.brand } : {}),
     };
   }
   const activeProducts = () => store.list('products', (p) => p.status !== 'archived').sort((a, b) => a.name.localeCompare(b.name));
@@ -500,6 +503,65 @@ export function stockApi({ store, now, settings, notify, fail, api, planHas = ()
       const p = productPhotoFor(store, actor, id);
       if (!p?.data) fail(404, 'Photo not found');
       return { id: p.id, dataUrl: `data:${p.mime};base64,${p.data}` };
+    },
+    // ----- scan to add (core/upc.js; the network part is server/upc/) -----
+    // What a barcode is: the library's product with it, else what a lookup found (kept in upcCache). Anyone who can
+    // add products. needsLookup: nothing kept yet; on a server, server/upc/ asks the providers and calls this again.
+    'products.lookupUpc': (actor, { code } = {}) => {
+      needAuth(actor);
+      ready();
+      const u = fresh(actor);
+      const bc = parseUpc(code);
+      if (!bc) fail(400, 'That isn’t a barcode. Type the 8, 12, 13 or 14 digits under the lines.');
+      const cap = upcCap || DAILY_CAP;
+      const remainingToday = Math.max(0, cap - usedToday(store, today()));
+      const own = productByUpc(store, bc.gtin);
+      const hit = cached(store, bc.gtin, now());
+      const cats = productCategories(store);
+      const found = hit?.product ? { ...hit.product, libraryCategory: libraryCategory(cats, hit.product.category) } : null;
+      if (own) return { code: bc.code, found: true, product: found, existing: productView(own, u), existingBy: 'upc', source: 'library', remainingToday };
+      if (!hit) return { code: bc.code, found: false, product: null, existing: null, source: '', remainingToday, needsLookup: true };
+      // A likely name match already in the library (no barcode on it yet): "Is it this one?"
+      const like = found?.name ? matchesFor(store, found.name, { limit: 1, min: 85 })[0] : null;
+      return { code: bc.code, found: !!found, product: found, existing: like ? productView(like.product, u) : null, existingBy: like ? 'name' : null, source: hit.source || '', remainingToday };
+    },
+    // Add a scanned product: its barcode kept on it, the provider's picture as its photo (useImage, downloaded by
+    // server/upc/). A product with that barcode already: that one comes back (created: false). attachTo: put the
+    // barcode on a product already in the library instead (managers, or one without a barcode yet).
+    'products.addFromScan': (actor, a = {}) => {
+      needAuth(actor);
+      ready();
+      const u = fresh(actor);
+      const bc = parseUpc(a.code);
+      if (!bc) fail(400, 'That isn’t a barcode. Type the 8, 12, 13 or 14 digits under the lines.');
+      const own = productByUpc(store, bc.gtin);
+      if (own) return { product: productView(own, u), created: false, existing: true, photo: false };
+      if (a.attachTo) {
+        const p = visibleProduct(a.attachTo);
+        if (p.status === 'archived') fail(404, 'Product not found');
+        if (!canManageCatalog(u, settings()) && (p.upc || p.upcs?.length)) fail(403, 'Only a manager can change this product’s barcode');
+        const at = nowIso();
+        return { product: productView(store.update('products', p.id, { ...withUpc(p, bc.code), updatedBy: u.id, updatedAt: at }), u), created: false, existing: true, attached: true, photo: false };
+      }
+      const hit = cached(store, bc.gtin, now())?.product || null;
+      const name = text(a.name ?? hit?.name, 80);
+      if (!name) fail(400, 'Give the product a name');
+      const guess = CATEGORY_GUESSES.includes(a.category) ? libraryCategory(cats(), a.category) : a.category;
+      const fields = {
+        name, category: guess || (hit ? libraryCategory(cats(), hit.category) : 'other'), size: a.size ?? hit?.size ?? '', unit: a.unit ?? 'bottle',
+        ...(a.supplier ? { supplier: a.supplier } : {}), ...(a.location ? { location: a.location } : {}), ...(a.aliases ? { aliases: a.aliases } : {}),
+      };
+      const r = api_['products.add'](actor, { ...fields, force: true });
+      const brand = text(a.brand ?? hit?.brand, 80);
+      let p = store.update('products', r.product.id, { ...withUpc({}, bc.code), ...(brand ? { brand } : {}), source: 'scan' });
+      // The provider's picture, as server/upc/ downloaded it (never a link to someone else's site).
+      const img = a.useImage !== false && scan?.image && scan.image.gtin === bc.gtin ? scanPhoto(scan.image.mime, scan.image.data) : null;
+      if (img) {
+        const photo = { id: uid('prp'), w: Math.max(0, Math.min(10000, Math.round(Number(scan.image.w) || 0))), h: Math.max(0, Math.min(10000, Math.round(Number(scan.image.h) || 0))), by: u.id, at: nowIso() };
+        store.insert('productPhotos', { ...photo, productId: p.id, ...img, source: scan.image.source || '' });
+        p = store.update('products', p.id, { photos: [photo] });
+      }
+      return { product: productView(p, u), created: true, existing: false, photo: !!img };
     },
     // The categories, in order (Stock → Products → Categories): rename the built-in ones or add more. 'other' stays.
     'products.saveCategories': (actor, { categories: list } = {}) => {

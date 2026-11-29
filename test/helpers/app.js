@@ -30,8 +30,9 @@ export function fakeTwilio() {
  * @param {Function} [o.aiClient]  ({ apiKey }) => an Anthropic client (test/helpers/fake-anthropic.js)
  * @param {object} [o.reviewClients]  fake Google / Yelp / AI clients (server/app.js reviewClients)
  * @param {object} [o.calendarReader] the calendar page reader's fake network (server/calendar/: { transport, lookup, allowHosts })
+ * @param {Function} [o.upcFetch] the barcode lookup's fake network (server/upc/)
  */
-export async function startApp({ env = {}, email = true, sms = true, now, tenant, aiClient, reviewClients, calendarReader } = {}) {
+export async function startApp({ env = {}, email = true, sms = true, now, tenant, aiClient, reviewClients, calendarReader, upcFetch } = {}) {
   const conn = await openPglite();
   const db = new DocDb(conn);
   const resend = fakeResend();
@@ -39,7 +40,7 @@ export async function startApp({ env = {}, email = true, sms = true, now, tenant
   const fullEnv = { SEED_DEMO: 'true', EXPO_PUSH: 'off', ...(sms ? TWILIO_ENV : {}), ...env };
   const mailer = createMailer(email ? { RESEND_API_KEY: 're_test', EMAIL_FROM: 'ShiftBoard <schedule@rabbits.example>' } : {}, { fetchImpl: resend.fetchImpl });
   const texter = createTexter(fullEnv, { fetchImpl: twilio.fetchImpl });
-  const app = createApp({ db, env: fullEnv, mailer, texter, ...(now ? { now } : {}), ...(tenant ? { tenant } : {}), ...(aiClient ? { aiClient } : {}), ...(reviewClients ? { reviewClients } : {}), ...(calendarReader ? { calendarReader } : {}) });
+  const app = createApp({ db, env: fullEnv, mailer, texter, ...(now ? { now } : {}), ...(tenant ? { tenant } : {}), ...(aiClient ? { aiClient } : {}), ...(reviewClients ? { reviewClients } : {}), ...(calendarReader ? { calendarReader } : {}), ...(upcFetch ? { upcFetch } : {}) });
   await app.locals.ready();
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');

@@ -102,12 +102,15 @@ function Library({ cat }: { cat: Catalog }) {
   const [q, setQ] = useState('');
   const [only, setOnly] = useState<string[]>([]);
   const used = new Set(cat.products.map((p) => p.category));
-  const shown = cat.products.filter((p) => (!only.length || only.includes(p.category)) && productMatches(p, q, catName(cat.categories, p.category, lang)));
+  const shown = cat.products.filter((p) => (!only.length || only.includes(p.category)) && productMatches(p, q, `${catName(cat.categories, p.category, lang)} ${p.brand || ''} ${(p.upcs || []).join(' ')}`));
   return (
     <>
       <Field label={t('stock.search')} value={q} onChangeText={setQ} placeholder={t('stock.searchPh')} autoCorrect={false} returnKeyType="search" />
       <Chips single options={cat.categories.filter((x) => used.has(x.id)).map((x) => ({ value: x.id, label: catName(cat.categories, x.id, lang) }))} value={only} onChange={setOnly} label={t('stock.category')} />
-      <Button icon="camera" title={t('stock.addProduct')} onPress={() => router.push('/add-product')} block />
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <Button kind="primary" icon="barcode" title={t('scan.title')} onPress={() => router.push('/scan-product')} style={{ flexGrow: 1 }} />
+        <Button icon="camera" title={t('stock.addProduct')} onPress={() => router.push('/add-product')} style={{ flexGrow: 1 }} />
+      </View>
       {!shown.length ? <Card><Empty icon="search" title={t('stock.noProducts')} /></Card> : null}
       <View style={styles.grid}>
         {shown.map((p) => (

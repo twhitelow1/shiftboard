@@ -50,6 +50,7 @@ import { migrateConsents, emailConsentOf, legalLinks, CONSENT_MIGRATION, CONSENT
 import { roleAllows, cleanDraft, ROLE_ROUTES, ROLE_OFF } from '../core/role-features.js';
 import { createViewAs } from './view-as.js';
 import { createCalendarReading, mountCalendarImport } from './calendar/index.js';
+import { createUpcLookup, UPC_METHODS } from './upc/index.js';
 import { mountAssistant } from './assistant/index.js';
 import { mountBeoAi } from './beo-ai-routes.js';
 import { mountImport } from './import-routes.js';
@@ -89,9 +90,10 @@ const sameString = (a, b) => {
  * @param {Function} [opts.now]     clock in ms (tests)
  * @param {Function} [opts.aiClient] ({ apiKey }) => an Anthropic client (tests: a fake; default: the SDK, server/ai/)
  * @param {object} [opts.calendarReader] tests only: { transport, lookup, allowHosts } for the calendar page reader (server/calendar/)
+ * @param {Function} [opts.upcFetch] tests only: a fake fetch for the barcode lookup providers (server/upc/)
  * @param {object} [opts.reviewClients]  tests: { google({ refreshToken }), yelp(), ai() } for fake Google, Yelp and AI
  */
-export function createApp({ db, env = process.env, staticDir, mailer = createMailer(env), pusher, texter, expoPush = createExpoPush(env), tenant = null, now = () => Date.now(), aiClient = null, reviewClients = {}, calendarReader = {} } = {}) {
+export function createApp({ db, env = process.env, staticDir, mailer = createMailer(env), pusher, texter, expoPush = createExpoPush(env), tenant = null, now = () => Date.now(), aiClient = null, reviewClients = {}, calendarReader = {}, upcFetch = null } = {}) {
   const PROD = env.NODE_ENV === 'production';
   const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 1000 * 60 * 60 * 24 * 30 };
   let secret = null;
@@ -402,6 +404,8 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   auth.routes(app);
   mountOnboarding(app, { db, env, tenant, now, auth, channels, langFor, hashPassword, cookieOpts, secret: () => secret });
   // Announcements: the batches that send them after the commit, and their cron (server/announcements.js).
+  // Scan to add: barcode lookups (server/upc/), for the RPCs below and Ask ShiftBoard's / the connector's lookup_upc.
+  const upc = createUpcLookup({ db, env, now, ...(upcFetch ? { fetch: upcFetch } : {}) });
   const announcer = mountAnnouncements(app, { db, env, mailer, channels, expoPush, background, appUrl, has, brandOf, now });
 
   app.post('/api/rpc/:method', async (req, res) => {
@@ -423,6 +427,12 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
       if (req.sbView) {
         let result = await viewAs.rpc(req.sbView, method, body, { hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, planFeatures: planFeatures() });
         if (method === 'app.bootstrap' && tenant && result) result = { ...result, tenant: tenantInfo(req.sbView.actor) };
+        return res.json({ result: result ?? null });
+      }
+      // Scan to add (server/upc/): the barcode databases and the provider's picture are asked outside the write lock.
+      if (UPC_METHODS.has(method)) {
+        const opts = { hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, planFeatures: planFeatures() };
+        const result = await upc.rpc(caller, method, structuredClone(body), opts);
         return res.json({ result: result ?? null });
       }
       // The second step again (making yourself Super Admin): checked before the write, and only once the rest
@@ -677,6 +687,17 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   // 86 List photos, for people who can see the item's list (cookie on the web, bearer token in the phone app).
   eightySixRoutes(app, { db, signedIn: (req) => whoIs(req) });
   stockRoutes(app, { db, signedIn: (req) => whoIs(req) }); // product photos (Stock lists' catalog)
+  // Scan to add: the barcode database's picture for a code, downloaded on the server (the app never links to the provider).
+  app.get('/api/stock/upc-image/:code', async (req, res) => {
+    try {
+      await db.sync();
+      if (!whoIs(req)) return res.status(401).json({ error: 'Please sign in' });
+      const img = await upc.picture(req.params.code);
+      if (!img) return res.status(404).json({ error: 'Photo not found' });
+      res.set('Content-Type', img.mime).set('Cache-Control', 'private, max-age=600').set('Content-Security-Policy', "default-src 'none'").set('Cross-Origin-Resource-Policy', 'same-origin');
+      res.send(Buffer.from(img.data, 'base64'));
+    } catch (e) { sendError(res, e, 'upc-image'); }
+  });
   // The apps' own crashes and "Report a problem", signed in or out (server/errors-routes.js).
   errorRoutes(app, { recorder: errors, userOf: async (req) => { await db.sync(); return whoIs(req); }, now });
   // Import from a calendar page (server/calendar/): reads a venue's public events page; Settings → Programming and
@@ -687,7 +708,7 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   // The Claude connector (server/mcp/): /mcp, OAuth (/oauth/*, /.well-known/*), the consent screen and Connected apps.
   // Its tools call the same RPCs as the app (server/tools/), and what they change notifies people the same way.
   mountMcp(app, {
-    db, env, tenant, now, has, paused, calendar, secret: () => secret, session, sessionToken, ready,
+    db, env, tenant, now, has, paused, calendar, upc, secret: () => secret, session, sessionToken, ready,
     serviceOpts: (req) => ({ hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, announce: announcer.info, planFeatures: planFeatures() }),
     onCommit: (changes, req) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); },
     invite: inviteImported,
@@ -696,7 +717,7 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   // Ask ShiftBoard (server/assistant/): Claude in the app, as the signed-in person, with the same tools as the
   // connector; metered and capped per restaurant (server/ai/). What its confirmed changes do notifies people as usual.
   mountAssistant(app, {
-    db, env, tenant, now, has, session, sessionToken, planFeatures, aiClient, invite: inviteImported, calendar,
+    db, env, tenant, now, has, session, sessionToken, planFeatures, aiClient, invite: inviteImported, calendar, upc,
     serviceOpts: (req) => ({ hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, announce: announcer.info, planFeatures: planFeatures() }),
     onCommit: (changes, req) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); },
   });

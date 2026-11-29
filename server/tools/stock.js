@@ -121,10 +121,18 @@ export default [
     description: 'Add a product to the catalog Stock lists and the 86 List share (anyone can; a manager reviews what staff add). '
       + 'First call WITHOUT confirm: nothing is saved; you get any likely duplicates already in the catalog (same name, a size on the end, a plural, "&"/"and", a typo). '
       + 'Show them to the user and suggest using the existing one. Only if they still want a new product, call again with confirm: true (and createNew: true when there were likely duplicates).',
-    input: { ...PRODUCT, createNew: z.boolean().optional().describe('Add it even though likely duplicates exist (only if the user said so)'), confirm: confirmArg },
+    input: { ...PRODUCT, upc: z.string().max(20).optional().describe('Its barcode (UPC/EAN digits), e.g. from lookup_upc: kept on the product so scanning the bottle finds it'),
+      createNew: z.boolean().optional().describe('Add it even though likely duplicates exist (only if the user said so)'), confirm: confirmArg },
     write: true, preview: true, feature: 'stock', consent: 'stock', idempotent: false,
     async handler(user, args, ctx) {
-      const { confirm, createNew, ...fields } = args;
+      const { confirm, createNew, upc, ...fields } = args;
+      if (upc) {
+        // A product with that barcode already: that's the one (nothing to add).
+        const known = await ctx.read('products.lookupUpc', { code: upc });
+        if (known.existing && known.existingBy === 'upc') {
+          return { summary: `“${known.existing.name}” already has barcode ${known.code}: it's in the catalog. Nothing added.`, data: { product: productOut(known.existing), alreadyInCatalog: true } };
+        }
+      }
       const m = (await ctx.read('products.matches.get', { name: fields.name })).matches;
       const exact = m.find((x) => x.score === 100);
       if (confirm !== true) {
@@ -136,8 +144,27 @@ export default [
       }
       if (exact && !createNew) throw new AppError(409, `“${exact.name}” is already in the catalog. Use it instead.`);
       if (m.length && !createNew) throw new AppError(409, `Likely duplicates: ${m.map((x) => x.name).join(', ')}. Ask the user; call again with createNew: true only if it's a different product.`);
-      const r = await ctx.write('products.add', { ...fields, force: true });
-      return { summary: `Added “${r.product.name}” to the catalog${r.product.review === 'new' ? ' (a manager will review it)' : ''}.`, data: { product: productOut(r.product) } };
+      const r = upc ? await ctx.write('products.addFromScan', { ...fields, code: upc, useImage: false }) : await ctx.write('products.add', { ...fields, force: true });
+      return { summary: `Added “${r.product.name}” to the catalog${upc ? ` with barcode ${r.product.upc}` : ''}${r.product.review === 'new' ? ' (a manager will review it)' : ''}.`, data: { product: productOut(r.product) } };
+    },
+  }),
+  defineTool({
+    name: 'lookup_upc',
+    title: 'Look up a barcode',
+    description: 'What product a barcode (UPC / EAN, the digits under the lines on a bottle or can) is: first the restaurant\'s product catalog, then the '
+      + 'barcode databases (name, brand, size, alcohol %, a category guess: spirits, liqueur, wine, beer, mixers or other). Nothing is saved. '
+      + 'If it isn\'t in the catalog yet and the user wants it, use add_product with its name, category, size and upc (preview first, as always).',
+    input: { code: z.string().min(8).max(20).describe('The barcode digits, e.g. "012345678905"') },
+    feature: 'stock', consent: 'stock',
+    async handler(user, args, ctx) {
+      const r = ctx.lookupUpc ? await ctx.lookupUpc(args.code) : await ctx.read('products.lookupUpc', { code: args.code });
+      const p = r.product;
+      const found = p ? { name: p.name, brand: p.brand || undefined, size: p.size || undefined, abv: p.abv || undefined, categoryGuess: p.category, catalogCategory: p.libraryCategory, source: r.source } : null;
+      const existing = r.existing ? { ...productOut(r.existing), matchedBy: r.existingBy } : null;
+      const summary = existing && r.existingBy === 'upc' ? `Barcode ${r.code} is “${existing.name}”, already in the catalog.`
+        : found ? `Barcode ${r.code}: ${found.name}${found.size ? ` (${found.size})` : ''}, from ${r.source}.${existing ? ` The catalog has a likely match without a barcode: “${existing.name}”.` : ' Not in the catalog yet.'}`
+          : r.needsLookup ? `Barcode ${r.code} isn't in the catalog, and the barcode databases can't be asked from here.` : `Barcode ${r.code} isn't in the catalog or the barcode databases. Ask the user what it is.`;
+      return { summary, data: { code: r.code, found, inCatalog: existing, lookupsLeftToday: r.remainingToday } };
     },
   }),
   defineTool({

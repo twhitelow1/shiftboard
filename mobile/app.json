@@ -58,6 +58,14 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
         "expo-localization",
         {
           "supportedLocales": {
