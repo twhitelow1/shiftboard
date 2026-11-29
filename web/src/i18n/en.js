@@ -27,6 +27,7 @@ import quickShift, { scheduleLog as quickShiftLog } from './en-quickshift.js'; /
 import shiftPaste from './en-shiftpaste.js'; // copy & paste a shift on the schedule
 import sheetEdit from './en-sheetedit.js'; // typing on the sheet, other rooms on the main row, room codes, note color
 import conflicts from './en-conflicts.js'; // blocked days on the schedule and the person panel
+import inventory, { roles as inventoryRoles, claude as inventoryClaude } from './en-inventory.js'; // Inventory control (an add-on)
 const catalog = {
   lang: {
     change: 'Change language',
@@ -2345,6 +2346,7 @@ const catalog = {
   ...sheetEdit,
   ...conflicts,
   ...ratings,
+  ...inventory,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows
@@ -2361,5 +2363,7 @@ Object.assign(catalog.smartImport, availabilityImport); // Time off → Availabi
 Object.assign(catalog.roles, ratingsRoles); // Roles & features: See ratings & skill mix, Change ratings & rules
 Object.assign(catalog.claude, ratingsClaude); // the connector's consent line for set_rating
 Object.assign(catalog.scheduleLog, quickShiftLog); // Schedule log: the Days off group
+Object.assign(catalog.roles, inventoryRoles); // Roles & features: Inventory control
+Object.assign(catalog.claude, inventoryClaude); // the connector's consent line for the inventory tools
 
 export default catalog;

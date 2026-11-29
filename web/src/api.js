@@ -131,3 +131,5 @@ export const sendTestPush = () => post('/api/push/test');
 export const sendTestText = (phone) => post('/api/sms/test', { phone });
 // The billing banner's button (server/billing.js): Stripe's billing portal in phase 2, nothing yet.
 export const billingPortal = () => post('/api/billing/portal');
+/** Inventory control's routes (server/inventory-routes.js): read an invoice or report, ask the inventory helper, the weekly summary. */
+export const inventoryPost = (path, body) => post(`/api/inventory/${path}`, body);
