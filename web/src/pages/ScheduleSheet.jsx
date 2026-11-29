@@ -1,4 +1,4 @@
-import { offPrimary } from '../../../core/layout.js';
+import { offPrimary, mirrorShifts } from '../../../core/layout.js';
 import React, { useState } from 'react';
 import { useApp, Modal, Field, Icon, useAction, startTimesOnly } from '../ui.jsx';
 import { canTrade } from './TradeHint.jsx';
@@ -7,6 +7,7 @@ import { bannerColor, textOn } from '../../../core/areas.js';
 import { useT, prettyDate , dowLong } from '../i18n/index.js';
 import '../quick-shift.css';
 import { BlockedLabel, WindowNote, ConflictMark } from './ScheduleConflicts.jsx'; // blocked days (managers)
+import { useSheetEdit, usePhone } from './SheetEdit.jsx'; // typing in the cells like a spreadsheet (managers, not on phones)
 
 // The schedule drawn like the house spreadsheet (and its PDF): a colored banner per area, a
 // header row per position with the day names, names in capitals, yellow OFF cells, the dates and
@@ -32,10 +33,16 @@ export function sheetTime(s) {
 export const plural = (n) => (/man$/i.test(n) ? n.replace(/man$/i, 'men') : /(s|x|ch|sh)$/i.test(n) ? `${n}es` : /[^aeiou]y$/i.test(n) ? `${n.slice(0, -1)}ies` : `${n}s`);
 const usDate = (d) => { const x = parseDate(d); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}/${x.getUTCFullYear()}`; };
 
-export default function ScheduleSheet({ sections, days, data, fc, ws, onAdd, onOpen, onSaved, onEditSection, onArrange, className = '', programming = null, daysOff = [], onUndoDayOff, paste = null, conflicts = null, onPerson }) {
+export default function ScheduleSheet({ sections, pool = null, days, data, fc, ws, onAdd, onOpen, onSaved, onEditSection, onArrange, className = '', programming = null, daysOff = [], onUndoDayOff, paste = null, conflicts = null, onPerson }) {
   const t = useT();
   const { isMgr, me, settings, people, today } = useApp();
   const [editNote, setEditNote] = useState(null); // { kind, date, text }
+  // Managers type in the cells (SheetEdit.jsx) on anything wider than a phone; phones keep the shift dialog.
+  const phone = usePhone();
+  const inline = !!(isMgr && paste && !phone);
+  const ed = useSheetEdit({ paste, enabled: inline, onSaved, onOpen, onAdd });
+  // A person's shifts in other rooms, also on their main rows ("4PM RH", settings.crossRoomRows; core/layout.js). Display only.
+  const mirrors = mirrorShifts({ sections, pool: pool || sections, settings });
 
   // Consecutive sections under the same banner form one block, like the sheet.
   const groups = [];
@@ -57,51 +64,73 @@ export default function ScheduleSheet({ sections, days, data, fc, ws, onAdd, onO
   paste?.begin('sheet');
   const Cell = ({ list, date, sec, user }) => {
     const shifts = [...list].sort((a, b) => a.start.localeCompare(b.start));
+    const away = user && sec ? (mirrors.get(`${sec.key}|${user.id}`) || []).filter((x) => x.shift.date === date).sort((a, b) => a.shift.start.localeCompare(b.shift.start)) : [];
     const add = isMgr && sec?.job ? () => onAdd(date, sec.job.id, user?.id, sec.area) : undefined;
-    const pc = paste && user && sec ? paste.cell('sheet', `${sec.key}|${user.id}`, days.indexOf(date), isMgr && sec.job ? { userId: user.id, date, jobCodeId: sec.job.id, area: sec.area ?? '' } : null, shifts) : null;
+    const click = inline ? undefined : add; // typing: a click selects the cell (ShiftPaste.jsx), it doesn't open the dialog
+    const isDayOff = !!user && daysOff.some((d) => d.userId === user.id && d.date === date);
+    const info = isMgr && user && sec?.job ? { userId: user.id, date, job: sec.job, room: sec.room, area: sec.area ?? '', own: shifts, mirrors: away, dayOff: isDayOff } : null;
+    const pc = paste && user && sec ? paste.cell('sheet', `${sec.key}|${user.id}`, days.indexOf(date), isMgr && sec.job ? { userId: user.id, date, jobCodeId: sec.job.id, area: sec.area ?? '' } : null, [...shifts, ...away.map((x) => x.shift)], info) : null;
     const p = pc ? pc.props : {};
     const sel = pc?.selected ? 'psel' : '';
-    const pasteBtn = pc?.pasteButton(!shifts.length);
-    if (shifts.length) {
+    const pasteBtn = pc?.pasteButton(!shifts.length && !away.length);
+    if (inline && pc && ed.isEditing(pc.row, pc.col)) return <td key={date} {...p} className={`cell-editing ${sel}`}>{ed.editor(pc.row, pc.col)}</td>;
+    // Typing: double-click edits the text; "⋯" on the selected cell opens the full dialog (notes, Move, Day off…).
+    const dbl = inline && info && pc ? { onDoubleClick: (e) => { e.preventDefault(); ed.begin({ row: pc.row, col: pc.col, target: true, info }, ed.textOf(info)); } } : {};
+    const more = inline && info && pc?.single ? (
+      <button type="button" className="cell-more no-print" title={t('sheetEdit.moreTitle')} aria-label={t('sheetEdit.more')}
+        onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); ed.advanced({ info }); }}>⋯</button>
+    ) : null;
+    const showAdd = add && !inline;
+    const chip = (s, i, room = null) => {
+      const style = s.noteStyle ? { color: s.noteStyle.color || undefined, fontWeight: s.noteStyle.bold ? 800 : undefined } : undefined;
+      const code = room ? ed.codeOf(room) : '';
+      const tagText = s.tag && !(code && String(s.tag).toUpperCase() === code) ? s.tag : ''; // "6PM RH", not "6PM RH RH
       return (
-        <td key={date} {...p} className={`${add ? 'can-add' : ''} ${sel}`} onClick={add}>
-          {shifts.map((s, i) => (
-            <React.Fragment key={s.id}>
-              {i > 0 && ' / '}
-              <span data-shift-id={s.id} className={`sh-shift ${s.published ? '' : 'draft'} ${s.userId === me.id ? 'mine' : ''} ${s.userId && offPrimary(s, peopleById[s.userId], jobsById[s.jobCodeId]) ? 'elsewhere' : ''}`} title={[!s.published && t('scheduleSheet.draftNotPostedYet'), canTrade(s, me, today) && t('schedule.yourShiftTapToTrade'), ...(data.warnings?.[s.id] || []), s.notes].filter(Boolean).join('\n')}
-                onClick={(e) => { e.stopPropagation(); onOpen(s); }}>
-                {sheetTime(s)}{s.tag ? ` ${s.tag}` : ''}{data.warnings?.[s.id] && <sup className="sh-warn">!</sup>}{s.pending && <sup>⇄</sup>}<ConflictMark info={conflicts?.shift(s.id)} />
-              </span>
-              {pc && s.userId && paste.copyButton(s, shifts.length - 1 - i)}
-            </React.Fragment>
-          ))}
+        <React.Fragment key={`${room ? 'm' : 's'}${s.id}`}>
+          {i > 0 && ' / '}
+          <span data-shift-id={s.id} className={`sh-shift ${s.published ? '' : 'draft'} ${s.userId === me.id ? 'mine' : ''} ${room ? 'elsewhere mirror' : s.userId && offPrimary(s, peopleById[s.userId], jobsById[s.jobCodeId]) ? 'elsewhere' : ''}`}
+            title={[room && t('sheetEdit.mirrorTitle', { room }), !s.published && t('scheduleSheet.draftNotPostedYet'), canTrade(s, me, today) && t('schedule.yourShiftTapToTrade'), ...(data.warnings?.[s.id] || []), s.notes].filter(Boolean).join('\n')}
+            onClick={inline ? undefined : (e) => { e.stopPropagation(); onOpen(s); }}>
+            {sheetTime(s)}{code && <span className="sh-code">{` ${code}`}</span>}{tagText ? <span style={style}>{` ${tagText}`}</span> : ''}{s.noteStyle && s.notes ? <span className="sh-note" style={style}>{s.notes}</span> : null}
+            {data.warnings?.[s.id] && <sup className="sh-warn">!</sup>}{s.pending && <sup>⇄</sup>}<ConflictMark info={conflicts?.shift(s.id)} />
+          </span>
+        </React.Fragment>
+      );
+    };
+    if (shifts.length || away.length) {
+      return (
+        <td key={date} {...p} {...dbl} className={`${add ? 'can-add' : ''} ${sel}`} onClick={click}>
+          {more}
+          {shifts.map((s, i) => chip(s, i))}
+          {away.map((x, i) => chip(x.shift, shifts.length + i, x.room))}
+          {pc && shifts.length > 0 && shifts[0].userId && paste.copyButton(shifts[shifts.length - 1], 0)}
         </td>
       );
     }
-    if (!user) return <td key={date} {...p} className={add ? 'can-add' : ''} onClick={add} />;
+    if (!user) return <td key={date} {...p} className={add ? 'can-add' : ''} onClick={click} {...dbl}>{more}</td>;
     // DAY OFF: a manager marked them off on purpose (core/quick-shift.js), unlike OFF (just not scheduled).
     if (daysOff.some((d) => d.userId === user.id && d.date === date)) {
       return (
-        <td key={date} {...p} className={`dayoff ${add ? 'can-add' : ''} ${sel}`} onClick={add} title={t('quickShift.cellTitle')}>{t('quickShift.cell')}
-          {add && <button type="button" className="dayoff-undo no-print" onClick={(e) => { e.stopPropagation(); add(); }}>{t('quickShift.addShift')}</button>}{pasteBtn}</td>
+        <td key={date} {...p} className={`dayoff ${add ? 'can-add' : ''} ${sel}`} onClick={click} {...dbl} title={t('quickShift.cellTitle')}>{more}{t('quickShift.cell')}
+          {showAdd && <button type="button" className="dayoff-undo no-print" onClick={(e) => { e.stopPropagation(); add(); }}>{t('quickShift.addShift')}</button>}{pasteBtn}</td>
       );
     }
     const cx = conflicts?.cell(user.id, date); // blocked: unavailable, standing request off, approved time off (ScheduleConflicts.jsx)
     // Not available (or a standing request off / time off): the reason, and "+ Shift" for managers (asks before saving over it).
-    if (cx?.block) return <td key={date} {...p} className={`cx-blocked ${add ? 'can-add' : ''} ${sel}`} onClick={add}><BlockedLabel block={cx.block} />
-      {add && <button type="button" className="dayoff-undo no-print" onClick={(e) => { e.stopPropagation(); add(); }}>{t('quickShift.plusShift')}</button>}{pasteBtn}</td>;
+    if (cx?.block) return <td key={date} {...p} className={`cx-blocked ${add ? 'can-add' : ''} ${sel}`} onClick={click} {...dbl}>{more}<BlockedLabel block={cx.block} />
+      {showAdd && <button type="button" className="dayoff-undo no-print" onClick={(e) => { e.stopPropagation(); add(); }}>{t('quickShift.plusShift')}</button>}{pasteBtn}</td>;
     const to = timeOffOn(user.id, date);
-    if (to) return <td key={date} {...p} className={`off ${add ? 'can-add' : ''} ${sel}`} onClick={add} title={[to.status !== 'approved' && isMgr && t('conflicts.pendingHint'), to.reason].filter(Boolean).join('\n')}>{to.status === 'approved' ? t('scheduleSheet.requestOff') : t('scheduleSheet.reqPending')}{pasteBtn}</td>;
+    if (to) return <td key={date} {...p} className={`off ${add ? 'can-add' : ''} ${sel}`} onClick={click} {...dbl} title={[to.status !== 'approved' && isMgr && t('conflicts.pendingHint'), to.reason].filter(Boolean).join('\n')}>{more}{to.status === 'approved' ? t('scheduleSheet.requestOff') : t('scheduleSheet.reqPending')}{pasteBtn}</td>;
     const other = workingElsewhere(user.id, date);
-    if (other) return <td key={date} {...p} className={`elsewhere ${add ? 'can-add' : ''} ${sel}`} onClick={add} title={`${t('scheduleSheet.workingTime', { time: sheetTime(other) })}${other.area ? ` · ${other.area}` : ''}`}>{pasteBtn}</td>;
+    if (other) return <td key={date} {...p} className={`elsewhere ${add ? 'can-add' : ''} ${sel}`} onClick={click} {...dbl} title={`${t('scheduleSheet.workingTime', { time: sheetTime(other) })}${other.area ? ` · ${other.area}` : ''}`}>{more}{pasteBtn}</td>;
     // No shift that day: DAY OFF, and managers get "Add shift".
-    return <td key={date} {...p} className={`dayoff ${add ? 'can-add' : ''} ${sel}`} onClick={add}>{t('quickShift.cell')}{cx?.window && <WindowNote w={cx.window} />}
-      {add && <button type="button" className="dayoff-undo no-print" onClick={(e) => { e.stopPropagation(); add(); }}>{t('quickShift.addShift')}</button>}{pasteBtn}</td>;
+    return <td key={date} {...p} className={`dayoff ${add ? 'can-add' : ''} ${sel}`} onClick={click} {...dbl}>{more}{t('quickShift.cell')}{cx?.window && <WindowNote w={cx.window} />}
+      {showAdd && <button type="button" className="dayoff-undo no-print" onClick={(e) => { e.stopPropagation(); add(); }}>{t('quickShift.addShift')}</button>}{pasteBtn}</td>;
   };
 
   return (
     <div className={`sheet-wrap ${className}`}>
-      <table className="sheet">
+      <table className={`sheet ${inline ? 'inline' : ''}`}>
         <colgroup><col className="sh-namecol" />{days.map((d) => <col key={d} />)}</colgroup>
         <tbody>
           {groups.map((g, gi) => {
@@ -167,6 +196,7 @@ export default function ScheduleSheet({ sections, days, data, fc, ws, onAdd, onO
           </tr>
         </tbody>
       </table>
+      {ed.overlays}
       {editNote && <NoteDialog note={editNote} onClose={(changed) => { setEditNote(null); if (changed) onSaved?.(); }} />}
     </div>
   );

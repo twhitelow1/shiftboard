@@ -18,7 +18,8 @@
 // A week with any draft shift in it is watermarked DRAFT.
 import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { range, dow, parseDate, dayName } from './time.js';
-import { buildSections, offPrimary, OFF_PRIMARY_COLOR } from './layout.js';
+import { buildSections, offPrimary, OFF_PRIMARY_COLOR, mirrorShifts } from './layout.js';
+import { roomCodes } from './room-codes.js';
 import { bannerColor, textOn, sameArea } from './areas.js';
 import { isManagerJob, isModShift } from './mod.js';
 import { offSchedule } from './roles.js';
@@ -79,7 +80,8 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
   const people = new Map((boot.employees || []).map((e) => [e.id, e]));
   const shifts = (week.shifts || []).filter((s) => s.date >= days[0] && s.date <= days[6] && (!publishedOnly || s.published));
   const approvedOff = (userId, date) => (week.timeOff || []).some((t) => t.userId === userId && t.status === 'approved' && t.startDate <= date && t.endDate >= date);
-  const shiftText = (s) => ({ time: sheetTime(s, startOnly), tag: String(s.tag || '').trim() });
+  // A note color (shift.noteStyle, core/cell-entry.js) prints the tag in that color instead of red.
+  const shiftText = (s) => ({ time: sheetTime(s, startOnly), tag: String(s.tag || '').trim(), ...(s.noteStyle?.color ? { color: s.noteStyle.color } : {}) });
   const byStart = (a, b) => String(a.start).localeCompare(String(b.start));
 
   // The M.O.D. block: people who hold a manager position, and anyone with a manager-on-duty shift this week
@@ -121,6 +123,9 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
   const wanted = (banner) => !rooms.length || rooms.some((r) => sameArea(r, banner));
   const shown = sections.filter((x) => wanted(x.banner) && !isManagerJob(x.job) && (x.rows.length || x.open.length));
   const workingOn = (userId, date) => shifts.some((s) => s.userId === userId && s.date === date);
+  // Shifts in other rooms on a person's main row (settings.crossRoomRows), with the room's short code: "4PM RH".
+  const mirrors = mirrorShifts({ sections: shown, pool: sections, settings: st });
+  const codes = roomCodes((boot.layout?.rooms || []).map((r) => r.room), st);
   const groups = [];
   for (const sec of shown) {
     let g = groups[groups.length - 1];
@@ -138,8 +143,15 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
           cells: days.map((d) => {
             const mine = list.filter((s) => s.date === d).sort(byStart);
             // Outside their primary room for the position (Team → person): light green, like the house sheet.
-            if (mine.length) return { kind: 'shift', parts: mine.map(shiftText), ...(mine.some((s) => offPrimary(s, user, jobs[s.jobCodeId])) ? { elsewhere: true } : {}) };
+            const away = (mirrors.get(`${sec.key}|${user.id}`) || []).filter((x) => x.shift.date === d).sort((a, b) => byStart(a.shift, b.shift));
+            const awayParts = away.map((x) => {
+              const code = codes[x.room] || '';
+              const tag = String(x.shift.tag || '').trim();
+              return { time: sheetTime(x.shift, startOnly), tag: [code, tag.toUpperCase() !== code ? tag : ''].filter(Boolean).join(' ') };
+            });
+            if (mine.length) return { kind: 'shift', parts: [...mine.map(shiftText), ...awayParts], ...(away.length || mine.some((s) => offPrimary(s, user, jobs[s.jobCodeId])) ? { elsewhere: true } : {}) };
             if (approvedOff(user.id, d)) return { kind: 'reqOff', parts: [] };
+            if (away.length) return { kind: 'shift', parts: awayParts, elsewhere: true };
             if (workingOn(user.id, d)) return { kind: 'blank', parts: [] }; // working in another section that day
             return { kind: 'off', parts: [] };
           }),
@@ -424,7 +436,7 @@ export async function schedulePdf(model, opts = {}) {
           c.parts.forEach((part, j) => {
             if (j) segs.push({ t: ' / ', font: regular, color: black });
             segs.push({ t: safe(part.time), font: bold, color: black });
-            if (part.tag) segs.push({ t: ` ${safe(part.tag).toUpperCase()}`, font: bold, color: red });
+            if (part.tag) segs.push({ t: ` ${safe(part.tag).toUpperCase()}`, font: bold, color: part.color ? hex(part.color) : red });
           });
           const avail = dayW - pad * 2;
           let s = f;

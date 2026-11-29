@@ -1,0 +1,33 @@
+// Escribir en la hoja (pages/SheetEdit.jsx, core/cell-entry.js), turnos de otros salones en la fila principal, códigos
+// cortos de salón y el color de una nota. Mismas claves que en-sheetedit.js. Se incluye en es.js.
+export default {
+  sheetEdit: {
+    inputLabel: 'Escribe un turno: 4p, 10-5, 4p RH, libre',
+    close: 'cierre',
+    nextDay: '(día siguiente)',
+    clears: 'Vacía la celda',
+    badTime: 'No se entiende esa hora. Prueba 4p, 10-5 o 4-cl',
+    unknownWord: '“{word}” no es un código de salón ni una etiqueta',
+    sameTimes: 'La entrada y la salida son iguales',
+    cleared: 'Se borraron {count}',
+    dayOffDone: 'Marcado como día libre',
+    noPosition: 'No hay ningún puesto configurado en {room}',
+    givePositionTitle: '¿Darle el puesto?',
+    more: 'Más',
+    moreTitle: 'Más: notas, color de la nota, mover, día libre (Alt+Enter)',
+    mirrorTitle: 'Trabaja en {room} este día (el turno aparece en {room})',
+    crossRoomSetting: 'Mostrar los turnos en otros salones en la fila principal de la persona',
+    crossRoomToggle: 'Otros salones en fila principal',
+    crossRoomHelp: 'Un bartender de Moon Rabbit que trabaja en Rabbit Hole también aparece en su fila de Moon Rabbit con el código del salón (4PM RH). Las horas cuentan el turno una sola vez.',
+    codeLabel: 'Código corto',
+    codeHelp: 'En la hoja (4PM RH), al escribir un turno y en el PDF.',
+    codeSuggested: 'Vacío: usa {code}. En la hoja (4PM {code}), al escribir un turno y en el PDF.',
+    codeSaved: 'Código corto guardado',
+    noteStyle: 'Estilo de la nota',
+    noteColor: 'Color de la nota',
+    defaultColor: 'Color normal',
+    bold: 'Negrita',
+    noteStyleHelp: 'Una nota con color o en negrita se ve en la celda del turno en la hoja y en el PDF.',
+    color0: 'Rojo', color1: 'Naranja', color2: 'Ámbar', color3: 'Verde', color4: 'Verde azulado', color5: 'Azul', color6: 'Morado', color7: 'Rosa',
+  },
+};

@@ -39,7 +39,7 @@ export default function Settings({ parts = [] }) {
 
   // Branding saves on its own (BrandingCard), and so do the rooms and their colors (Rooms & positions),
   // so this Save never overwrites them.
-  const save = () => run(() => call('settings.update', { ...s, brandColor: undefined, navColor: undefined, bgColor: undefined, appearance: undefined, areas: undefined, areaColors: undefined, sectionOrder: undefined, supervisorsCanApprove: undefined,
+  const save = () => run(() => call('settings.update', { ...s, brandColor: undefined, navColor: undefined, bgColor: undefined, appearance: undefined, areas: undefined, areaColors: undefined, roomCodes: undefined, sectionOrder: undefined, supervisorsCanApprove: undefined,
     weekStartDow: Number(s.weekStartDow), dayparts: s.dayparts.map((d) => ({ ...d, share: Number(d.share) })) }), t('settings.settingsSaved'));
   // #/settings/rooms[/<room>]: open Rooms & positions (at that room).
   const rooms = parts[1] === 'rooms' ? <RoomsPositions key={parts[2] || ''} focus={decodeURIComponent(parts[2] || '')} /> : <RoomsPositions />;
@@ -118,6 +118,8 @@ export default function Settings({ parts = [] }) {
         <label className="check"><input type="checkbox" checked={s.notifyAvailabilityChanges !== false} onChange={(e) => setS({ ...s, notifyAvailabilityChanges: e.target.checked })} />{t('availability.settingNotify')}</label>
         <label className="check"><input type="checkbox" checked={!s.startTimesOnly} onChange={(e) => setS({ ...s, startTimesOnly: !e.target.checked })} />
           <span>{t('settings.showOutTimes')}</span></label>
+        <label className="check"><input type="checkbox" checked={s.crossRoomRows !== false} onChange={(e) => setS({ ...s, crossRoomRows: e.target.checked })} />
+          <span>{t('sheetEdit.crossRoomSetting')}<span className="help" style={{ display: 'block' }}>{t('sheetEdit.crossRoomHelp')}</span></span></label>
         <Field label={t('settings.shiftTagsCommaSeparated')} help={t('settings.quickPicksWhenAddingA')}><input className="input" {...listField('tags')} /></Field>
         <Field label={t('settings.roomsAreasForEvents')}><input className="input" {...listField('rooms')} /></Field>
         <Field label={t('settings.departments')}><input className="input" {...listField('departments')} /></Field>
