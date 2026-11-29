@@ -1,6 +1,7 @@
 /* Inventory control (pages/Inventory.jsx) */
 .inv-grid { display: flex; flex-direction: column; gap: 14px; }
 .inv .grow { flex: 1; }
+.inv .row.end { justify-content: flex-end; }
 .inv h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 6px; }
 .inv .kpis { margin-bottom: 0; }
 .inv .kpi.warn .v { color: var(--warn); }

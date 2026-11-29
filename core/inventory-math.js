@@ -163,7 +163,7 @@ export function modifierMultiplier(name, rules = DEFAULT_MODIFIERS) {
   for (const r of rules) if (r.match && new RegExp(`\\b${r.match.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n)) return Number(r.multiplier) > 0 ? Number(r.multiplier) : 1;
   return 1;
 }
-export const DEFAULT_MODIFIERS = [{ match: 'double', multiplier: 2 }, { match: 'dbl', multiplier: 2 }, { match: 'triple', multiplier: 3 }, { match: 'neat 3 oz', multiplier: 1.5 }];
+export const DEFAULT_MODIFIERS = [{ match: 'double', multiplier: 2 }, { match: 'dbl', multiplier: 2 }, { match: 'triple', multiplier: 3 }];
 
 /**
  * Theoretical usage from item sales: Map(productId → base units) and the items that aren't mapped.

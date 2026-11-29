@@ -284,7 +284,8 @@ export function inventoryApi({ store, now, settings, notify, fail, planHas = () 
         byCat[p.category] = (byCat[p.category] || 0) + cc;
       }
       const sales = bevSales(addDaysStr(start, -1), end);
-      out.push({ week: start, salesCents: sales, costCents: cost, pct: costPct(cost, sales), byCategory: Object.entries(byCat).map(([category, cents]) => ({ category, costCents: cents, pct: costPct(cents, sales) })) });
+      const catNames = Object.fromEntries(productCategories(store).map((x) => [x.id, x]));
+      out.push({ week: start, salesCents: sales, costCents: cost, pct: costPct(cost, sales), byCategory: Object.entries(byCat).map(([category, cents]) => ({ category, name: catNames[category]?.name || category, nameEs: catNames[category]?.nameEs || category, costCents: cents, pct: costPct(cents, sales) })) });
     }
     // Actual: (start + purchases − end) for liquor products between the last two full counts.
     const full = store.list('invCounts', (x) => x.full).map((x) => x.date).sort();
@@ -310,6 +311,9 @@ export function inventoryApi({ store, now, settings, notify, fail, planHas = () 
     const t = today();
     const st = status();
     const byVendor = new Map();
+    // What's already on order (approved or sent, not received yet) counts as on hand at delivery.
+    const onOrder = new Map();
+    for (const o of store.list('invOrders', (x) => x.status === 'approved' || x.status === 'sent')) for (const l of o.lines) onOrder.set(l.productId, (onOrder.get(l.productId) || 0) + l.cases * (l.packQty || 1));
     for (const r of st) {
       const p = product(r.productId);
       const vendor = r.vendorId ? store.get('invVendors', r.vendorId) : null;
@@ -317,12 +321,13 @@ export function inventoryApi({ store, now, settings, notify, fail, planHas = () 
       const delivery = vendor ? nextDelivery(t, vendor) : { days: 2, deliveryDate: addDaysStr(t, 2) };
       const perWeek = vendor?.deliveryDays?.length || 1;
       const cycle = Math.ceil(7 / perWeek);
-      const s = suggestOrder({ onHandUnits: r.expectedUnits ?? 0, parUnits: r.parUnits, dailyUnits: r.dailyUnits, daysToDelivery: delivery.days, cycleDays: cycle,
+      const ordered = onOrder.get(r.productId) || 0;
+      const s = suggestOrder({ onHandUnits: (r.expectedUnits ?? 0) + ordered, parUnits: r.parUnits, dailyUnits: r.dailyUnits, daysToDelivery: delivery.days, cycleDays: cycle,
         packQty: vp?.packQty || 1, casePriceCents: vp?.casePriceCents || 0, unitPriceCents: vp?.unitPriceCents ?? null });
       if (!s.cases) continue;
       const key = vendor?.id || '';
       const g = byVendor.get(key) || { vendorId: vendor?.id || null, vendorName: vendor?.name || '', minimumCents: vendor?.minimumCents || 0, deliveryDate: vendor ? delivery.deliveryDate : null, orderDate: vendor ? delivery.orderDate : null, lines: [], totalCents: 0 };
-      g.lines.push({ productId: r.productId, name: p.name, size: p.size, vendorProductId: vp?.id || null, sku: vp?.sku || '', packQty: vp?.packQty || 1,
+      g.lines.push({ productId: r.productId, name: p.name, size: p.size, pack: vp?.pack || '', onOrderUnits: ordered, vendorProductId: vp?.id || null, sku: vp?.sku || '', packQty: vp?.packQty || 1,
         casePriceCents: vp?.casePriceCents || 0, onHandUnits: r.expectedUnits, counted: !!r.lastCount, parUnits: r.parUnits, dailyUnits: r.dailyUnits,
         needUnits: s.needUnits, cases: s.cases, units: s.units, costCents: s.costCents });
       g.totalCents += s.costCents;

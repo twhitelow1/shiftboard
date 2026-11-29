@@ -144,9 +144,9 @@ function Overview() {
                   <div className="wk small muted">{w.week.slice(5)}</div>
                 </div>
               ))}
-              <div className="target" style={{ bottom: `${(d.cost.targetPct / max) * 120 + 38}px` }}><span>{t('inventory.target')} {d.cost.targetPct}%</span></div>
+              <div className="target" style={{ bottom: `${(d.cost.targetPct / max) * 120 + 22}px` }}><span>{t('inventory.target')} {d.cost.targetPct}%</span></div>
             </div>
-            {last?.byCategory?.length > 0 && <div className="small muted">{t('inventory.byCategory')} {last.byCategory.map((c) => `${c.category} ${c.pct ?? '—'}%`).join(' · ')}</div>}
+            {last?.byCategory?.length > 0 && <div className="small muted">{t('inventory.byCategory')} {last.byCategory.map((c) => `${(l === 'es' ? c.nameEs : c.name) || c.category} ${c.pct ?? '—'}%`).join(' · ')}</div>}
           </div>
         ) : <div className="card-pad muted">{t('inventory.noSales')}</div>}
         <div className="card-pad help">{t('inventory.costHelp')}</div>
@@ -508,7 +508,7 @@ function Shopping() {
             <div className="table-wrap"><table className="table inv-table">
               <thead><tr><th>{t('inventory.product')}</th><th className="num">{t('inventory.onHand')}</th><th className="num">{t('inventory.par')}</th><th className="num">{t('inventory.perDay')}</th><th className="num">{t('inventory.cases')}</th><th className="num">{t('inventory.casePrice')}</th><th className="num">{t('inventory.cost')}</th></tr></thead>
               <tbody>{v.lines.map((l) => (
-                <tr key={l.productId}><td>{l.name} <span className="small muted">{l.packQty > 1 ? `${l.packQty}/${l.size || ''}` : l.size}</span>{!l.counted && <span className="badge warn">{t('inventory.notCountedYet')}</span>}</td>
+                <tr key={l.productId}><td>{l.name} <span className="small muted">{l.pack || l.size}</span>{!l.counted && <span className="badge warn">{t('inventory.notCountedYet')}</span>}{l.onOrderUnits > 0 && <span className="badge brand">{t('inventory.onOrder', { n: num(l.onOrderUnits) })}</span>}</td>
                   <td className="num">{num(l.onHandUnits)}</td><td className="num">{num(l.parUnits)}</td><td className="num">{num(l.dailyUnits)}</td>
                   <td className="num"><input className="input sm qty" inputMode="numeric" value={qty(v, l)} onChange={(e) => setCases({ ...cases, [`${v.vendorId}|${l.productId}`]: e.target.value.replace(/\D/g, '') })} aria-label={`${t('inventory.cases')} ${l.name}`} /></td>
                   <td className="num">{usd(l.casePriceCents)}</td><td className="num">{usd((Number(qty(v, l)) || 0) * l.casePriceCents)}</td></tr>))}</tbody>

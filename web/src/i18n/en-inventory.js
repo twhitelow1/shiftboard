@@ -71,6 +71,7 @@ export default {
     shoppingHelp: 'Suggested from pars, what’s expected on hand, the last 4 weeks’ usage, delivery days and case packs. Change the cases, then approve.',
     print: 'Print', nothingToOrder: 'Nothing to order right now.', noVendor: 'No vendor yet',
     orderBy: 'order {order} · delivery {delivery}', belowMinimum: 'Under the {min} minimum',
+    onOrder: '{n} on order',
     onHand: 'On hand', par: 'Par', perDay: 'Per day', cases: 'Cases', casePrice: 'Case price', cost: 'Cost', notCountedYet: 'not counted',
     approveOrder: 'Approve order', orderApproved: 'Order approved ({total}). Send it to the rep when you’re ready.',
     orders: 'Orders', noOrders: 'No orders yet.', status_approved: 'Approved', status_sent: 'Sent', status_received: 'Received', status_canceled: 'Canceled',

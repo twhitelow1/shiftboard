@@ -70,6 +70,7 @@ export default {
     shoppingHelp: 'Sugerido a partir de los niveles par, lo esperado disponible, el uso de las últimas 4 semanas, los días de entrega y las cajas. Cambia las cajas y aprueba.',
     print: 'Imprimir', nothingToOrder: 'No hay nada que pedir por ahora.', noVendor: 'Sin proveedor todavía',
     orderBy: 'pedir {order} · entrega {delivery}', belowMinimum: 'Abajo del mínimo de {min}',
+    onOrder: '{n} en pedido',
     onHand: 'Disponible', par: 'Par', perDay: 'Por día', cases: 'Cajas', casePrice: 'Precio por caja', cost: 'Costo', notCountedYet: 'sin contar',
     approveOrder: 'Aprobar pedido', orderApproved: 'Pedido aprobado ({total}). Envíalo al representante cuando quieras.',
     orders: 'Pedidos', noOrders: 'Todavía no hay pedidos.', status_approved: 'Aprobado', status_sent: 'Enviado', status_received: 'Recibido', status_canceled: 'Cancelado',
