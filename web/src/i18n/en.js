@@ -30,6 +30,7 @@ import sheetEdit from './en-sheetedit.js'; // typing on the sheet, other rooms o
 import conflicts from './en-conflicts.js'; // blocked days on the schedule and the person panel
 import aiDraft, { roles as aiDraftRoles, scheduleLog as aiDraftLog } from './en-aidraft.js'; // Draft with AI: the week's pars, rules, previews, the schedule's banner
 import inventory, { roles as inventoryRoles, claude as inventoryClaude } from './en-inventory.js'; // Inventory control (an add-on)
+import learning, { roles as learningRoles } from './en-learning.js'; // Learning: sign-offs, onboarding, points, AI quizzes, the policy builder
 const catalog = {
   lang: {
     change: 'Change language',
@@ -2351,6 +2352,7 @@ const catalog = {
   ...ratings,
   ...staffReviews,
   ...inventory,
+  ...learning,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows
@@ -2370,6 +2372,7 @@ Object.assign(catalog.roles, staffReviewsRoles); // Roles & features: See / Writ
 Object.assign(catalog.claude, staffReviewsClaude); // the connector's consent line for draft_review
 Object.assign(catalog.scheduleLog, quickShiftLog); // Schedule log: the Days off group
 Object.assign(catalog.roles, aiDraftRoles); // Roles & features: Draft with AI
+Object.assign(catalog.roles, learningRoles); // Roles & features: Make quizzes with AI, Policy builder, Onboarding & sign-offs
 Object.assign(catalog.scheduleLog, aiDraftLog); // Schedule log: the AI drafts group and "via AI draft"
 Object.assign(catalog.roles, inventoryRoles); // Roles & features: Inventory control
 Object.assign(catalog.claude, inventoryClaude); // the connector's consent line for the inventory tools

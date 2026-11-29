@@ -19,6 +19,7 @@ import TimeOff from './pages/TimeOff.jsx';
 import Settings from './pages/Settings.jsx';
 import Venue from './pages/Venue.jsx';
 import Training from './pages/Training.jsx';
+import Learning from './pages/Learning.jsx'; // Learning: AI quizzes, policy builder, sign-offs, onboarding, points (core/learning.js)
 import Recipes from './pages/Recipes.jsx'; // Recipes and cocktail batches (core/recipes.js)
 import StaffReviews, { MyReviews } from './pages/StaffReviews.jsx'; // staff performance reviews (core/perf-reviews.js)
 import EightySix from './pages/EightySix.jsx';
@@ -85,6 +86,7 @@ const NAV = [
   { key: 'tips', group: 'floor', label: 'main.tips', icon: 'dollar', feature: 'tips' },
   { key: 'training', group: 'floor', label: 'main.training', icon: 'book', feature: 'training' },
   { key: 'recipes', group: 'floor', label: 'recipes.nav', icon: 'glass', feature: 'recipes' }, // plan: Menu training; role: Recipes
+  { key: 'learning', group: 'floor', label: 'learning.nav', icon: 'award', feature: 'training' }, // Learning: sign-offs, onboarding, AI quizzes, policy builder
   { key: 'forecast', group: 'manage', label: 'main.forecastLabor', icon: 'chart', mgr: true, feature: 'forecast' },
   { key: 'inventory', group: 'manage', label: 'inventory.nav', icon: 'layers', feature: 'inventoryManage' }, // Inventory control: plan add-on ∩ role (core/inventory.js)
   { key: 'reports', group: 'manage', label: 'reports.nav', icon: 'report', mgr: true, feature: 'reports' }, // managers and up (core/reports.js)
@@ -315,7 +317,7 @@ function App() {
     account: Account, announcements: Announcements, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
     account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library, inventory: Inventory,
-    recipes: Recipes, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
+    recipes: Recipes, learning: Learning, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
   }[route] || Schedule;
 
   const signOut = async () => { await logout(); setBoot(null); setAuthed(false); };

@@ -281,7 +281,7 @@ export function ratingsApi({ store, settings, fail, needAuth, needAdmin, now, la
   function signalsFor(u, jobCodeId) {
     const since = addDays(now().toISOString().slice(0, 10), -180);
     const quizzes = Object.fromEntries(store.list('quizzes').map((q) => [q.id, q]));
-    const tries = store.list('quizAttempts', (t) => t.userId === u.id && t.submittedAt && t.submittedAt.slice(0, 10) >= since
+    const tries = store.list('quizAttempts', (t) => t.userId === u.id && t.submittedAt && t.topic !== 'policy' && t.submittedAt.slice(0, 10) >= since // policy quizzes aren't menu knowledge
       && (!jobCodeId || !(quizzes[t.quizId]?.jobCodeIds || []).length || quizzes[t.quizId].jobCodeIds.includes(jobCodeId)));
     const kudos = store.list('kudos', (k) => k.userId === u.id && (k.date || '') >= since);
     return {
