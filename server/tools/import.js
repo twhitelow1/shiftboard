@@ -85,7 +85,7 @@ export default [
   defineTool({
     name: 'save_menu_item',
     title: 'Save a menu item',
-    description: 'Managers: add a dish or drink to the menu study guide (Training → Menu), or update one. A new item is saved at once. '
+    description: 'Managers: add a dish or drink to the menu study guide (Menu training → Menu), or update one. A new item is saved at once. '
       + 'If an item with that name (or a likely duplicate) is already on the menu, nothing is saved: you get it back to show the user. To change an existing item, '
       + 'pass its itemId and confirm: true after the user agrees; to add it as a separate item anyway, pass createNew: true. Empty fields keep what\'s there.',
     input: { itemId: z.string().max(80).optional().describe('The existing item to change (from search_menu or a previous answer)'), ...MENU_ITEM.shape, createNew: z.boolean().optional(), confirm: confirmArg },

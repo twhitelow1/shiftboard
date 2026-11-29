@@ -1,0 +1,84 @@
+/* Recipes (pages/Recipes.jsx): the list, a recipe with its batch panel, the editor, the printable batch card.
+   Phones first: buttons at least 36px tall, inputs 16px, nothing wider than the screen at 360px. */
+.rcp { max-width: 1040px; }
+.rcp-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.rcp-head-text { flex: 1 1 260px; min-width: 0; }
+.rcp-head-text h2 { margin-bottom: 2px; }
+.rcp-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.rcp-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.rcp-bar .seg button { min-height: 36px; padding: 0 14px; }
+.rcp-search { flex: 1 1 200px; min-width: 0; max-width: 360px; font-size: 16px; }
+.rcp-group { margin-bottom: 18px; }
+.rcp-group-title { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); margin: 0 0 8px; }
+.rcp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.rcp-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: left; border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.rcp-card:hover { background: var(--surface-2); }
+.rcp-card-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rcp-card-name { flex: 1 1 auto; font-size: 16px; overflow-wrap: anywhere; }
+.rcp-mark { color: var(--brand); margin-right: 3px; font-weight: 800; }
+.rcp-price { flex: none; font-weight: 700; color: var(--text-2); }
+
+.rcp-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; color: var(--text-2); text-decoration: none; min-height: 32px; }
+.rcp-title-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.rcp-title { margin: 0 0 6px; overflow-wrap: anywhere; }
+.rcp-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 14px; align-items: start; }
+.rcp-detail > :only-child { grid-column: 1 / -1; max-width: 680px; }
+@media (max-width: 900px) { .rcp-detail { grid-template-columns: minmax(0, 1fr); } }
+.rcp-card-body h3 { font-size: 15px; margin: 4px 0 6px; }
+.rcp-card-body h3 + * { margin-top: 0; }
+.rcp-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; }
+.rcp-ings { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; }
+.rcp-ings li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); align-items: baseline; }
+.rcp-ings li:last-child { border-bottom: 0; }
+.rcp-amt { flex: none; width: 76px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rcp-ing-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rcp-flag { margin-left: 6px; font-size: 11px; vertical-align: 1px; }
+.rcp-steps { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.rcp-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.rcp-facts dt { font-weight: 700; color: var(--text-2); }
+.rcp-facts dd { margin: 0; overflow-wrap: anywhere; }
+.rcp-pre { white-space: pre-wrap; }
+
+.rcp-batch { display: flex; flex-direction: column; gap: 10px; border-top: 4px solid var(--brand); }
+.rcp-batch-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.rcp-batch-head h3 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.rcp-batch .seg button { min-height: 34px; padding: 0 12px; }
+.rcp-sizes { gap: 6px; align-items: center; }
+.rcp-sizes .chip { min-height: 36px; font-size: 14px; }
+.rcp-custom { gap: 6px; align-items: center; }
+.rcp-custom input { width: 72px; font-size: 16px; }
+.rcp-sizes input { font-size: 16px; }
+.rcp-makes { margin-bottom: 4px; }
+.rcp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rcp-table th, .rcp-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.rcp-table .num { text-align: right; white-space: nowrap; }
+.rcp-table tfoot th { border-bottom: 0; border-top: 2px solid var(--border-strong); }
+.rcp-perdrink { margin-top: 8px; font-size: 14px; }
+.rcp-perdrink ul { margin: 4px 0 0; padding-left: 20px; }
+.rcp-warn { display: flex; gap: 6px; align-items: flex-start; color: var(--warn); margin-top: 6px; }
+.rcp-print-only { display: none; }
+
+.rcp-form { display: flex; flex-direction: column; gap: 10px; }
+.rcp-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.rcp-form .input { font-size: 16px; }
+.rcp-form-h { margin: 6px 0 0; font-size: 15px; }
+.rcp-ing-rows { display: flex; flex-direction: column; gap: 8px; }
+.rcp-ing-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
+.rcp-ing-row .input.rcp-in-amt { width: 76px; flex: 0 0 76px; }
+.rcp-ing-row .input.rcp-in-unit { width: 112px; flex: 0 0 112px; }
+.rcp-ing-row .input.rcp-in-name { width: auto; flex: 2 1 140px; min-width: 0; }
+.rcp-ing-row .input.rcp-in-note { width: auto; flex: 1 1 130px; min-width: 0; }
+.rcp-in-batch { flex: none; white-space: nowrap; min-height: 36px; }
+.rcp-in-btns { display: flex; gap: 2px; margin-left: auto; }
+.rcp-in-btns .btn.on { color: var(--brand); }
+.rcp-in-links { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.rcp-in-links label { display: flex; flex-direction: column; gap: 3px; }
+
+/* The printable batch card: only the card, on white. */
+@media print {
+  body.rcp-printing * { visibility: hidden !important; }
+  body.rcp-printing .rcp-batch-card, body.rcp-printing .rcp-batch-card * { visibility: visible !important; }
+  body.rcp-printing .rcp-batch-card { position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; font-size: 14pt; }
+  body.rcp-printing .rcp-print-only { display: block; }
+  body.rcp-printing .rcp-warn { color: #000; }
+}

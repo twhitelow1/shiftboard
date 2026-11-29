@@ -121,7 +121,7 @@ export default {
     link_calendar: 'Calendar',
     link_swaps: 'Swaps & Trades',
     link_timeoff: 'Time Off',
-    link_training: 'Training',
+    link_training: 'Menu training',
     link_eightySix: '86 List',
     link_events: 'Events & BEOs',
     link_tips: 'Tips',

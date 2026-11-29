@@ -121,7 +121,7 @@ export default {
     link_calendar: 'Calendario',
     link_swaps: 'Cambios e intercambios',
     link_timeoff: 'Días libres',
-    link_training: 'Capacitación',
+    link_training: 'Capacitación del menú',
     link_eightySix: 'Lista 86',
     link_events: 'Eventos y BEO',
     link_tips: 'Propinas',

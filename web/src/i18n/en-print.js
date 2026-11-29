@@ -91,7 +91,7 @@ export default {
       eventUpdated: 'Events and BEO updates',
       eightySix: '86 List alerts',
       tips: 'Tips final or reopened',
-      training: 'Training (quizzes, manual pages)',
+      training: 'Menu training (quizzes, manual pages)',
       account: 'Account changes',
       general: 'Everything else',
     },

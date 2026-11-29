@@ -75,7 +75,7 @@ export default {
     historyBy: 'by {by}',
     scaleChange: 'scale change',
     forReference: 'For reference',
-    quizRef: { one: 'Training quizzes: {pct}% average ({count} try)', other: 'Training quizzes: {pct}% average ({count} tries)' },
+    quizRef: { one: 'Menu training quizzes: {pct}% average ({count} try)', other: 'Menu training quizzes: {pct}% average ({count} tries)' },
     kudosRef: { one: '{count} kudos', other: '{count} kudos' },
     noSignals: 'No training scores or kudos in the last 6 months.',
     notePlaceholder: 'Why (optional, kept in the history)',

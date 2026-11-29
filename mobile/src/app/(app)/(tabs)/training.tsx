@@ -1,4 +1,4 @@
-// Training: the manager on duty at the top, what's waiting for me (quizzes for my position, manual pages to
+// Menu training: what's waiting for me (quizzes for my position, manual pages to
 // read), then Menu, Quizzes, Leaderboard and Manual. Content shows in Spanish where the restaurant wrote a
 // Spanish version. Like the website's Training page (web/src/pages/Training.jsx); editing stays on the website.
 import { router, useLocalSearchParams } from 'expo-router';
@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { ModCard } from '@/components/ModCard';
 import { Screen } from '@/components/Screen';
 import { Leaderboard } from '@/components/training/Leaderboard';
 import { ManualList } from '@/components/training/ManualList';
@@ -15,7 +14,7 @@ import { QuizList } from '@/components/training/QuizList';
 import { Card, Txt, useColors } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useRpc } from '@/lib/hooks';
-import type { ModInfo, TrainingSummary } from '@/lib/types';
+import type { TrainingSummary } from '@/lib/types';
 
 type Tab = 'menu' | 'quizzes' | 'board' | 'manual';
 const TABS: Tab[] = ['menu', 'quizzes', 'board', 'manual'];
@@ -27,11 +26,9 @@ export default function Training() {
   const [tab, setTab] = useState<Tab>(() => pick(params.tab));
   useEffect(() => { if (params.tab) setTab(pick(params.tab)); }, [params.tab]);
   const summary = useRpc<TrainingSummary>('training.summary');
-  const mod = useRpc<ModInfo>('mod.get');
 
   return (
-    <Screen title={t('training.title')} onRefresh={() => Promise.all([summary.reload(), mod.reload()])}>
-      <ModCard mod={mod.data} />
+    <Screen title={t('training.title')} onRefresh={() => summary.reload()}>
       <ToDo s={summary.data} onTab={setTab} />
       <GridTabs value={tab} onChange={setTab} tabs={[
         { value: 'menu', label: t('training.tabs.menu'), icon: 'book' },

@@ -11,7 +11,7 @@
 // STRIPE_PRICE_PRO, and planForPrice() turns a subscription's price back into a plan.
 
 export const FEATURES = [
-  { key: 'training', label: 'Training', hint: 'Menu study guide, quizzes, leaderboard, employee manual, manager on duty' },
+  { key: 'training', label: 'Menu training', hint: 'Menu study guide, quizzes, leaderboard, employee manual, recipes and cocktail batches' },
   { key: 'tips', label: 'Tip pool', hint: 'Pools, daily tips, weekly split' },
   { key: 'eightySix', label: '86 List', hint: 'What’s out or running low, with photos' },
   { key: 'announcements', label: 'Announcements', hint: 'Managers message the team: in the app, phone notifications, email; texts with Text messages' },
@@ -121,6 +121,7 @@ export function cleanOverrides(raw) {
 // RPC namespaces (core/service.js and the modules it pulls in) that belong to a feature.
 const NAMESPACE_FEATURE = {
   training: 'training', menu: 'training', quiz: 'training', leaderboard: 'training', manual: 'training', // mod.* (managers on duty) is in every plan
+  recipes: 'training', // Recipes (core/recipes.js) come with Menu training
   tipPools: 'tips', tipEntries: 'tips', tips: 'tips', myTips: 'tips',
   eightySix: 'eightySix',
   events: 'events',

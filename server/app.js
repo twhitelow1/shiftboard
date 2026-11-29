@@ -20,6 +20,7 @@ import { uid } from '../core/store.js';
 import { createService, AppError } from '../core/service.js';
 import { seedDemo } from '../core/seed.js';
 import { seedStockDemo } from '../core/stock-seed.js';
+import { seedRecipesDemo } from '../core/recipe-seed.js';
 import { seedRatingsDemo } from '../core/ratings.js';
 import { effectiveShift } from '../core/forecast.js';
 import { addDays } from '../core/time.js';
@@ -129,6 +130,7 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
       seedDemo(store, { hashPassword, password: env.DEMO_PASSWORD || 'demo1234' });
       seedStockDemo(store); // Stock lists: the catalog, templates, today's lists and staff-added products to review
       seedRatingsDemo(store); // Ratings: a few servers and bartenders rated, and one skill-mix rule (core/ratings.js)
+      seedRecipesDemo(store); // Recipes: three invented cocktails, a house syrup and a kitchen prep (core/recipes.js)
       console.log('Seeded demo data. Sign in as moe@demo.shiftboard / demo1234');
       return;
     }

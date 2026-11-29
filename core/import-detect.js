@@ -12,6 +12,7 @@
 // text or pdf.js items; the phone app sends the file's bytes (base64) and the server reads them here, the same way.
 import { unzipSync, strFromU8 } from 'fflate';
 import { readTable, readDocx, headerKey, AI_CHUNK_CHARS } from './smart-import.js';
+import { docxLines } from './recipe-import.js';
 
 export const MAX_UPLOAD_CHARS = 1_900_000; // base64 or text in one JSON request (the API takes 2 MB)
 export const MAX_SHEET_ROWS = 5000;
@@ -136,6 +137,9 @@ export function extractDocument(file = {}) {
         : readDocx(b64ToBytes(file.data));
       doc.text = String(d.text || '');
       doc.sheets = (d.tables || []).map((rows, i) => ({ name: `Table ${i + 1}`, rows: cleanRows(rows) })).filter((s) => s.rows.length);
+      // Every paragraph in reading order, table cells' paragraphs included (a recipe sheet laid out in a table: core/recipe-import.js).
+      const paras = Array.isArray(file.paragraphs) ? file.paragraphs : typeof file.data === 'string' && file.data ? docxLines(b64ToBytes(file.data)).lines : [];
+      if (paras.length) doc.paragraphs = paras.slice(0, 20_000).map((p) => String(p ?? '').slice(0, 2000));
     } else if (kind === 'pdf') {
       doc.items = cleanItems(file.items);
       doc.text = doc.items.length ? pdfText(doc.items) : String(file.text || '');

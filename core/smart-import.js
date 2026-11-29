@@ -31,7 +31,7 @@ import { DAY_HEADER_NAMES, DAY_FIELDS, dayOfHeader } from './weekdays.js';
 
 export { parseCsv };
 // products: Stock lists' catalog (core/products.js); availability: each person's weekly availability (core/availability.js)
-export const TARGETS = ['employees', 'menu', 'products', 'availability'];
+export const TARGETS = ['employees', 'menu', 'products', 'availability', 'recipes'];
 export const MAX_ROWS = 1000; // per import
 export const MAX_FILE_BYTES = 5 * 1024 * 1024; // read in the browser
 export const MAX_AI_CHARS = 40_000; // all of a document sent to the AI reader
@@ -96,6 +96,21 @@ export const FIELDS = {
     F('location', ['location', 'storage', 'stored', 'shelf', 'where', 'storage location', 'ubicacion', 'ubicación', 'almacen', 'almacén']),
     F('supplier', ['supplier', 'vendor', 'distributor', 'proveedor', 'distribuidor']),
     F('notes', ['notes', 'note', 'comments', 'notas', 'comentarios']),
+  ],
+  // Recipes (core/recipes.js): food and beverage recipes. A recipe document that isn't a table is read by
+  // core/recipe-import.js into these same fields; ingredients are one per line ("1 1/2 oz rye (rinse)").
+  recipes: [
+    F('name', ['name', 'recipe', 'recipe name', 'drink', 'cocktail', 'dish', 'item', 'title', 'nombre', 'receta', 'bebida', 'coctel', 'platillo']),
+    F('kind', ['food or beverage', 'kind', 'food beverage', 'tipo de receta', 'alimento o bebida']),
+    F('section', ['section', 'category', 'type', 'group', 'seccion', 'categoria', 'tipo', 'grupo']),
+    F('price', ['price', 'prices', 'menu price', 'precio', 'precios']),
+    F('ingredients', ['ingredients', 'ingredient', 'specs', 'spec', 'build', 'recipe ingredients', 'ingredientes', 'receta']),
+    F('method', ['method', 'steps', 'directions', 'instructions', 'preparation', 'procedure', 'metodo', 'pasos', 'preparacion', 'instrucciones']),
+    F('glass', ['glass', 'glassware', 'vessel', 'vaso', 'copa', 'cristaleria']),
+    F('garnish', ['garnish', 'garnishes', 'guarnicion', 'decoracion']),
+    F('notes', ['notes', 'note', 'comments', 'notas', 'nota', 'comentarios']),
+    F('yield', ['yield', 'makes', 'batch size', 'rinde', 'rendimiento']),
+    F('mark', ['mark', 'symbol', 'simbolo']),
   ],
   // Weekly availability (core/availability.js): one row per person, a column per weekday. People are only matched,
   // never made. The day columns are also found by dayOfHeader ("Mon 9/28", "Lunes"), see autoMap.
@@ -1180,6 +1195,11 @@ const TEMPLATES = {
     ['Name', 'Email', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Notes', 'Max hours'],
     ['Jamie Rivers', 'jamie.rivers@example.com', '', 'OFF', 'after 4', 'after 4', '4p-cl', 'Doubles', 'AM', 'School until 2 on weekdays', '32'],
     ['Sam Okafor', 'sam.okafor@example.com', '11-3', '11-3', 'OFF', '', '', 'until 3', 'Requested off', '', ''],
+  ],
+  recipes: [
+    ['Name', 'Food or beverage', 'Section', 'Price', 'Ingredients', 'Method', 'Glass', 'Garnish', 'Notes', 'Yield'],
+    ['Harbor Light', 'Beverage', 'Cocktails', '$14', '2 oz gin\n.75 oz lemon juice\n.5 oz honey syrup\nTop with soda', 'Shake and strain\nTop with soda', 'Collins', 'Lemon wheel', 'Can be made spirit-free', ''],
+    ['Honey syrup', 'Beverage', 'Syrups & house-made', '', '1 cup honey\n1 cup hot water', 'Stir until dissolved. Label, date and refrigerate.', '', '', '', 'About 2 cups'],
   ],
   products: [
     ['Name', 'Category', 'Unit', 'Size', 'Par', 'Location', 'Supplier', 'Notes'],

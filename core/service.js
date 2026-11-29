@@ -28,6 +28,7 @@ import { reviewsLinks } from './review-reply.js';
 import { trainingApi } from './training.js';
 import { eightySixApi } from './eighty-six.js';
 import { stockApi } from './stock.js';
+import { recipesApi } from './recipes.js';
 import { rosterApi } from './roster.js';
 import { layoutService, addRoom, roomOfShift, entryRooms } from './layout.js';
 import { profileApi } from './profile.js';
@@ -1927,7 +1928,10 @@ export function createService(store, opts = {}) {
   // Unpublish (back to draft) and the "what changed" notification when it's posted again. See core/unpublish.js.
   const unpublish = unpublishApi({ store, api, fail, needMgr, notify, say, day, describe, settings, nameOf, jobName, isFuture, cancelRequestsForShift, now });
   // Smart import: employees.import*, menu.import* and products.import* (core/import-api.js, core/smart-import.js).
-  Object.assign(api, importApi({ store, api, fail, needMgr, now, settings, availability, slog }));
+  // Recipes (food and beverage, cocktail batches): recipes.* (core/recipes.js). New RPCs only. Before the import, which uses them.
+  const recipes = recipesApi({ store, now, settings, fail, langOf: L });
+  Object.assign(api, recipes.methods);
+  Object.assign(api, importApi({ store, api, fail, needMgr, now, settings, availability, slog, recipes }));
   // Regular programming and staffing pars: programming.* (core/programming.js). New RPCs only: no existing answer changes.
   Object.assign(api, programmingApi({ store, settings, fail, needAuth, needMgr, isMgr, now, today, layouts, langOf: L, homeRoom: (job) => layouts.homeRoom(job) }));
   // Ratings per person per position, skill-mix rules, the schedule's alerts and suggestions (core/ratings.js). Managers+ only.

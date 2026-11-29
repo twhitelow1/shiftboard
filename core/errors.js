@@ -19,6 +19,16 @@ const tipLabelEs = (l) => TIP_LABELS_ES[l] || (/^(.+) sales$/.test(l) ? `Ventas 
 export const ERRORS_ES = {
   ...PROGRAMMING_ERRORS_ES, // Regular programming (core/programming.js)
   ...RATINGS_ERRORS_ES, // Ratings and skill mix (core/ratings.js)
+  // Recipes (core/recipes.js, core/import-api.js)
+  'Only managers can edit recipes': 'Solo los gerentes pueden editar recetas',
+  'Give the recipe a name': 'Ponle nombre a la receta',
+  'A recipe can’t use itself, even through another recipe': 'Una receta no puede usarse a sí misma, ni a través de otra receta',
+  'There’s already a recipe with that name': 'Ya hay una receta con ese nombre',
+  'Recipe not found': 'No se encontró la receta',
+  'Pick a batch size from 0.1 to 200 liters': 'Elige un tamaño de lote de 0.1 a 200 litros',
+  'Pick from 1 to 5000 drinks': 'Elige de 1 a 5000 bebidas',
+  'A recipe can have up to 60 ingredients': 'Una receta puede tener hasta 60 ingredientes',
+  'A recipe can have up to 40 steps': 'Una receta puede tener hasta 40 pasos',
   // Stock lists and the product catalog (core/stock.js, core/products.js)
   'A list can have up to 150 products': 'Una lista puede tener hasta 150 productos',
   'A par level is a number from 0 to 9999': 'El nivel par es un número del 0 al 9999',

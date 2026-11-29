@@ -4,6 +4,7 @@
 // The file stays in this tab (for "Review & import" and for another pick of what it is); the server never stores it.
 import { kindOf, readXlsxSheets, MAX_UPLOAD_CHARS } from '../../core/import-detect.js';
 import { readDocx, MAX_FILE_BYTES } from '../../core/smart-import.js';
+import { docxLines } from '../../core/recipe-import.js';
 import { IS_DEMO } from './api.js';
 import { preparePicture } from './pages/FloorImport.jsx';
 
@@ -34,8 +35,10 @@ export async function readAttachment(f) {
     if (kind === 'table' || kind === 'text') payload = { ...base, text: await f.text() };
     else if (kind === 'xlsx') payload = { ...base, sheets: readXlsxSheets(new Uint8Array(await f.arrayBuffer())) };
     else if (kind === 'docx') {
-      const d = readDocx(new Uint8Array(await f.arrayBuffer()));
-      payload = { ...base, text: d.text, tables: d.tables };
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const d = readDocx(bytes);
+      // paragraphs: table cells' paragraphs one by one (a recipe sheet laid out in a table, core/recipe-import.js)
+      payload = { ...base, text: d.text, tables: d.tables, paragraphs: d.tables.length ? docxLines(bytes).lines : undefined };
     } else if (kind === 'pdf') {
       let items = [];
       if (!IS_DEMO) { const { pdfToItems } = await import('./pdf.js'); items = (await pdfToItems(f)).items; }

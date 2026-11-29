@@ -90,7 +90,7 @@ export default {
       eventUpdated: 'Eventos y cambios en los BEO',
       eightySix: 'Avisos de la lista 86',
       tips: 'Propinas finales o reabiertas',
-      training: 'Capacitación (cuestionarios, páginas del manual)',
+      training: 'Capacitación del menú (cuestionarios, páginas del manual)',
       account: 'Cambios en la cuenta',
       general: 'Todo lo demás',
     },

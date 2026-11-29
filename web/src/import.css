@@ -66,3 +66,9 @@
 
 /* Ask ShiftBoard → Review & import: a value the AI wasn't sure of */
 .si-unsure { background: var(--warn-soft, #fff4d6); border-radius: 4px; padding: 0 4px; outline: 1px dashed var(--warn, #b7791f); }
+/* Recipes → Import: each recipe's ingredients with their flags and sub-recipe links. */
+.si-recipe { display: flex; flex-direction: column; gap: 4px; }
+.si-recipe-ings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.si-recipe-ings li { overflow-wrap: anywhere; }
+.si-recipe-ings li.flag { color: var(--warn); }
+.si-recipe-ings .badge { margin-left: 6px; font-size: 11px; }

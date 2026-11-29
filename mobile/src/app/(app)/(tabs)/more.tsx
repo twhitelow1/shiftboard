@@ -96,13 +96,14 @@ export default function More() {
         </Card>
       ) : null}
 
-      {isLead || has('eightySix') || has('stock') ? (
+      {isLead || has('eightySix') || has('stock') || has('recipes') ? (
         <Card pad={false} style={{ overflow: 'hidden' }}>
           {isLead ? (
             <ListRow icon="users" title={t('more.floor')} sub={t('more.floorHelp')} onPress={() => router.push('/floor')}
               right={approvals ? <Badge tone="warn" text={String(approvals)} /> : null} />
           ) : null}
           {has('stock') ? <ListRow icon="cards" title={t('stock.title')} sub={t('stock.menuHelp')} onPress={() => router.push('/stock')} /> : null}
+          {has('recipes') ? <ListRow icon="book" title={t('recipes.title')} sub={t('recipes.menuHelp')} onPress={() => router.push('/recipes')} /> : null}
           {has('eightySix') ? (
             <ListRow icon="ban" title={t('more.eightySix')} sub={t('more.eightySixHelp')} onPress={() => router.push('/eighty-six')}
               right={out86 ? <Badge tone="bad" text={String(out86)} /> : null} />

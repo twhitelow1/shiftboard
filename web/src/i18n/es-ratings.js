@@ -72,7 +72,7 @@ export default {
     historyBy: 'por {by}',
     scaleChange: 'cambio de escala',
     forReference: 'Como referencia',
-    quizRef: { one: 'Cuestionarios de capacitación: {pct}% de promedio ({count} intento)', other: 'Cuestionarios de capacitación: {pct}% de promedio ({count} intentos)' },
+    quizRef: { one: 'Cuestionarios de Capacitación del menú: {pct}% de promedio ({count} intento)', other: 'Cuestionarios de Capacitación del menú: {pct}% de promedio ({count} intentos)' },
     kudosRef: { one: '{count} reconocimiento', other: '{count} reconocimientos' },
     noSignals: 'Sin calificaciones de capacitación ni reconocimientos en los últimos 6 meses.',
     notePlaceholder: 'Por qué (opcional, queda en el historial)',

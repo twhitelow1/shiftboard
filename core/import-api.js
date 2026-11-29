@@ -35,6 +35,8 @@ import {
   normEmail, phoneKey, idKey, itemKey, looseItemKey, isEmptyValue, sameValue, confidenceOf, headerKey, isSensitiveHeader, isMajorAllergen, COLOR_FAMILIES, parseDay,
 } from './smart-import.js';
 import { DAY_FIELDS } from './weekdays.js';
+import { canEditRecipes, ingredientsText, KINDS as RECIPE_KINDS } from './recipes.js';
+import { parseIngredientLine, ingredientLine, parsePrices, priceText, recipeKey, SUB_SECTION } from './recipe-import.js';
 import { scheduleAreas, sameArea } from './areas.js';
 import { parseAvailabilityCell, cellDay, dayView, sameDay, parseLimit, storedDay } from './availability.js';
 
@@ -67,9 +69,10 @@ const MAPPINGS = 'importMappings';
 const CHECK_LIMIT = 3; // candidates shown for a possible duplicate
 const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const asList = (v) => (Array.isArray(v) ? v : isEmptyValue(v) ? [] : [v]);
+const fold2 = (v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const show = (v) => (Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? v : v == null ? '' : String(v));
 
-export function importApi({ store, api, fail, needMgr, now, settings = () => ({}), availability = null, slog = null }) {
+export function importApi({ store, api, fail, needMgr, now, settings = () => ({}), availability = null, slog = null, recipes = null }) {
   const iso = () => now().toISOString();
 
   // ---------------------------------------------------------------- shared
@@ -163,9 +166,9 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
         ...(target === 'availability' ? { notify: args.options?.notify === true, effectiveFrom: result.effectiveFrom || null } : {}) },
     });
   }
-  function mappingMethod(target) {
+  function mappingMethod(target, need = needMgr) {
     return (actor, { columns } = {}) => {
-      needMgr(actor);
+      need(actor);
       const id = target;
       if (columns && typeof columns === 'object' && !Array.isArray(columns)) {
         const keys = new Set(FIELDS[target].map((f) => f.key));
@@ -1041,7 +1044,126 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
     return out;
   }
 
+  // ---------------------------------------------------------------- recipes (core/recipes.js, core/recipe-import.js)
+  // Matched by name (folded): the same name is the recipe (update); a near name (a plural, a typo) is a "check" row.
+  // Ingredients come as text, one per line, and are compared line by line. Flags: an amount without a unit, a line
+  // without an amount (shown on the row, never blocking). Sub-recipes are linked by name after the save.
+  const needRecipes = (a) => { if (!a) fail(401, 'Please sign in'); if (!canEditRecipes(store.get('users', a.id) || a, settings())) fail(403, 'Only managers can edit recipes'); };
+  const recipeList = () => store.list('recipes');
+  const RECIPE_GET = {
+    name: (r) => r.name || '', kind: (r) => r.kind || '', section: (r) => r.section || '', price: (r) => priceText(r.prices), ingredients: (r) => ingredientsText(r.ingredients),
+    method: (r) => (r.method || []).join('\n'), glass: (r) => r.glass || '', garnish: (r) => r.garnish || '', notes: (r) => r.notes || '', yield: (r) => r.yield || '', mark: (r) => r.mark || '',
+  };
+  const recipeSummary = (r) => ({ name: r.name, category: r.section || '', section: r.section || '', price: priceText(r.prices), ingredients: (r.ingredients || []).length });
+  const kindOf = (v, section, ings) => {
+    const k = fold2(v);
+    if (/^(food|comida|alimento|kitchen|cocina)/.test(k)) return 'food';
+    if (/^(bev|drink|bebida|bar|cocktail|coctel)/.test(k)) return 'beverage';
+    return /oz|dash|barspoon/.test(ings) || /cocktail|coctel|syrup|jarabe|drink|bebida/i.test(section) ? 'beverage' : 'food';
+  };
+  /** A record's values → the recipe's fields as text (ingredients one canonical line each), with the row's flags. */
+  function normalizeRecipe(values = {}) {
+    const lines = String(values.ingredients || '').split(/\r?\n|;\s*/).map((l) => l.trim()).filter(Boolean);
+    const parsed = lines.map(parseIngredientLine).filter(Boolean);
+    const ings = parsed.map(ingredientLine).join('\n');
+    const kind = kindOf(values.kind, values.section || '', ings);
+    const data = { name: clean(values.name).slice(0, 80), kind, ingredients: ings };
+    if (clean(values.section)) data.section = clean(values.section).slice(0, 40);
+    if (clean(values.price)) data.price = priceText(parsePrices(values.price));
+    if (String(values.method || '').trim()) data.method = String(values.method).split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n');
+    for (const f of ['glass', 'garnish', 'yield', 'mark']) if (clean(values[f])) data[f] = clean(values[f]).slice(0, 120);
+    if (String(values.notes || '').trim()) data.notes = String(values.notes).trim().slice(0, 1500);
+    const issues = [];
+    for (const p of parsed) {
+      if (p.flags.includes('noUnit')) issues.push({ code: 'recipeNoUnit', params: { name: p.name, amount: p.amount } });
+      if (p.flags.includes('noAmount')) issues.push({ code: 'recipeNoAmount', params: { name: p.name } });
+    }
+    if (!parsed.length) issues.push({ code: 'recipeNoIngredients' });
+    return { data, issues, parsed };
+  }
+  function recipePreview(actor, args) {
+    const all = recipeList();
+    const inFile = new Set();
+    for (const r of Array.isArray(args.records) ? args.records : []) if (r?.values?.name) inFile.add(recipeKey(r.values.name));
+    const prev = previewWith('recipes', actor, args, {
+      normalize: (values) => { const n = normalizeRecipe(values); return { data: n.data, issues: n.issues }; },
+      all: () => all,
+      get: (id) => store.get('recipes', id),
+      linkKey: (d) => recipeKey(d.name),
+      summary: recipeSummary,
+      getExisting: (r, f) => RECIPE_GET[f]?.(r),
+      incomingView: (d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, show(v)])),
+      likeness: (d, r) => productLikeness(d.name, r.name),
+      exact(d, link) {
+        const k = recipeKey(d.name);
+        if (!k) return { hits: [], by: null };
+        if (link?.recordId && !link.skip) { const r = store.get('recipes', link.recordId); if (r) return { hits: [r], by: 'decision' }; }
+        return { hits: all.filter((r) => recipeKey(r.name) === k), by: 'name' };
+      },
+      finish(row, { data, target: r, keep }) {
+        row.linkKey = recipeKey(data.name);
+        if (!r && !data.name) row.problems.push({ code: 'noName' });
+        if (!data.ingredients) row.problems.push({ code: 'recipeNoIngredients' });
+        // What the recipe will look like: its ingredients with their flags and the sub-recipe each one links to.
+        row.recipe = {
+          kind: data.kind, section: data.section || r?.section || (data.kind === 'food' ? 'Dishes' : 'Cocktails'), price: data.price || '', glass: data.glass || '', garnish: data.garnish || '',
+          method: data.method ? data.method.split('\n') : [], notes: data.notes || '', mark: data.mark || '',
+          ingredients: String(data.ingredients || '').split('\n').filter(Boolean).map((l) => {
+            const p = parseIngredientLine(l) || { name: l, flags: [] };
+            const k = recipeKey(p.name);
+            const sub = all.find((x) => recipeKey(x.name) === k && x.id !== r?.id);
+            return { amount: p.amount || '', unit: p.unit || '', name: p.name, note: p.note || '', flags: p.flags || [], ...(sub ? { links: sub.name } : inFile.has(k) && k !== row.linkKey ? { links: p.name } : {}) };
+          }),
+        };
+        if (!r) { row.plan = { doc: data }; return; }
+        const patch = {};
+        for (const f of Object.keys(RECIPE_GET)) {
+          if (!(f in data) || keep.includes(f) || isEmptyValue(data[f])) continue;
+          const cur = RECIPE_GET[f](r);
+          const same = f === 'name' ? recipeKey(cur) === recipeKey(data[f]) : f === 'ingredients' ? cur.split('\n').map(recipeKey).join('|') === String(data[f]).split('\n').map(recipeKey).join('|') : clean(cur) === clean(data[f]);
+          if (!same) { patch[f] = data[f]; row.changes.push({ field: f, before: show(cur), after: show(data[f]) }); }
+        }
+        row.plan = { patch };
+      },
+    });
+    return prev;
+  }
+  /** A recipe as recipes.save takes it: the current one (or nothing) with the import's fields. */
+  function recipeDoc(cur, p) {
+    const has = (k) => k in p;
+    const base = cur || {};
+    const ings = has('ingredients') ? String(p.ingredients).split('\n').filter(Boolean).map((l) => {
+      const x = parseIngredientLine(l);
+      const old = (base.ingredients || []).find((o) => recipeKey(o.name) === recipeKey(x?.name)); // keep its links and "in batch" tick
+      return x && { ...(old ? { id: old.id, recipeId: old.recipeId, productId: old.productId, batch: old.batch } : {}), amount: x.amount, unit: x.unit, name: x.name, note: x.note };
+    }).filter(Boolean) : base.ingredients || [];
+    const kind = has('kind') && RECIPE_KINDS.includes(p.kind) ? p.kind : base.kind || 'beverage';
+    return {
+      ...(cur ? { id: cur.id } : {}), name: has('name') ? p.name : base.name, kind,
+      section: has('section') ? p.section : base.section || (/syrup|jarabe|cordial|shrub|tincture|infusion/i.test(p.name || '') ? SUB_SECTION[kind] : ''),
+      prices: has('price') ? parsePrices(p.price) : base.prices || [], mark: has('mark') ? p.mark : base.mark || '', ingredients: ings,
+      method: has('method') ? String(p.method).split('\n') : base.method || [], glass: has('glass') ? p.glass : base.glass || '', garnish: has('garnish') ? p.garnish : base.garnish || '',
+      notes: has('notes') ? p.notes : base.notes || '', yield: has('yield') ? p.yield : base.yield || '', menuItemId: base.menuItemId || null,
+    };
+  }
+  function recipeApply(actor, args) {
+    const preview = recipePreview(actor, args);
+    const result = applyWith('recipes', actor, args, preview, (row) => {
+      if (row.status === 'new') return api['recipes.save'](actor, recipeDoc(null, row.plan.doc)).id;
+      const cur = store.get('recipes', row.match.id);
+      return api['recipes.save'](actor, recipeDoc(cur, row.plan.patch)).id;
+    });
+    // Sub-recipes: an ingredient named like a recipe (one from this file or one already saved) links to it.
+    if (recipes?.linkByName) recipes.linkByName([...result.ids.map((x) => x.id), ...preview.rows.filter((r) => r.status === 'unchanged' && r.match).map((r) => r.match.id)]);
+    const out = { ...result, counts: preview.counts };
+    audit(actor, 'recipes', out, args);
+    return out;
+  }
+
   return {
+    'recipes.importMapping': mappingMethod('recipes', needRecipes),
+    'recipes.importPreview': (actor, a = {}) => { needRecipes(actor); return publicView(recipePreview(actor, a)); },
+    'recipes.importApply': (actor, a = {}) => { needRecipes(actor); return recipeApply(actor, a); },
     'availability.importMapping': (actor, a = {}) => availabilityMapping(actor, a),
     'availability.importPreview': (actor, a = {}) => {
       needMgr(actor);
