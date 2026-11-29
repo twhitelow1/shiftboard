@@ -19,6 +19,8 @@
 //   * VAPID (web push) and Expo push stay platform-wide.
 //   * AI (server/ai/): ANTHROPIC_API_KEY stays platform-wide (DubLow pays); a restaurant's own key, if it brings
 //     one, comes as ANTHROPIC_OWN_API_KEY (secret).
+//   * Barcode lookup (scan to add, server/upc/): GO_UPC_KEY, UPCITEMDB_KEY and UPC_DAILY_CAP stay platform-wide (DubLow's
+//     keys, set in Vercel); every restaurant inherits them. The console shows only whether they're set.
 //
 // The default restaurant (Chasing Rabbits) keeps the platform env as it is, with any console setting
 // taking its place, so production keeps working unchanged. Any other restaurant never sees the default
@@ -205,6 +207,7 @@ export function integrationsView(tenant, secretView, env = process.env) {
       email: !!(env.RESEND_API_KEY && e.EMAIL_FROM),
       emailFrom: e.EMAIL_FROM || '',
       envFallback: !!tenant.is_default,
+      barcodeGoUpc: !!String(env.GO_UPC_KEY || '').trim(), barcodeUpcitemdb: !!String(env.UPCITEMDB_KEY || '').trim(),
     },
   };
 }

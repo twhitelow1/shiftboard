@@ -25,9 +25,10 @@ module.exports = ({ config }) => {
   const commit = String(process.env.VERCEL_GIT_COMMIT_SHA || process.env.EAS_BUILD_GIT_COMMIT_HASH || '').slice(0, 7);
   const en = BRAND.permissions.en;
   const es = BRAND.permissions.es;
+  // The same camera text for the photo picker and for scanning barcodes (expo-camera: scan to add a bottle).
   const plugins = (config.plugins || []).map((p) => (Array.isArray(p) && p[0] === 'expo-image-picker'
     ? ['expo-image-picker', { ...p[1], cameraPermission: withName(en.camera), photosPermission: withName(en.photos) }]
-    : p));
+    : Array.isArray(p) && p[0] === 'expo-camera' ? ['expo-camera', { ...p[1], cameraPermission: withName(en.camera) }] : p));
   return {
     ...config,
     name: BRAND.name,

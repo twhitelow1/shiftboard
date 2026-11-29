@@ -53,6 +53,11 @@ export const ERRORS_ES = {
   'The 86 List isn’t on for you': 'La Lista 86 no está activada para ti',
   'This list isn’t assigned to you': 'Esta lista no está asignada a ti',
   'Product not found': 'No se encontró el producto',
+  // Scan to add (core/upc.js, server/upc/)
+  'That isn’t a barcode. Type the 8, 12, 13 or 14 digits under the lines.': 'Eso no es un código de barras. Escribe los 8, 12, 13 o 14 dígitos que están debajo de las líneas.',
+  'Only a manager can change this product’s barcode': 'Solo un gerente puede cambiar el código de barras de este producto',
+  'Today’s barcode lookups are used up. Type the product in instead, or try again tomorrow.': 'Ya se usaron las búsquedas de códigos de barras de hoy. Escribe el producto a mano o vuelve a intentarlo mañana.',
+  'The barcode lookup isn’t answering right now. Type the product in instead, or try again in a minute.': 'La búsqueda de códigos de barras no responde ahora. Escribe el producto a mano o vuelve a intentarlo en un minuto.',
   'Template not found': 'No se encontró la plantilla',
   // Saved lists (par lists) and the run-down (core/stock-saved.js)
   'A list can be shared up to 60 times': 'Una lista se puede compartir hasta 60 veces',

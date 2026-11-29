@@ -7,6 +7,7 @@
 // whether it's connected and what's missing, the plain values, and only "set" + the last 4 of a secret.
 import { INTEGRATION_FIELDS, PLAIN_KEYS, cleanIntegrations, tenantEnv, parseFrom } from './tenant-env.js';
 import { NOT_IN_PLAN } from './plans.js';
+import { upcStatus } from '../upc/index.js';
 
 /** The integrations in the order Settings shows them, and the plan feature each needs (email: every plan). */
 export const GROUPS = ['adp', 'toast', 'tripleseat', 'opentable', 'google', 'yelp', 'twilio', 'email', 'anthropic'];
@@ -104,5 +105,8 @@ export function restaurantView({ tenant, secretView = {}, env = process.env, mod
       ...(g === 'email' && e.EMAIL_FROM ? { from: e.EMAIL_FROM } : {}), // what emails go out as (the platform's address, under the restaurant's name, until it has its own)
     };
   });
-  return { mode, editable: mode === 'platform', encryption: mode === 'platform' && !!encryption, envFallback: mode === 'platform' && !!t.is_default, groups };
+  // Barcode lookup (scan to add, server/upc/): the platform's keys, set on the server (Vercel). Only whether they're set.
+  const u = upcStatus(env);
+  const barcode = { goUpc: u.goUpc, upcitemdb: u.upcitemdb, openFoodFacts: true, keys: { GO_UPC_KEY: u.goUpc, UPCITEMDB_KEY: u.upcitemdb === 'paid' } };
+  return { mode, editable: mode === 'platform', encryption: mode === 'platform' && !!encryption, envFallback: mode === 'platform' && !!t.is_default, groups, barcode };
 }

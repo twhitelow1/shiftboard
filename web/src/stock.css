@@ -204,3 +204,17 @@ html:has(.sav-run-bar) { scroll-padding-bottom: 180px; }
 .sav-choice { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
 .sav-choice .input { font-size: 16px; }
 .sav-big { min-height: 52px; font-size: 16px; font-weight: 800; justify-content: center; white-space: normal; line-height: 1.2; text-align: center; }
+
+/* Scan to add (pages/ScanProduct.jsx) */
+.scan-cam { position: relative; width: 100%; max-width: 480px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: #0f172a; margin: 0 auto; }
+.scan-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-cam .scan-aim { position: absolute; left: 12%; right: 12%; top: 38%; bottom: 38%; border: 2px solid rgba(255,255,255,.85); border-radius: 10px; box-shadow: 0 0 0 999px rgba(15,23,42,.35); pointer-events: none; }
+.scan-cam .scan-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: #e2e8f0; font-size: 14px; }
+.scan-type { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.scan-type .input { flex: 1 1 180px; min-width: 0; font-size: 16px; letter-spacing: .04em; }
+.scan-found { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; background: var(--surface-2, rgba(100,116,139,.08)); margin-bottom: 10px; flex-wrap: wrap; }
+.scan-found img { width: 88px; height: 88px; object-fit: contain; border-radius: 10px; background: #fff; flex: none; }
+.scan-found .scan-found-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
+.scan-pic { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.scan-pic img { width: 96px; height: 96px; object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
+.modal .scan-form .input { font-size: 16px; }

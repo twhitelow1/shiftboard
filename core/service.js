@@ -1943,7 +1943,9 @@ export function createService(store, opts = {}) {
   Object.assign(api, shiftPasteApi({ store, fail, needMgr, saveShift, conflictList, canManageUser, settings, pendingOf: conflicts.pendingOf })); // copy & paste a shift (core/shift-paste.js)
   Object.assign(api, conflicts.methods); // schedule.conflicts: blocked days and shifts over them (core/schedule-conflicts.js). New RPC only.
   // Stock lists and the product catalog the 86 List shares (core/stock.js, core/products.js). Out → 86 goes through eightySix.report.
-  Object.assign(api, stockApi({ store, now, settings, notify, fail, api, langOf: L, planHas: (k) => !opts.planFeatures || opts.planFeatures[k] !== false }));
+  Object.assign(api, stockApi({ store, now, settings, notify, fail, api, langOf: L, planHas: (k) => !opts.planFeatures || opts.planFeatures[k] !== false,
+    // Scan to add (core/upc.js, server/upc/): the picture server/upc/ downloaded for products.addFromScan, and the daily lookup cap.
+    scan: opts.scan || null, upcCap: opts.upcCap || null }));
   // Positive impact (impact.*: review mentions, reservation requests, kudos) and OpenTable (opentable.*): core/impact.js, core/opentable.js.
   const onReview = []; // new reviews from any source: the managers' review alerts (core/review-reply.js)
   const impact = impactLinks({ store, api, fail, needAuth, needMgr, needAdmin, notify, now, settings, langOf: L, onReview });
