@@ -51,6 +51,10 @@ _Working name "ShiftBoard"; a new product name is still to be chosen (see Busine
 - Writing helper (announcements, SMS-length, Spanish versions)
 - Training generator (quiz questions, flashcards, menu translations; manager approves)
 - AI BEO parsing for PDFs that aren't Tripleseat's format
+- AI quiz generator: 10-question quizzes from the menu, recipes, policies and procedures (manager reviews before publishing)
+- AI policy builder: a chat that asks about the common categories (uniform, call-outs, time off, employee discounts, drinking as a patron, …), drafts each section, and saves it to the employee manual
+- Onboarding: new hires sign off on required policies and pass required quizzes; managers see who's done
+- Gamification: points, badges and streaks for quizzes, sign-offs, kudos and attendance (leaderboard already exists)
 - Video training course maker: turn policies, procedures and the handbook into short video lessons (script → slides or voiceover → video) with quizzes, assigned by position, completion tracked in Training; EN/ES
 
 ## Planned: product and platform
