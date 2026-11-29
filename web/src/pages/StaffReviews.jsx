@@ -101,9 +101,9 @@ function Overview() {
           </div>
           <div className="card table-wrap">
             <table className="table sr-table">
-              <thead><tr><th>{t('common.name')}</th><th>{t('staffReviews.status')}</th><th style={{ textAlign: 'right' }}>{t('staffReviews.overall')}</th>
+              <thead><tr><th>{t('common.name')}</th><th>{t('staffReviews.status')}</th><th /><th style={{ textAlign: 'right' }}>{t('staffReviews.overall')}</th>
                 <th style={{ textAlign: 'right' }} className="desktop-only">{t('staffReviews.points')}</th>
-                {data.sections.map((s) => <th key={s.id} className="desktop-only" style={{ textAlign: 'right' }}>{pick(s.title, lang)}</th>)}<th /></tr></thead>
+                {data.sections.map((s) => <th key={s.id} className="desktop-only" style={{ textAlign: 'right' }}>{pick(s.title, lang)}</th>)}</tr></thead>
               <tbody>
                 {!data.rows.length && <tr><td colSpan={5 + data.sections.length} className="muted small">{t('staffReviews.nobody')}</td></tr>}
                 {data.rows.map((r) => (
@@ -111,13 +111,13 @@ function Overview() {
                     <td><span className="row" style={{ gap: 6 }}><JobDot job={jobs[r.jobCodeId]} /><span>{r.name}</span></span></td>
                     <td><span className={`badge ${r.overdue ? 'bad' : STATUS_BADGE[r.status]}`}>{t(r.overdue ? 'staffReviews.st_overdue' : `staffReviews.st_${r.status}`)}</span>
                       {r.acknowledged && <span className="badge ok" style={{ marginLeft: 4 }} title={t('staffReviews.signed')}><Icon name="check" size={12} /></span>}</td>
-                    <td style={{ textAlign: 'right' }}><b>{num(r.overall)}</b></td>
-                    <td style={{ textAlign: 'right' }} className="desktop-only">{r.points != null ? `${num(r.points, 1)}/${num(r.maxPoints, 1)}` : '—'}</td>
-                    {data.sections.map((s) => <td key={s.id} className="desktop-only" style={{ textAlign: 'right' }}>{num(r.sections[s.id])}</td>)}
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       {r.reviewId ? <a className="btn sm" href={`#/staff-reviews/${r.reviewId}`}>{t(r.status === 'final' ? 'staffReviews.open' : 'staffReviews.continue')}</a>
                         : data.canEdit && <button className="btn sm primary" disabled={busy} onClick={() => start(r.userId)}><Icon name="plus" />{t('staffReviews.start')}</button>}
                     </td>
+                    <td style={{ textAlign: 'right' }}><b>{num(r.overall)}</b></td>
+                    <td style={{ textAlign: 'right' }} className="desktop-only">{r.points != null ? `${num(r.points, 1)}/${num(r.maxPoints, 1)}` : '—'}</td>
+                    {data.sections.map((s) => <td key={s.id} className="desktop-only" style={{ textAlign: 'right' }}>{num(r.sections[s.id])}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -201,7 +201,8 @@ export function ReviewForm({ id, full = false, onClose }) {
     try { setAi(await suggestWithAi(id)); } catch (e) { setAiErr(e.reason ? t(`staffReviews.ai_${['no_key', 'off', 'cap', 'plan'].includes(e.reason) ? e.reason : 'other'}`) : e.message); }
     setAiBusy(false);
   };
-  const share = (patch) => (rv.status === 'draft' ? save(patch) : run(() => call('staffReviews.share', { id, ...patch }), t('staffReviews.saved')).then((r) => r && setRv({ ...rv, ...r })));
+  const share = (patch) => { setRv((cur) => ({ ...cur, ...patch })); return shareSave(patch); };
+  const shareSave = (patch) => (rv.status === 'draft' ? save(patch) : run(() => call('staffReviews.share', { id, ...patch }), t('staffReviews.saved')).then((r) => r && setRv({ ...rv, ...r })));
   const cycleLabel = pick(rv.cycle?.label, lang);
   return (
     <div className={`sr-form ${full ? 'full' : ''}`}>
