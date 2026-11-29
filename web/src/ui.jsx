@@ -170,10 +170,11 @@ let startOnly = false;
 export const setStartTimesOnly = (v) => { startOnly = !!v; };
 export const startTimesOnly = () => startOnly;
 
-/** '4p–10p', '4p–CL' (until close) · '4 pm–10 pm', '4 pm–cierre'. In the current language (web/src/i18n). */
+/** '4p–10p' when the shift has an out time (and out times are shown), else just the in time '4p'. An until-close shift never
+ * shows an out time: its estimated end (core/forecast.js effectiveShift) is only for hours and labor. In the current language. */
 export function shiftTime(s) {
-  if (startOnly) return fmtTime(s.start);
-  return `${fmtTime(s.start)}–${s.end ? fmtTime(s.end) : tr('common.untilCloseShort')}`;
+  if (startOnly || !s.end) return fmtTime(s.start);
+  return `${fmtTime(s.start)}–${fmtTime(s.end)}`;
 }
 
 export function JobDot({ job }) {

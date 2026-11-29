@@ -12,7 +12,8 @@ import { JobDot, Txt, useColors } from './ui';
 export function useShiftTime() {
   const { time, t } = useI18n();
   const startOnly = !!useSession().boot?.settings.startTimesOnly;
-  return (s: Pick<Shift, 'start' | 'end'>) => (startOnly ? time(s.start) : `${time(s.start)}–${s.end ? time(s.end) : t('common.untilClose')}`);
+  // Until close never shows an out time (its estimate is only for hours and labor); a set out time shows unless out times are off.
+  return (s: Pick<Shift, 'start' | 'end'>) => (startOnly || !s.end ? time(s.start) : `${time(s.start)}–${time(s.end)}`);
 }
 
 /** "Server · Restaurant · LIB · Event" */

@@ -71,6 +71,8 @@ export default function Schedule() {
   const t = useT();
   const app = useApp();
   const { isMgr, employees, jobs, people, me, settings, call, version, today, layout } = app;
+  // Out times on/off for the whole restaurant (settings.startTimesOnly), right from the toolbar for admins.
+  const toggleOutTimes = async () => { try { await call('settings.update', { startTimesOnly: !settings.startTimesOnly }); app.refresh(); } catch (e) { app.toast(e.message, 'bad'); } };
   const [ws, setWs] = useWeek();
   const [data, setData] = useState(null);
   const [daysOff, setDaysOff] = useState([]); // days off a manager marked (core/quick-shift.js): DAY OFF on the sheet and grid
@@ -270,6 +272,7 @@ export default function Schedule() {
           <button className="btn sm ghost" onClick={() => setCopyOpen(true)} title={t('schedule.copyAWeek')}><Icon name="copy" />{t('schedule.copyWeek')}</button>
           <button className="btn sm ghost" onClick={() => setImportOpen(true)} title={t('schedule.importASchedulePdfExcel')}><Icon name="upload" />{t('schedule.import')}</button>
           <button className="btn sm ghost" onClick={() => setClearOpen(true)} title={t('schedule.deleteThisWeeksShiftsAnd')}><Icon name="trash" />{t('schedule.clearWeek')}</button>
+          {app.isAdmin && <label className="check small" title={t('settings.showOutTimes')}><input type="checkbox" checked={!settings.startTimesOnly} onChange={toggleOutTimes} />{t('schedule.outTimes')}</label>}
           {!IS_DEMO && <button className="btn sm ghost desktop-only" onClick={exportCsv}><Icon name="download" />{t('schedule.csv')}</button>}
           {!IS_DEMO && <button className="btn sm ghost desktop-only" onClick={() => window.print()}><Icon name="print" />{t('schedule.print')}</button>}
         </div>}
