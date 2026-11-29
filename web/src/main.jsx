@@ -19,6 +19,7 @@ import TimeOff from './pages/TimeOff.jsx';
 import Settings from './pages/Settings.jsx';
 import Venue from './pages/Venue.jsx';
 import Training from './pages/Training.jsx';
+import Recipes from './pages/Recipes.jsx'; // Recipes and cocktail batches (core/recipes.js)
 import EightySix from './pages/EightySix.jsx';
 import Stock, { Library } from './pages/Stock.jsx'; // Stock lists and the product catalog (#/stock, #/stock/products)
 import Reports from './pages/Reports.jsx';
@@ -79,6 +80,7 @@ const NAV = [
   { key: 'timeoff', label: 'main.timeOff', icon: 'sun', badge: 'timeoff', feature: 'timeOff' },
   { key: 'tips', group: 'floor', label: 'main.tips', icon: 'dollar', feature: 'tips' },
   { key: 'training', group: 'floor', label: 'main.training', icon: 'book', feature: 'training' },
+  { key: 'recipes', group: 'floor', label: 'recipes.nav', icon: 'glass', feature: 'recipes' }, // plan: Menu training; role: Recipes
   { key: 'forecast', group: 'manage', label: 'main.forecastLabor', icon: 'chart', mgr: true, feature: 'forecast' },
   { key: 'reports', group: 'manage', label: 'reports.nav', icon: 'report', mgr: true, feature: 'reports' }, // managers and up (core/reports.js)
   { key: 'impact', label: 'main.impact', icon: 'star', mgr: true, feature: 'impact', hide: true }, // a card in Reports
@@ -305,7 +307,7 @@ function App() {
     account: Account, announcements: Announcements, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
     account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library,
-    'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere,
+    recipes: Recipes, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere,
   }[route] || Schedule;
 
   const signOut = async () => { await logout(); setBoot(null); setAuthed(false); };

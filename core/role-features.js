@@ -47,6 +47,10 @@ export const ROLE_FEATURES = [
   { key: 'events', group: 'feature', plan: 'events', cells: ALL(true) },
   { key: 'training', group: 'feature', plan: 'training', cells: ALL(true) },
   { key: 'tips', group: 'feature', plan: 'tips', cells: ALL(true) },
+  // Recipes (core/recipes.js): everyone reads recipes and batches; adding, editing, deleting and importing is managers and
+  // up by default (admins always). recipesEdit is checked inside core/recipes.js, not per RPC, so turning it off never refuses a method.
+  { key: 'recipes', group: 'feature', plan: 'training', cells: ALL(true) },
+  { key: 'recipesEdit', group: 'capability', plan: 'training', cells: { employee: false, supervisor: false, manager: true, admin: 'on' } },
   { key: 'eightySix', group: 'feature', plan: 'eightySix', cells: ALL(true) },
   { key: 'forecast', group: 'feature', plan: 'forecast', cells: MGR(true), staff: 'coversForStaff' },
   { key: 'venue', group: 'feature', plan: 'venue', cells: ALL(true) },
@@ -97,6 +101,7 @@ const NAMESPACE_FEATURE = {
   announcements: 'announcements',
   reports: 'reports', tradeStats: 'reports',
   feedback: 'feedback',
+  recipes: 'recipes',
   stock: 'stock', products: 'stock', // the catalog is Stock lists' (the 86 List's report form reads it too)
 };
 const METHOD_FEATURES = {

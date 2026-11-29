@@ -18,6 +18,7 @@ import {
 } from '../../../core/smart-import.js';
 import { isHouseWorkbook, parseHouseTab, houseRecords, houseColors, DEFAULT_HOUSE_COLORS } from '../../../core/house-grid.js';
 import { readWithAi } from '../import-api.js';
+import { readRecipeDoc } from '../../../core/recipe-import.js';
 import { ROLE_IDS, roleLabel } from '../../../core/roles.js';
 import { allergenLabel, dietaryLabel } from '../../../core/training.js';
 import '../labor.css'; // .adp-drop, .adp-paste, .tp-help
@@ -33,7 +34,7 @@ function downloadTemplate(target) {
   const blob = new Blob([templateCsv(target)], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `shiftboard-${target === 'menu' ? 'menu' : target === 'products' ? 'products' : target === 'availability' ? 'availability' : 'team'}-template.csv`;
+  a.download = `shiftboard-${target === 'menu' ? 'menu' : target === 'products' ? 'products' : target === 'availability' ? 'availability' : target === 'recipes' ? 'recipes' : 'team'}-template.csv`;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -42,6 +43,12 @@ function downloadTemplate(target) {
 /** A file → { rows } (a table) or { text } (anything else). */
 async function readFile(f, target) {
   const ext = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+  // Recipes: a recipe document (paragraphs, or paragraphs in a layout table) is read by core/recipe-import.js; a real
+  // recipe table (Name, Ingredients, Method…) is read row by row there too. Anything else goes the usual way.
+  if (target === 'recipes' && (ext === 'docx' || ext === 'txt' || ext === 'text')) {
+    const read = readRecipeDoc(ext === 'docx' ? new Uint8Array(await f.arrayBuffer()) : await f.text());
+    if (read.records.length) return { records: read.records, ignored: read.ignored.length };
+  }
   const table = (rows) => (rows && rows.length >= 2 && Math.max(...rows.map((r) => r.length)) >= 2 ? { rows } : null);
   if (['csv', 'tsv', 'txt', 'text'].includes(ext) || (!ext && /^text\//.test(f.type))) {
     const text = await f.text();
@@ -79,8 +86,8 @@ async function readFile(f, target) {
   throw Object.assign(new Error('type'), { key: 'smartImport.unknownType' });
 }
 
-const TITLE = { menu: 'smartImport.titleMenu', employees: 'smartImport.titleEmployees', products: 'smartImport.titleProducts', availability: 'smartImport.titleAvailability' };
-const SUB = { menu: 'smartImport.subMenu', employees: 'smartImport.subEmployees', products: 'smartImport.subProducts', availability: 'smartImport.subAvailability' };
+const TITLE = { menu: 'smartImport.titleMenu', employees: 'smartImport.titleEmployees', products: 'smartImport.titleProducts', availability: 'smartImport.titleAvailability', recipes: 'smartImport.titleRecipes' };
+const SUB = { menu: 'smartImport.subMenu', employees: 'smartImport.subEmployees', products: 'smartImport.subProducts', availability: 'smartImport.subAvailability', recipes: 'smartImport.subRecipes' };
 /** Text that isn't a table, for the product catalog: one product per line (bullets and counts dropped). */
 const productsFromText = (text) => String(text || '').split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, '').trim()).filter((l) => l && l.length <= 80)
   .map((name, i) => ({ row: i + 1, values: { name }, present: ['name'] }));
@@ -159,7 +166,11 @@ export default function SmartImportDialog({ target, onClose, initial = null }) {
       const out = await readFile(f, target);
       setFills(out.fills || null);
       setNoColors(target === 'availability' && !out.fills && !out.house);
-      if (out.house) {
+      if (out.records) {
+        setFileName(f.name); setSource('file');
+        setReadNote({ kind: 'info', text: [t('smartImport.recipeRead', { count: out.records.length }), out.ignored ? t('smartImport.recipeIgnored', { count: out.ignored }) : ''].filter(Boolean).join(' ') });
+        await toPreview(out.records, 'file');
+      } else if (out.house) {
         // Default: the standing tab and any week from this week on.
         const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
         setHouse(out.house); setFileName(f.name); setSource('file');
@@ -246,7 +257,7 @@ export default function SmartImportDialog({ target, onClose, initial = null }) {
       setReadNote({ kind: 'warn', text: t('smartImport.nothingFound') });
       return;
     }
-    const recs = target === 'menu' ? menuFromText(text) : target === 'products' ? productsFromText(text) : rosterFromText(text);
+    const recs = target === 'recipes' ? readRecipeDoc(text).records : target === 'menu' ? menuFromText(text) : target === 'products' ? productsFromText(text) : rosterFromText(text);
     if (recs.length) setReadNote({ kind: 'info', text: t('smartImport.simpleFound', { count: recs.length }) });
     await toPreview(recs, 'simple');
   };
@@ -444,7 +455,7 @@ function PreviewStep({ target, preview, options, setOption, busy, filter, setFil
           <label className="check small"><input type="checkbox" checked={options.notify} disabled={busy} onChange={(e) => setOption('notify', e.target.checked)} />{t('smartImport.optNotifyStaff')}</label>
           <div className="tiny faint">{t('smartImport.availabilityHelp')}</div>
         </>}
-        {target === 'products' || target === 'availability' ? null : target === 'employees'
+        {target === 'products' || target === 'availability' || target === 'recipes' ? null : target === 'employees'
           ? <label className="check small"><input type="checkbox" checked={options.createPositions} disabled={busy} onChange={(e) => setOption('createPositions', e.target.checked)} />{t('smartImport.optCreatePositions')}</label>
           : <label className="check small"><input type="checkbox" checked={options.createCategories} disabled={busy} onChange={(e) => setOption('createCategories', e.target.checked)} />{t('smartImport.optCreateCategories')}</label>}
         {target !== 'availability' && <label className="check small" title={t('smartImport.optBlankClearsHelp')}><input type="checkbox" checked={options.blankClears} disabled={busy} onChange={(e) => setOption('blankClears', e.target.checked)} />{t('smartImport.optBlankClears')}</label>}
@@ -531,7 +542,7 @@ function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, u
       {r.decision === 'update' && decision?.keep?.length > 0 && (
         <div className="row wrap si-kept">{decision.keep.map((f) => <button key={f} type="button" className="chip" disabled={busy} onClick={() => decide({ action: 'update', id: r.match.id, keep: decision.keep.filter((x) => x !== f) })}>{label(f)}: {t('smartImport.useFile')}</button>)}</div>
       )}
-      {r.status === 'new' && !deciding && (
+      {r.status === 'new' && !deciding && target !== 'recipes' && (
         <>
           <div className="small muted">{t('smartImport.newRecord')}</div>
           <ul className="si-changes si-new">
@@ -541,6 +552,7 @@ function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, u
           </ul>
         </>
       )}
+      {target === 'recipes' && r.recipe && <RecipeRowDetail recipe={r.recipe} />}
       {r.status === 'unchanged' && <div className="small muted">{t('smartImport.noChanges')}</div>}
       {r.problems.map((p, i) => <div key={`p${i}`} className="small si-problem"><Icon name="alert" size={14} />{t(`smartImport.p_${p.code}`, p.params)}</div>)}
       {r.notes.map((n, i) => <div key={`n${i}`} className="tiny faint">{t(`smartImport.n_${n.code}`, n.params)}</div>)}
@@ -549,10 +561,32 @@ function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, u
   );
 }
 
+/** A recipe row of the preview: what it will look like, each ingredient with its flags and the recipe it links to. */
+function RecipeRowDetail({ recipe: x }) {
+  const t = useT();
+  const sec = (s) => { const k = `recipes.sections.${s}`; const v = t(k); return v === k ? s : v; };
+  return (
+    <div className="si-recipe">
+      <div className="tiny muted">{[sec(x.section), x.price, x.glass && `${t('recipes.glass')}: ${x.glass}`, x.garnish && `${t('recipes.garnish')}: ${x.garnish}`, x.notes].filter(Boolean).join(' · ')}</div>
+      <ul className="si-recipe-ings">
+        {x.ingredients.map((i, n) => (
+          <li key={n} className={i.flags.length ? 'flag' : ''}>
+            <b>{[i.amount, i.unit].filter(Boolean).join(' ') || '—'}</b> {i.name}{i.note ? <span className="muted"> ({i.note})</span> : null}
+            {i.flags.includes('noUnit') && <span className="badge warn">{t('recipes.assumedOz')}</span>}
+            {i.links && <span className="badge brand">{t('smartImport.recipeLinks', { name: i.links })}</span>}
+          </li>
+        ))}
+      </ul>
+      {x.method.length > 0 && <div className="tiny faint">{t('recipes.method')}: {x.method.join(' / ')}</div>}
+    </div>
+  );
+}
+
 const SUMMARY_FIELDS = {
   employees: ['name', 'legalName', 'email', 'phone', 'positions', 'role', 'employeeId', 'hireDate', 'birthday', 'active'],
   menu: ['name', 'category', 'description', 'price', 'allergens', 'dietary'],
   products: ['name', 'category', 'size', 'location'],
+  recipes: ['name', 'section', 'price', 'ingredients'],
   availability: ['name', 'legalName', 'email', 'phone', 'positions', 'employeeId'],
 };
 

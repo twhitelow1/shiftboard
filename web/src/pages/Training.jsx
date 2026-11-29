@@ -1,8 +1,8 @@
-// Training: the menu study guide, quizzes, the leaderboard and the employee manual, with the manager on duty
-// at the top. Routes: #/training/menu | study | quizzes | quiz/<attemptId> | board | manual | manual/<pageId>
+// Menu training: the menu study guide, quizzes, the leaderboard and the employee manual (the managers on duty are on
+// My Shifts and Today on the floor, not here). Routes: #/training/menu | study | quizzes | quiz/<attemptId> | board | manual | manual/<pageId>
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../ui.jsx';
-import { ModCard, TIcon, useT } from './TrainingShared.jsx';
+import { TIcon, useT } from './TrainingShared.jsx';
 import { MenuGuide, StudyMode } from './TrainingMenu.jsx';
 import { QuizList, QuizTake } from './TrainingQuiz.jsx';
 import { Leaderboard } from './TrainingBoard.jsx';
@@ -25,7 +25,6 @@ export default function Training({ parts = [] }) {
   return (
     <div className="tr">
       <div className="tr-top">
-        <ModCard />
         <ToDo />
       </div>
       <div className="tabs tr-tabs" role="tablist">

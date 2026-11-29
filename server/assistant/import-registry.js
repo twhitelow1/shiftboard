@@ -36,6 +36,7 @@ import { incomingFromCsv, incomingFromImage } from '../../core/floor-import.js';
 import { parseCsv } from '../../core/adp-csv.js';
 import { wordHits, headerHits, chunkText } from '../../core/import-detect.js';
 import { readRecordsWithAi, readBeoWithAi, readFloorWithAi } from './import-ai.js';
+import { parseRecipeLines, recipeRecords, readRecipeDoc } from '../../core/recipe-import.js';
 
 const REGISTRY = new Map();
 /** Add (or replace) an import target. */
@@ -67,8 +68,8 @@ export function countsLine(c, lang) {
 
 // ---------------------------------------------------------------- smart import (menu, employees, products, …)
 
-const ROLE_FEATURE = { menu: 'training', employees: 'team', products: 'stock', availability: 'team' };
-const PLAN_FEATURE = { menu: 'training', products: 'stock' };
+const ROLE_FEATURE = { menu: 'training', employees: 'team', products: 'stock', availability: 'team', recipes: 'recipesEdit' };
+const PLAN_FEATURE = { menu: 'training', products: 'stock', recipes: 'training' };
 const SMART = {
   menu: {
     label: { en: 'Menu', es: 'Menú' }, phrase: { en: 'a menu', es: 'un menú' }, noun: [['dish', 'dishes'], ['platillo', 'platillos']], group: [['section', 'sections'], ['sección', 'secciones']], order: 10,
@@ -214,6 +215,36 @@ function smartTarget(id) {
   };
 }
 for (const id of TARGETS) registerImportTarget(smartTarget(id));
+
+// ---------------------------------------------------------------- recipes (core/recipe-import.js reads a bar's recipe sheet)
+// A recipe document is paragraphs (often inside a layout table), not columns: its own reader, then the smart-import
+// preview and apply (recipes.importPreview / importApply: duplicates by name, flags). AI only when the reader finds nothing.
+const RECIPE_WORDS = ['recipe', 'recipes', 'spec', 'specs', 'cocktail', 'cocktails', 'syrup', 'garnish', 'glass', 'shake', 'stir', 'strain', 'batch', 'receta', 'recetas', 'coctel', 'jarabe'];
+const recipeLines = (doc) => (Array.isArray(doc.paragraphs) && doc.paragraphs.length ? doc.paragraphs : String(doc.text || '').split(/\r?\n/));
+{
+  const smart = smartTarget('recipes');
+  registerImportTarget({
+    ...smart, order: 15, label: { en: 'Recipes', es: 'Recetas' }, phrase: { en: 'recipes', es: 'recetas' },
+    about: 'food or drink recipes: cocktail specs with amounts (2 oz gin, .75 oz lemon), method, glass, garnish; house syrups and kitchen preps',
+    allowed: (user, has) => has('training') && has('recipes') && has('recipesEdit'),
+    detect(doc, { hint = '' } = {}) {
+      const table = smart.detect({ ...doc, text: '' }, {}); // a real recipe table (Name, Ingredients, Method…)
+      const { recipes } = parseRecipeLines(recipeLines(doc));
+      const measured = recipes.filter((r) => r.ingredients.filter((i) => i.amount).length >= 2).length;
+      let score = Math.max(table >= 50 ? table : 0, measured >= 2 ? Math.min(96, 62 + measured * 6) : measured === 1 ? 55 : 0);
+      if (score && score < 90) score = Math.min(90, score + Math.min(10, wordHits(String(doc.text || '').slice(0, 6000), RECIPE_WORDS) * 2));
+      if (wordHits(`${hint} ${doc.name.replace(/[_.-]+/g, ' ')}`, ['recipe', 'recipes', 'specs', 'receta', 'recetas', 'batch'])) score += score ? 10 : 30;
+      return Math.max(0, Math.min(100, score));
+    },
+    async parse(doc, x, { part = 0 } = {}) {
+      const read = readRecipeDoc(recipeLines(doc).join('\n'));
+      if (!read.records.length && doc.sheets?.length) { const t = await smart.parse({ ...doc, text: '' }, { ...x, ai: null }, { part }); if (t.payload.records.length) return t; }
+      if (read.records.length) return { done: true, source: 'file', payload: { records: read.records, ignored: read.ignored.length } };
+      if (x.ai?.available && String(doc.text || '').trim()) { const r = await readRecordsWithAi('recipes', doc, x, { part }); if (r) return r; }
+      return { done: true, source: 'simple', payload: { records: [] }, notes: [x.ai?.available ? null : x.aiNote].filter(Boolean) };
+    },
+  });
+}
 
 // ---------------------------------------------------------------- BEOs (Events & BEOs)
 

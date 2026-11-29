@@ -13,7 +13,8 @@ import assistant from './en-assistant.js'; // Ask ShiftBoard: the chat and Setti
 import reviews, { integrations as reviewIntegrations } from './en-reviews.js'; // Google Business Profile, Yelp, answering reviews, review alerts
 import dayList from './en-daylist.js'; // the day lists' sort (room, position, time, name) and the week grid by position
 import beo from './en-beo.js'; // a BEO's sections, the import's duplicate check and "Read it with AI"
-import smartImport from './en-import.js'; // smart import: Team → Import, Training → Menu → Import
+import smartImport from './en-import.js'; // smart import: Team → Import, Menu training → Menu → Import
+import recipes, { roles as recipesRoles, smartImport as recipesImport } from './en-recipes.js'; // Recipes: the list, the batch panel, the editor, the import
 import superAdmin from './en-superadmin.js'; // an Admin making themselves Super Admin, and its switch in Roles & features
 import floor from './en-floor.js'; // the floor plan editor's palette, sections, Import (Toast, a picture, a CSV) and Export
 import feedback, { roles as feedbackRoles } from './en-feedback.js'; // the Feedback box: writing, My feedback, the inbox, Settings → Feedback box
@@ -74,7 +75,7 @@ const catalog = {
     eventsBeos: 'Events & BEOs',
     timeOff: 'Time Off',
     tips: 'Tips',
-    training: 'Training',
+    training: 'Menu training',
     eightySix: '86 List',
     forecastLabor: 'Forecast & Labor',
     impact: 'Positive Impact',
@@ -1579,9 +1580,9 @@ const catalog = {
     kindKitchen: 'Kitchen',
     kindOther: 'Other',
     kindHelp: 'Bar lists show on their own, apart from the rest.',
-    suggest: 'Menu items it suggests (from Training)',
+    suggest: 'Menu items it suggests (from Menu training)',
     suggestMenu: 'Also suggest menu items',
-    suggestMenuHelp: 'Off by default: the 86 List is for ingredients and supplies. Turn it on only if this list tracks dishes too; Training then shows “86’d today” on the ones reported here.',
+    suggestMenuHelp: 'Off by default: the 86 List is for ingredients and supplies. Turn it on only if this list tracks dishes too; Menu training then shows “86’d today” on the ones reported here.',
     menuDrinks: 'Drinks',
     menuFood: 'Food',
     menuAll: 'Everything',
@@ -2226,7 +2227,7 @@ const catalog = {
     role: 'Role',
     who: 'Who',
     nobody: 'No one in particular',
-    nobodyHelp: 'Pick positions and rooms so the schedule and Training look real.',
+    nobodyHelp: 'Pick positions and rooms so the schedule and Menu training look real.',
     typical: 'A typical person in this role',
     typicalHelp: 'Uses a real person with this role: whoever works the most shifts these weeks.',
     positions: 'Positions',
@@ -2248,7 +2249,7 @@ const catalog = {
   roles: {
     title: 'Roles & features',
     intro: 'Turn parts of the app on or off for each role. Your plan decides what’s possible, and a Super Admin always has everything.',
-    cardHelp: 'Which parts of the app each role gets: the schedule, trades, time off, tips, Training, coworkers’ phone numbers and more.',
+    cardHelp: 'Which parts of the app each role gets: the schedule, trades, time off, tips, Menu training, recipes, coworkers’ phone numbers and more.',
     open: 'Open Roles & features',
     approveMoved: 'Whether Supervisors can approve requests is now in Roles & features.',
     back: 'Settings',
@@ -2280,7 +2281,7 @@ const catalog = {
     h_timeOff: 'Asking for time off, and deciding on requests for those who approve.',
     f_events: 'Events & BEOs',
     h_events: 'Reading BEOs and event comments. Events & BEOs access on a person still gives them events.',
-    f_training: 'Training',
+    f_training: 'Menu training',
     h_training: 'The menu study guide, quizzes, leaderboard and employee manual.',
     f_tips: 'Tips',
     h_tips: 'Their tip pool share, and running the tip pool for managers.',
@@ -2324,6 +2325,7 @@ const catalog = {
   ...floor,
   ...feedback,
   ...stock,
+  ...recipes,
   ...availability,
   ...programming,
   ...calendarImport,
@@ -2339,6 +2341,8 @@ Object.assign(catalog.roles, programmingRoles); // … Regular programming's two
 Object.assign(catalog.claude, programmingClaude); // the connector's consent line for the programming tools
 Object.assign(catalog.claude, stockClaude); // the connector's consent lines for the Stock lists tools
 Object.assign(catalog.smartImport, stockImport); // Stock → Products → Import
+Object.assign(catalog.roles, recipesRoles); // Roles & features: Recipes, Add and edit recipes
+Object.assign(catalog.smartImport, recipesImport); // Recipes → Import
 Object.assign(catalog.roles, availabilityRoles); // Roles & features: Edit staff availability, custom roles
 Object.assign(catalog.schedule, availabilitySchedule); // the light-green legend line
 Object.assign(catalog.smartImport, availabilityImport); // Time off → Availability → Import

@@ -35,12 +35,12 @@ const en = {
   noCallOutPage: 'Call the manager on duty as early as you can.',
 
   // settings
-  trainingSettings: 'Training', leaderboard: 'Leaderboard', boardAll: 'Everyone sees names and scores', boardManagers: 'Managers only',
+  trainingSettings: 'Menu training', leaderboard: 'Leaderboard', boardAll: 'Everyone sees names and scores', boardManagers: 'Managers only',
   callOutLineHelp: 'The restaurant number staff call to call out when the manager on duty doesn’t answer.',
   whoSeesDefault: (group) => `Who sees ${group.toLowerCase()} (unless an item says otherwise)`,
   managersSeeAll: 'Managers and admins always see everything.',
   menuSections: 'Menu sections, in order', menuSectionsHelp: 'Comma separated. Sections not listed come after these.',
-  sectionNamesEs: 'Section names in Spanish', saveTraining: 'Save training settings',
+  sectionNamesEs: 'Section names in Spanish', saveTraining: 'Save Menu training settings',
 
   // menu
   searchMenu: 'Search the menu', filters: 'Filters', study: 'Study', addItem: 'Add item', editItem: 'Edit item',
@@ -152,12 +152,12 @@ const es = {
   cantMakeIt: '¿No puedes ir? Avisa', openInManual: 'Abrir en el manual',
   noCallOutPage: 'Llama al gerente en turno lo antes posible.',
 
-  trainingSettings: 'Capacitación', leaderboard: 'Clasificación', boardAll: 'Todos ven nombres y puntajes', boardManagers: 'Solo gerentes',
+  trainingSettings: 'Capacitación del menú', leaderboard: 'Clasificación', boardAll: 'Todos ven nombres y puntajes', boardManagers: 'Solo gerentes',
   callOutLineHelp: 'El número del restaurante para avisar que no puedes ir cuando el gerente en turno no contesta.',
   whoSeesDefault: (group) => `Quién ve ${group.toLowerCase()} (salvo que el platillo diga otra cosa)`,
   managersSeeAll: 'Los gerentes y administradores siempre ven todo.',
   menuSections: 'Secciones del menú, en orden', menuSectionsHelp: 'Separadas por comas. Las que no estén aquí van después.',
-  sectionNamesEs: 'Nombres de las secciones en español', saveTraining: 'Guardar capacitación',
+  sectionNamesEs: 'Nombres de las secciones en español', saveTraining: 'Guardar Capacitación del menú',
 
   searchMenu: 'Buscar en el menú', filters: 'Filtros', study: 'Estudiar', addItem: 'Agregar platillo', editItem: 'Editar platillo',
   withoutAllergens: 'Sin estos alérgenos', onlyDietary: 'Solo', hide86: 'Ocultar lo que está agotado (86)', clearFilters: 'Quitar filtros',

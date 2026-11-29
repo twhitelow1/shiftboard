@@ -12,7 +12,8 @@ import assistant from './es-assistant.js'; // Pregúntale a ShiftBoard: el chat 
 import reviews, { integrations as reviewIntegrations } from './es-reviews.js'; // Google Business Profile, Yelp, answering reviews, review alerts
 import dayList from './es-daylist.js'; // el orden de las listas del día y la cuadrícula por puesto
 import beo from './es-beo.js'; // a BEO's sections, the import's duplicate check and "Read it with AI"
-import smartImport from './es-import.js'; // importación inteligente: Equipo → Importar, Capacitación → Menú → Importar
+import smartImport from './es-import.js'; // importación inteligente: Equipo → Importar, Capacitación del menú → Menú → Importar
+import recipes, { roles as recipesRoles, smartImport as recipesImport } from './es-recipes.js'; // Recetas
 import superAdmin from './es-superadmin.js'; // un administrador que se hace superadministrador, y su interruptor en Roles y funciones
 import floor from './es-floor.js'; // el editor de planos: paleta, secciones, Importar (Toast, una foto, un CSV) y Exportar
 import feedback, { roles as feedbackRoles } from './es-feedback.js'; // el buzón de sugerencias: escribir, Mis comentarios, la bandeja, Configuración → Buzón de sugerencias
@@ -73,7 +74,7 @@ const catalog = {
     eventsBeos: 'Eventos y BEO',
     timeOff: 'Días libres',
     tips: 'Propinas',
-    training: 'Capacitación',
+    training: 'Capacitación del menú',
     eightySix: 'Lista 86',
     forecastLabor: 'Pronóstico y mano de obra',
     impact: 'Impacto positivo',
@@ -1578,9 +1579,9 @@ const catalog = {
     kindKitchen: 'Cocina',
     kindOther: 'Otra',
     kindHelp: 'Las listas del bar se muestran aparte del resto.',
-    suggest: 'Lo que sugiere del menú (de Capacitación)',
+    suggest: 'Lo que sugiere del menú (de Capacitación del menú)',
     suggestMenu: 'Sugerir también platillos del menú',
-    suggestMenuHelp: 'Apagado de forma predeterminada: la Lista 86 es para ingredientes y suministros. Actívalo solo si esta lista también lleva platillos; así Capacitación muestra “Agotado hoy” en los que se reporten aquí.',
+    suggestMenuHelp: 'Apagado de forma predeterminada: la Lista 86 es para ingredientes y suministros. Actívalo solo si esta lista también lleva platillos; así Capacitación del menú muestra “Agotado hoy” en los que se reporten aquí.',
     menuDrinks: 'Bebidas',
     menuFood: 'Comida',
     menuAll: 'Todo',
@@ -2225,7 +2226,7 @@ const catalog = {
     role: 'Rol',
     who: 'Quién',
     nobody: 'Nadie en particular',
-    nobodyHelp: 'Elige puestos y salones para que el horario y Capacitación se vean reales.',
+    nobodyHelp: 'Elige puestos y salones para que el horario y Capacitación del menú se vean reales.',
     typical: 'Una persona típica de este rol',
     typicalHelp: 'Usa a una persona real con este rol: quien trabaja más turnos estas semanas.',
     positions: 'Puestos',
@@ -2247,7 +2248,7 @@ const catalog = {
   roles: {
     title: 'Roles y funciones',
     intro: 'Activa o desactiva partes de la app para cada rol. Tu plan decide qué es posible, y un superadministrador siempre tiene todo.',
-    cardHelp: 'Qué partes de la app tiene cada rol: el horario, los cambios de turno, los días libres, las propinas, Capacitación, el teléfono de los compañeros y más.',
+    cardHelp: 'Qué partes de la app tiene cada rol: el horario, los cambios de turno, los días libres, las propinas, Capacitación del menú, las recetas, el teléfono de los compañeros y más.',
     open: 'Abrir Roles y funciones',
     approveMoved: 'Si los supervisores pueden aprobar solicitudes ahora está en Roles y funciones.',
     back: 'Configuración',
@@ -2279,7 +2280,7 @@ const catalog = {
     h_timeOff: 'Pedir días libres, y decidir las solicitudes para quien aprueba.',
     f_events: 'Eventos y BEO',
     h_events: 'Leer los BEO y los comentarios de los eventos. El acceso a Eventos y BEO de una persona igual le da los eventos.',
-    f_training: 'Capacitación',
+    f_training: 'Capacitación del menú',
     h_training: 'La guía de estudio del menú, las pruebas, la tabla de posiciones y el manual del empleado.',
     f_tips: 'Propinas',
     h_tips: 'Su parte del fondo de propinas, y manejar el fondo para los gerentes.',
@@ -2323,6 +2324,7 @@ const catalog = {
   ...floor,
   ...feedback,
   ...stock,
+  ...recipes,
   ...availability,
   ...programming,
   ...calendarImport,
@@ -2338,6 +2340,8 @@ Object.assign(catalog.roles, programmingRoles); // … Regular programming's two
 Object.assign(catalog.claude, programmingClaude); // the connector's consent line for the programming tools
 Object.assign(catalog.claude, stockClaude); // the connector's consent lines for the Stock lists tools
 Object.assign(catalog.smartImport, stockImport); // Stock → Products → Import
+Object.assign(catalog.roles, recipesRoles);
+Object.assign(catalog.smartImport, recipesImport);
 Object.assign(catalog.roles, availabilityRoles); // Roles & features: Edit staff availability, custom roles
 Object.assign(catalog.schedule, availabilitySchedule); // the light-green legend line
 Object.assign(catalog.smartImport, availabilityImport); // Time off → Availability → Import
