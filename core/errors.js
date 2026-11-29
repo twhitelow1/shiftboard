@@ -366,6 +366,8 @@ export const ERRORS_ES = {
   // ----- Reports (core/reports-86.js) -----
   'Pick a season': 'Elige una temporada',
   'Pick a start and end date': 'Elige una fecha de inicio y una de fin',
+  'Pick up to 62 days at a time': 'Elige hasta 62 días a la vez',
+  'Grace is a number of minutes from 0 to 120': 'El margen es un número de minutos del 0 al 120',
   'Pick up to two years at a time': 'Elige hasta dos años a la vez',
   // ----- the platform (one ShiftBoard for many restaurants: server/platform/) -----
   'Not included in your plan': 'No está incluido en tu plan',

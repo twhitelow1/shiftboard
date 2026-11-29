@@ -536,6 +536,7 @@ const catalog = {
     lastWeek: ' (last week)',
     syncThisWeek: 'Sync this week',
     overtimeIsCountedAt1: 'Overtime is counted at 1.5× pay.',
+    anyRange: 'Scheduled vs. actual: see any date range',
     sampleClockInsDemoData: 'Sample clock-ins (demo data: Toast, with ADP for two days).',
     clockInsFrom_adp: 'Clock-ins from ADP, sales from Toast or typed in.',
     clockInsFrom_toast: 'Clock-ins and sales from Toast.',

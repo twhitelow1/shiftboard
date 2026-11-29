@@ -91,6 +91,7 @@ words). `whoami` tells Claude today's date there.
 | `publish_week` | managers | | yes | needs `confirm: true`; the description tells Claude to ask first |
 | `get_team` | managers | | | contact details only where the app shows them |
 | `get_forecast` / `get_labor_summary` | managers | Forecast & labor | | |
+| `get_hours_variance` | managers | Reports + Forecast & labor | | scheduled vs. actual for any range up to 62 days: late in, early out, stayed late, no-shows, unscheduled |
 | `get_86_history` | managers | 86 List | | |
 | `save_event` / `suggest_event_staffing` | managers and the events team | Events | save | create or update a BEO; staff on it are notified |
 | `save_menu_item` | managers | Training | yes | a new item at once; changing one needs `confirm: true`; a likely duplicate comes back to ask about |

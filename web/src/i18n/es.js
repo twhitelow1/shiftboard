@@ -535,6 +535,7 @@ const catalog = {
     lastWeek: ' (la semana pasada)',
     syncThisWeek: 'Sincronizar esta semana',
     overtimeIsCountedAt1: 'Las horas extra se cuentan a 1.5 veces el pago.',
+    anyRange: 'Programado vs. real: ver cualquier rango de fechas',
     sampleClockInsDemoData: 'Checadas de ejemplo (datos de demostración: Toast, con ADP en dos días).',
     clockInsFrom_adp: 'Checadas de ADP; ventas de Toast o escritas a mano.',
     clockInsFrom_toast: 'Checadas y ventas de Toast.',
