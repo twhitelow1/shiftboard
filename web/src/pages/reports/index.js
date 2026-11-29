@@ -11,6 +11,9 @@
 // Reports run on the server, one RPC per tab, and send back small answers (see core/reports-86.js).
 //
 import EightySixReport from './EightySixReport.jsx';
+import HoursVariance from './HoursVariance.jsx';
+import { nowDate } from '../../api.js';
+import { addDays, todayStr } from '../../../../core/time.js';
 import { headline as tradeHeadline } from './TradeStats.jsx';
 import { headline as impactHeadline } from './Impact.jsx';
 
@@ -29,6 +32,24 @@ export const REPORTS = [
       return { text: t('reports.e86.headline', { out: s.out, low: s.low }), tone: s.out ? 'bad' : 'warn' };
     },
     Page: EightySixReport,
+  },
+  {
+    // Scheduled vs. actual: shifts against the time clock for any range (core/hours-variance.js). Clock data is Forecast & labor's.
+    key: 'hoursVariance',
+    path: 'hours',
+    feature: 'forecast',
+    icon: 'clock',
+    title: 'reports.hv.title',
+    desc: 'reports.hv.desc',
+    // The last 7 days (to yesterday): late clock-ins and no-shows.
+    headline: async (call, t) => {
+      const today = todayStr(nowDate());
+      const r = await call('reports.hoursVariance', { start: addDays(today, -7), end: addDays(today, -1) });
+      if (!r.anyEntries) return { text: t('reports.hv.headlineNoClock'), tone: '' };
+      const c = r.totals.counts;
+      return { text: t('reports.hv.headline', { late: c.lateIn, noShow: c.noShow }), tone: c.noShow ? 'bad' : c.lateIn ? 'warn' : 'ok' };
+    },
+    Page: HoursVariance,
   },
   {
     key: 'impact',

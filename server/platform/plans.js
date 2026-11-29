@@ -140,7 +140,7 @@ const NAMESPACE_FEATURE = {
 };
 const METHOD_FEATURE = { 'settings.laborRules': 'forecast' };
 // Methods that need more than one feature: each report needs Reports and its own feature.
-const PREFIX_FEATURES = [['reports.eightySix.', ['reports', 'eightySix']], ['reviews.', ['impact', 'reviews']]];
+const PREFIX_FEATURES = [['reports.eightySix.', ['reports', 'eightySix']], ['reports.hoursVariance', ['reports', 'forecast']], ['reviews.', ['impact', 'reviews']]];
 
 /** Every feature an RPC method needs ([] when it's in every plan). */
 export function featuresForMethod(method) {

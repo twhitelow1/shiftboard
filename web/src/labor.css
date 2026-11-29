@@ -94,3 +94,33 @@
 .int-readonly { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 34px; }
 .int-readonly code { font-size: 11.5px; background: var(--surface-3); padding: 1px 5px; border-radius: 5px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Reports → Scheduled vs. actual (pages/reports/HoursVariance.jsx). Fits 360px: tables scroll inside their box. */
+.hv-controls { display: flex; flex-direction: column; gap: 10px; }
+.hv-presets { flex-wrap: wrap; align-self: flex-start; max-width: 100%; }
+.hv-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.hv-row > select.input { width: auto; flex: 1 1 150px; min-width: 0; max-width: 260px; }
+.hv-ctl { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.hv-ctl input[type=date] { width: auto; }
+.hv-ctl input[type=number] { width: 72px; }
+.hv-grace { padding-top: 8px; border-top: 1px solid var(--border); }
+.kpis.hv-kpis { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.hv-kpis .kpi.hv-bad .v { color: var(--bad); }
+.hv-kpis .kpi.hv-warn .v { color: var(--warn); }
+.hv-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; font: inherit; color: inherit; }
+.hv-person { all: unset; cursor: pointer; color: var(--brand); }
+.hv-person:hover b, .hv-person:focus-visible b { text-decoration: underline; }
+.hv-table tr.hv-on td { background: var(--brand-soft); }
+.hv-table tr.hv-nodata td { color: var(--text-3); }
+.hv-flags { display: flex; flex-wrap: wrap; gap: 4px; }
+.hv-flag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: var(--surface-2); color: var(--text-2); }
+.hv-flag.bad, .hv-count.bad { background: var(--bad-soft); color: var(--bad); }
+.hv-flag.warn, .hv-count.warn { background: var(--warn-soft); color: var(--warn); }
+.hv-flag.info, .hv-count.info { background: var(--brand-soft); color: var(--brand); }
+.hv-count { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 999px; font-weight: 800; text-align: center; }
+.hv-link { all: unset; cursor: pointer; color: var(--brand); font-weight: 700; text-decoration: underline; }
+@media print {
+  .hv .table-wrap { overflow: visible; max-height: none; }
+  .hv .card { box-shadow: none; break-inside: auto; }
+  .hv-flag, .hv-count { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

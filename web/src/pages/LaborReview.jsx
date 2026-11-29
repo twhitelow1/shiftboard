@@ -10,6 +10,7 @@ import { ClockSetupButton, useAdp, useAdpSync } from './AdpSettings.jsx';
 import { AdpImportButton } from './AdpImport.jsx';
 import '../labor.css';
 import { hoursCsvRows, toCsv } from '../../../core/exports.js';
+import { canSeeReports } from '../../../core/reports.js';
 import { tx, dowShort, fmtTime, prettyDate, stamp, num } from '../i18n/index.js';
 
 const h = (n) => (n == null ? '—' : num(Math.round(n * 10) / 10, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
@@ -44,7 +45,7 @@ function downloadCsv(csv, filename) {
 }
 
 export default function LaborReview() {
-  const { call, version, today, settings, jobs, isMgr, has, employees } = useApp();
+  const { call, version, today, settings, jobs, isMgr, has, employees, me } = useApp();
   const current = weekStartOf(today, settings.weekStartDow);
   const [ws, setWsState] = useState(() => saved() || addDays(current, -7));
   const setWs = (v) => { setWsState(v); try { sessionStorage.setItem(STORE_KEY, v); } catch { /* ignore */ } };
@@ -101,7 +102,8 @@ export default function LaborReview() {
         {IS_DEMO ? tx('laborReview.sampleClockInsDemoData') : tx(`laborReview.clockInsFrom_${source === 'adp+toast' ? 'both' : source}`)}
         {!IS_DEMO && (source !== 'toast' && adpWhen ? ` ${tx('laborReview.adpUpdated', { when: when(adpWhen) })}` : '')}
         {!IS_DEMO && lastSync ? ` ${tx('laborReview.toastSynced', { when: when(lastSync.at) })}` : ''}
-        {' '}{tx('laborReview.overtimeIsCountedAt1')}</div>
+        {' '}{tx('laborReview.overtimeIsCountedAt1')}
+        {(!has || (has('reports') && has('forecast'))) && canSeeReports(me) && <>{' '}<a className="hv-link" href={`#/reports/hours/${r.weekStart}/${weekEnd}`}>{tx('laborReview.anyRange')}</a></>}</div>
       {!r.anyEntries && !IS_DEMO && (
         <div className="alert info section"><Icon name="clock" size={16} /><div>{tx('laborReview.noClockInsYet')}{' '}{canSync ? tx('laborReview.syncToSee') : tx('laborReview.importOrConnect')}</div></div>
       )}
