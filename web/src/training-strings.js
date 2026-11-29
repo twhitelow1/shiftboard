@@ -17,6 +17,7 @@ const en = {
   quizzesToDo: (n) => `${n} quiz${n === 1 ? '' : 'zes'} to take`,
   overdueN: (n) => `${n} overdue`,
   pagesToRead: (n) => `${n} manual page${n === 1 ? '' : 's'} to read`,
+  policiesToSign: (n) => `${n} polic${n === 1 ? 'y' : 'ies'} to sign`,
 
   // manager on duty
   managerOnDuty: 'Manager on duty', noManagerNow: 'No manager on the schedule right now.',
@@ -136,6 +137,7 @@ const es = {
   quizzesToDo: (n) => `${n} cuestionario${n === 1 ? '' : 's'} por hacer`,
   overdueN: (n) => `${n} vencido${n === 1 ? '' : 's'}`,
   pagesToRead: (n) => `${n} página${n === 1 ? '' : 's'} del manual por leer`,
+  policiesToSign: (n) => `${n} política${n === 1 ? '' : 's'} por firmar`,
 
   managerOnDuty: 'Gerente en turno', noManagerNow: 'Ahora no hay ningún gerente en el horario.',
   onNow: 'En turno', until: (time) => `hasta las ${time}`, inAt: (time) => `Entra a las ${time} hoy`, todayOverride: 'Hoy',

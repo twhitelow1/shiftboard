@@ -47,8 +47,9 @@ function ToDo() {
   const { call, version } = useApp();
   const t = useT();
   const [s, setS] = useState(null);
-  useEffect(() => { call('training.summary').then(setS).catch(() => {}); }, [version]);
-  if (!s || (!s.quizzes.length && !s.pages.length)) return null;
+  const [sign, setSign] = useState(0); // policies to sign (core/signoffs.js), signed on the Learning page
+  useEffect(() => { call('training.summary').then(setS).catch(() => {}); call('signoffs.list').then((r) => setSign(r.toSign)).catch(() => {}); }, [version]);
+  if (!s || (!s.quizzes.length && !s.pages.length && !sign)) return null;
   const overdue = s.quizzes.filter((q) => q.overdue).length;
   return (
     <div className="card tr-todo">
@@ -56,6 +57,7 @@ function ToDo() {
       <div className="row wrap" style={{ gap: 6 }}>
         {s.quizzes.length > 0 && <a className={`badge ${overdue ? 'bad' : 'warn'}`} href="#/training/quizzes"><TIcon name="quiz" size={13} />{t.quizzesToDo(s.quizzes.length)}{overdue ? ` · ${t.overdueN(overdue)}` : ''}</a>}
         {s.pages.length > 0 && <a className="badge brand" href={s.pages.length === 1 ? `#/training/manual/${s.pages[0].id}` : '#/training/manual'}><TIcon name="cards" size={13} />{t.pagesToRead(s.pages.length)}</a>}
+        {sign > 0 && <a className="badge warn" href="#/learning"><TIcon name="cards" size={13} />{t.policiesToSign(sign)}</a>}
       </div>
     </div>
   );
