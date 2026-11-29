@@ -1,7 +1,7 @@
 // Availability conflicts on the schedule: a person × day the person can't work blocks that day.
 //
 // What blocks (a manager must confirm to schedule over it; the API answers 409 without overrideConflict: true):
-//   standing     a standing request off on that weekday (users.availability[day] = { available: false, standing: true })
+//   standing     an unavailable day on that weekday (users.availability[day] = { available: false, standing: true })
 //   unavailable  availability off that weekday (users.availability[day] = { available: false })
 //   timeOff      approved time off covering the date
 // What refuses outright (never overridable): pending time off ("pending_request"): the request has to be denied (or
@@ -15,7 +15,7 @@
 // `conflict: { userId, date, kind, weekday?, note?, timeOff? }` (timeOff: who approved it and when, for managers).
 // A pending request: 409 `conflict: { userId, date, kind: 'pending_request', overridable: false, request, canDeny,
 // deciders, position }` whatever overrideConflict says. With it, the shift is saved with conflictOverride: { reason, by, at }
-// and its schedule log entry says "scheduled over a standing request off". Editing a shift that stays on its
+// and its schedule log entry says "scheduled over an unavailable day". Editing a shift that stays on its
 // person and day (times, notes…) never asks, even when its day became blocked later (it shows the red marker).
 // Conflict-free saves answer exactly as before.
 //
@@ -67,7 +67,7 @@ export function blockText(name, block, date) {
     const dates = r.endDate && r.endDate !== r.startDate ? `${r.startDate} to ${r.endDate}` : r.startDate;
     return `${name} requested off ${dates}${r.requestedAt ? ` (requested ${r.requestedAt.slice(0, 10)})` : ''}. Deny the request before scheduling them.`;
   }
-  if (block.kind === 'standing') return `${name} has a standing request off on ${weekdayPlural(block.weekday)}. Schedule anyway?`;
+  if (block.kind === 'standing') return `${name} is unavailable on ${weekdayPlural(block.weekday)}. Schedule anyway?`;
   if (block.kind === 'unavailable') return `${name} is unavailable on ${weekdayPlural(block.weekday)}. Schedule anyway?`;
   return `${name} has approved time off on ${date}. Schedule anyway?`;
 }

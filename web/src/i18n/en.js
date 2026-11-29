@@ -28,6 +28,7 @@ import quickShift, { scheduleLog as quickShiftLog } from './en-quickshift.js'; /
 import shiftPaste from './en-shiftpaste.js'; // copy & paste a shift on the schedule
 import sheetEdit from './en-sheetedit.js'; // typing on the sheet, other rooms on the main row, room codes, note color
 import conflicts from './en-conflicts.js'; // blocked days on the schedule and the person panel
+import aiDraft, { roles as aiDraftRoles, scheduleLog as aiDraftLog } from './en-aidraft.js'; // Draft with AI: the week's pars, rules, previews, the schedule's banner
 const catalog = {
   lang: {
     change: 'Change language',
@@ -2345,6 +2346,7 @@ const catalog = {
   ...shiftPaste,
   ...sheetEdit,
   ...conflicts,
+  ...aiDraft,
   ...ratings,
   ...staffReviews,
 };
@@ -2365,5 +2367,7 @@ Object.assign(catalog.claude, ratingsClaude); // the connector's consent line fo
 Object.assign(catalog.roles, staffReviewsRoles); // Roles & features: See / Write staff reviews
 Object.assign(catalog.claude, staffReviewsClaude); // the connector's consent line for draft_review
 Object.assign(catalog.scheduleLog, quickShiftLog); // Schedule log: the Days off group
+Object.assign(catalog.roles, aiDraftRoles); // Roles & features: Draft with AI
+Object.assign(catalog.scheduleLog, aiDraftLog); // Schedule log: the AI drafts group and "via AI draft"
 
 export default catalog;

@@ -60,6 +60,7 @@ import { calendarImportApi } from './calendar-import.js';
 import { quickShiftApi, dayOffId } from './quick-shift.js';
 import { shiftPasteApi } from './shift-paste.js';
 import { scheduleConflicts } from './schedule-conflicts.js';
+import { schedulePlanApi } from './schedule-plan.js';
 
 export class AppError extends Error {
   constructor(status, message) {
@@ -1953,6 +1954,10 @@ export function createService(store, opts = {}) {
   // Quick shifts from a schedule cell: shifts.move (same id, logged as a move) and days off (core/quick-shift.js). New RPCs only.
   Object.assign(api, quickShiftApi({ store, api, fail, needAuth, needMgr, isMgr, now, slog, saveShift, roleAllows, settings }));
   Object.assign(api, shiftPasteApi({ store, fail, needMgr, saveShift, conflictList, canManageUser, settings, pendingOf: conflicts.pendingOf })); // copy & paste a shift (core/shift-paste.js)
+  // Draft with AI: the week's pars, scheduling rules, drafts, apply/undo (core/schedule-plan.js). New RPCs only.
+  const schedulePlan = schedulePlanApi({ store, settings, fail, needMgr, now, today, layouts, slog, api, planFeatures: opts.planFeatures || null, langOf: L,
+    serviceFor: (s) => createService(s, { ...opts, planInput: null }), planInput: opts.planInput || null });
+  Object.assign(api, schedulePlan.methods);
   Object.assign(api, conflicts.methods); // schedule.conflicts: blocked days and shifts over them (core/schedule-conflicts.js). New RPC only.
   // Stock lists and the product catalog the 86 List shares (core/stock.js, core/products.js). Out → 86 goes through eightySix.report.
   Object.assign(api, stockApi({ store, now, settings, notify, fail, api, langOf: L, planHas: (k) => !opts.planFeatures || opts.planFeatures[k] !== false,
@@ -1979,6 +1984,8 @@ export function createService(store, opts = {}) {
     settings,
     /** The language ShiftBoard writes to this person in. */
     langOf: L,
+    /** For server/schedule-ai/: the AI draft's package and finish, the rules' context, the weekly auto-draft. */
+    schedulePlan: schedulePlan.planner,
     /** For server/tripleseat-sync.js: apply Tripleseat events inside a write. */
     tripleseat,
     /** For server/opentable-sync.js: apply OpenTable reservations and reviews inside a write. */
