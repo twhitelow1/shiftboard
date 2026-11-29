@@ -61,7 +61,7 @@ export function systemPrompt(target) {
 Reply with JSON only, no prose and no code fence: {"rows":[{...},{...}]}
 One row per ${target === 'recipes' ? 'recipe (a sub-recipe such as a syrup is its own row)' : target === 'menu' ? 'menu item' : target === 'products' ? 'product' : 'person'}, in the document's order. Use only these keys, each a string, and leave out a key when the document doesn't give that value:
 ${fields}
-Copy values exactly as written (fix nothing, translate nothing, invent nothing). Never include social security, tax or bank numbers. If the document has no ${target === 'recipes' ? 'recipes' : target === 'menu' ? 'menu items' : target === 'products' ? 'products' : 'people'}, reply {"rows":[]}.`;
+Copy values exactly as written (fix nothing, translate nothing, invent nothing).${target === 'recipes' ? ' On a photo of a printed sheet, a word crossed out with a handwritten replacement next to it means the handwritten replacement is the current value; skip anything you cannot read rather than guess. A page laid out in two columns is read column by column, top to bottom.' : ''} Never include social security, tax or bank numbers. If the document has no ${target === 'recipes' ? 'recipes' : target === 'menu' ? 'menu items' : target === 'products' ? 'products' : 'people'}, reply {"rows":[]}.`;
 }
 
 /** The model's reply → records (only known fields, strings, trimmed); null when it isn't the JSON asked for. */

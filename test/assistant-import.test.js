@@ -441,3 +441,19 @@ test('Spanish: the reply, the summary card and the refusals', async () => {
   assert.match(bad.body.error, /Puedo leer PDF/);
   await mgr.post('/api/rpc/account.preferences', { language: 'en' });
 });
+
+test('a photo of a recipe sheet with "import these recipes": routed to Recipes and read with AI (the picture goes as an image)', async () => {
+  fake.clear();
+  await meterReset();
+  const mgr = await as('manager');
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  fake.reply(text(JSON.stringify({ rows: [
+    { name: 'Garden Spritz', kind: 'beverage', ingredients: '1.5 oz Gin\n.75 oz Lemon juice\n.5 oz Honey syrup', method: 'Shake and strain', glass: 'Coupe', garnish: 'Lemon twist' },
+    { name: 'Night Owl', kind: 'beverage', ingredients: '2 oz Rye\n.5 oz Amaro', method: 'Stir', glass: 'Rocks', garnish: 'Orange peel' },
+  ] })));
+  const r = await mgr.attach(file('20261129_051855.jpeg', { data: png, type: 'image/jpeg', mediaType: 'image/jpeg', width: 1500, height: 2000 }), { message: 'import these recipes' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.card.target, 'recipes');
+  assert.equal(fake.calls[0]?.params.messages[0].content[0].type, 'image', 'the photo goes to the AI reader as an image');
+  assert.match(r.card.summary.line, /2/);
+});

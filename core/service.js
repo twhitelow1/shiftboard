@@ -8,6 +8,7 @@ import { cleanBeoEvent, mergeBeo } from './beo-import.js';
 import { matchEvent, dedupeBeos, importKey } from './beo-match.js';
 import { sectionsFound, sectionChanges, sectionsForStaff, editedFields, redactContacts, hasContact } from './beo-sections.js';
 import { laborMethods } from './labor-api.js';
+import { hoursVarianceMethods } from './hours-variance-api.js';
 import { adpMethods } from './adp-api.js';
 import { calibrationMethods } from './calibrate.js';
 import { cleanArea, uniqueAreas, findArea, scheduleAreas, sameArea } from './areas.js';
@@ -1470,6 +1471,8 @@ export function createService(store, opts = {}) {
     },
     // Labor review (scheduled vs. worked) and Toast POS mappings: core/labor-api.js
     ...laborMethods({ store, settings, fail, needMgr, now }),
+    // Reports → Scheduled vs. actual (any date range, per shift): core/hours-variance-api.js
+    ...hoursVarianceMethods({ store, settings, fail, isMgr, now }),
     // ADP (CSV import, mappings), the clock-in source, and staffing from actual hours: core/adp-api.js, core/calibrate.js
     ...adpMethods({ store, settings, fail, needMgr, needAdmin, now }),
     ...calibrationMethods({ store, settings, needMgr, forecastWeek: computeForecastWeek, now }),

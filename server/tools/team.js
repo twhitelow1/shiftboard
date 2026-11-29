@@ -1,8 +1,9 @@
 // Notifications, my tips, and for managers: the team, the forecast and labor.
 import { z } from 'zod';
 import { defineTool } from './registry.js';
-import { lookupOf } from './helpers.js';
-import { resolveWeek } from './dates.js';
+import { lookupOf, findPerson, findPosition } from './helpers.js';
+import { resolveWeek, resolveDate, DATE_HELP } from './dates.js';
+import { addDays, weekStart } from '../../core/time.js';
 import { roleLabel, canSeeContacts } from '../../core/roles.js';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -81,6 +82,45 @@ export default [
       const { toast: _t, adp: _a, clock, people, days, ...rest } = r;
       const data = { weekStart, clockSource: clock?.source || null, ...rest, days, people: (people || []).slice(0, 80) };
       return { summary: `Labor for the week of ${weekStart}${r.anyEntries ? '' : ' (no clock-ins yet: scheduled hours only)'}.`, data };
+    },
+  }),
+  defineTool({
+    name: 'get_hours_variance',
+    title: 'Scheduled vs. actual hours',
+    description: 'Managers: Reports → Scheduled vs. actual for any date range up to 62 days (default: last week): each scheduled shift against '
+      + 'the time clock (ADP or Toast), with late clock-ins, early clock-outs, stayed late, no-shows (no clock-in), missing clock-outs and '
+      + 'clock-ins without a shift, plus totals by person and position. Days without clock data are not no-shows.',
+    input: {
+      from: z.string().max(40).optional().describe(`First day: ${DATE_HELP}`),
+      to: z.string().max(40).optional().describe(`Last day: ${DATE_HELP}`),
+      person: z.string().max(80).optional().describe('Only this person (name or id)'),
+      position: z.string().max(80).optional().describe('Only this position (name or id)'),
+      room: z.string().max(80).optional().describe('Only shifts in this room or area'),
+      flaggedOnly: z.boolean().optional().describe('Only shifts with a flag (default true)'),
+    },
+    role: 'manager', feature: 'reports', consent: 'reports',
+    can: (user, info) => info.has('forecast'),
+    async handler(user, args, ctx) {
+      const look = await lookupOf(ctx);
+      const today = ctx.today();
+      const ws = weekStart(today, look.settings.weekStartDow ?? 1);
+      const start = args.from ? resolveDate(args.from, today) : addDays(ws, -7);
+      const end = args.to ? resolveDate(args.to, today) : (args.from ? addDays(start, 6) : addDays(ws, -1));
+      const r = await ctx.read('reports.hoursVariance', {
+        start, end,
+        userId: args.person ? findPerson(look, args.person).id : '',
+        jobCodeId: args.position ? findPosition(look, args.position).id : '',
+        roomId: args.room || '',
+      });
+      const rows = (args.flaggedOnly === false ? r.rows : r.rows.filter((x) => x.flags.length))
+        .slice(0, 150).map(({ entries: _e, ...x }) => x);
+      const c = r.totals.counts;
+      return {
+        summary: `${r.start} to ${r.end}: scheduled ${r.totals.sched.hours} h, worked ${r.totals.actual.hours} h; ${c.lateIn} late in, ${c.earlyOut} early out, `
+          + `${c.noShow} no-shows, ${c.unscheduled} without a shift${r.anyEntries ? '' : ' (no clock data yet: connect ADP or Toast in Settings → Integrations)'}.`,
+        data: { start: r.start, end: r.end, grace: r.grace, earlyGrace: r.earlyGrace, clockSource: r.clock?.source || null, totals: r.totals,
+          noClockDays: r.noClockDays, people: r.people.slice(0, 80), positions: r.positions, rows, rowsTotal: r.rows.length },
+      };
     },
   }),
 ];

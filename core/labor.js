@@ -7,21 +7,21 @@ import { effectiveShift, hoursOf } from './forecast.js';
 import { sourcesLabel } from './clock.js';
 
 export const OT_MULTIPLIER = 1.5; // the clocks don't report the overtime rate; the usual 1.5× is assumed
-const SLACK_MIN = 90; // a clock-in this close to a shift still counts as working it
+export const SLACK_MIN = 90; // a clock-in this close to a shift still counts as working it
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const r2 = (n) => Math.round(n * 100) / 100;
 const pct = (cost, sales) => (sales > 0 ? r1((cost / sales) * 100) : null);
 
 /** Absolute minutes for a local 'YYYY-MM-DDTHH:MM' stamp (same scale as shiftSpan). */
-function stampMin(stamp) {
+export function stampMin(stamp) {
   if (!stamp) return null;
   const [d, t] = stamp.split('T');
   return daysBetween('2000-01-01', d) * 1440 + toMin(t || '00:00');
 }
 
 /** A time entry's span in absolute minutes; an entry with no clock-out runs for its paid hours. */
-function entrySpan(e) {
+export function entrySpan(e) {
   const a = stampMin(e.inLocal);
   if (a == null) return null;
   const b = stampMin(e.outLocal) ?? a + Math.round(((e.regularHours || 0) + (e.overtimeHours || 0)) * 60);
@@ -31,10 +31,42 @@ function entrySpan(e) {
 export const entryHours = (e) => (Number(e.regularHours) || 0) + (Number(e.overtimeHours) || 0);
 const tipsOf = (e) => (Number(e.declaredCashTips) || 0) + (Number(e.nonCashTips) || 0);
 /** Who a clock-in belongs to when it isn't matched to a person yet, and what the clock calls them. */
-const extKey = (e) => `${e.source || 'toast'}:${e.toastEmployeeId || e.adpWorkerId || e.externalId || e.id}`;
-const extName = (e) => e.toastEmployeeName || e.adpName || '';
+export const extKey = (e) => `${e.source || 'toast'}:${e.toastEmployeeId || e.adpWorkerId || e.externalId || e.id}`;
+export const extName = (e) => e.toastEmployeeName || e.adpName || '';
 const extJobKey = (e) => `${e.source || 'toast'}:${e.toastJobId || e.adpJobId || 'none'}`;
-const extJob = (e) => e.toastJobTitle || e.adpDept || '';
+export const extJob = (e) => e.toastJobTitle || e.adpDept || '';
+
+/**
+ * Does a clock-in count as working a shift? Same person and day is the caller's check; this is the time part:
+ * the spans overlap, with SLACK_MIN either side. An entry with hours but no clock times (some ADP exports)
+ * counts for any shift that day. Shared by Labor review and Reports → Scheduled vs. actual (core/hours-variance.js).
+ * @param {[number, number]} shiftSpan  absolute minutes (time.js shiftSpan of the effective shift)
+ * @param {[number, number] | null} span  the entry's span (entrySpan)
+ */
+export const clockNearShift = (shiftSpan, span) => !span || (shiftSpan[0] - SLACK_MIN < span[1] && span[0] < shiftSpan[1] + SLACK_MIN);
+
+/** (userId, jobCodeId) => hourly rate: the person's own rate for the position, else the position's default. */
+export const rateLookup = (userById, jobById) => (userId, jobCodeId) => {
+  const own = userById.get(userId)?.jobCodes?.find((j) => j.jobCodeId === jobCodeId)?.rate;
+  return Number(own ?? jobById.get(jobCodeId)?.defaultRate ?? 0) || 0;
+};
+
+/**
+ * Overtime past the weekly limit, in time order: each item's hours that go over `otAfter` in its person's week.
+ * `given(item)` is the overtime the clock already reported (null: work it out). Items must be sorted by time.
+ * @returns {number[]} overtime hours per item, in the same order
+ */
+export function weeklyOvertime(items, { otAfter, keyOf, hoursOf: hrs, weekOf = () => '', given = () => null }) {
+  const acc = new Map();
+  return items.map((x) => {
+    const key = `${weekOf(x)}|${keyOf(x)}`;
+    const h = hrs(x);
+    const before = acc.get(key) || 0;
+    acc.set(key, before + h);
+    const g = given(x);
+    return g == null ? Math.max(0, Math.min(h, before + h - otAfter)) : Number(g) || 0;
+  });
+}
 
 /**
  * @param {object} p
@@ -53,10 +85,7 @@ export function laborReview({ weekStart, shifts = [], entries = [], sales = [], 
   const userById = new Map(users.map((u) => [u.id, u]));
   const jobById = new Map(jobCodes.map((j) => [j.id, j]));
   const salesBy = new Map(sales.map((s) => [s.date, s]));
-  const rateOf = (userId, jobCodeId) => {
-    const own = userById.get(userId)?.jobCodes?.find((j) => j.jobCodeId === jobCodeId)?.rate;
-    return Number(own ?? jobById.get(jobCodeId)?.defaultRate ?? 0) || 0;
-  };
+  const rateOf = rateLookup(userById, jobById);
   const nameOf = (userId) => userById.get(userId)?.name || 'Unknown';
 
   // ----- scheduled: published shifts with someone on them; overtime past the weekly limit
@@ -67,28 +96,24 @@ export function laborReview({ weekStart, shifts = [], entries = [], sales = [], 
       return { ...s, hours: hoursOf(s, settings), span: shiftSpan(eff), end: eff.end, estimatedEnd: !!eff.estimatedEnd, rate: rateOf(s.userId, s.jobCodeId) };
     })
     .sort((a, b) => a.span[0] - b.span[0]);
-  const weekHours = new Map();
-  for (const s of sched) {
-    const before = weekHours.get(s.userId) || 0;
-    s.ot = Math.max(0, Math.min(s.hours, before + s.hours - otAfter));
+  const schedOt = weeklyOvertime(sched, { otAfter, keyOf: (s) => s.userId, hoursOf: (s) => s.hours });
+  sched.forEach((s, i) => {
+    s.ot = schedOt[i];
     s.cost = s.rate * (s.hours + (OT_MULTIPLIER - 1) * s.ot);
-    weekHours.set(s.userId, before + s.hours);
-  }
+  });
   const openShifts = shifts.filter((s) => inWeek(s.date) && s.published && !s.userId).length;
 
   // ----- actual: time clock entries, paid at the clock's wage (else the ShiftBoard rate). An entry
   // whose export didn't split out overtime (overtimeHours null) gets it from the weekly limit, in time order.
   const tipOnly = entries.filter((e) => inWeek(e.date) && e.tipsOnly);
-  const clockHours = new Map();
-  const actual = entries.filter((e) => inWeek(e.date) && !e.tipsOnly)
-    .sort((a, b) => (a.date + (a.inLocal || '')).localeCompare(b.date + (b.inLocal || '')))
-    .map((e) => {
+  const worked = entries.filter((e) => inWeek(e.date) && !e.tipsOnly)
+    .sort((a, b) => (a.date + (a.inLocal || '')).localeCompare(b.date + (b.inLocal || '')));
+  const workedOt = weeklyOvertime(worked, { otAfter, keyOf: (e) => e.userId || extKey(e), hoursOf: entryHours, given: (e) => e.overtimeHours });
+  const actual = worked
+    .map((e, i) => {
       const wage = e.hourlyWage != null ? Number(e.hourlyWage) : rateOf(e.userId, e.jobCodeId);
       const hours = entryHours(e);
-      const key = e.userId || extKey(e);
-      const before = clockHours.get(key) || 0;
-      clockHours.set(key, before + hours);
-      const ot = e.overtimeHours == null ? Math.max(0, Math.min(hours, before + hours - otAfter)) : Number(e.overtimeHours) || 0;
+      const ot = workedOt[i];
       const reg = hours - ot;
       return { ...e, hours, ot, otEstimated: e.overtimeHours == null && ot > 0, wage, cost: wage * (reg + OT_MULTIPLIER * ot), span: entrySpan(e) };
     });
@@ -96,7 +121,7 @@ export function laborReview({ weekStart, shifts = [], entries = [], sales = [], 
 
   // ----- shifts worked vs. clock-ins: same person, same day, times overlap (with some slack)
   // An entry with hours but no clock times (some ADP exports) counts for any shift that day.
-  const near = (s, e) => !e.span || (s.span[0] - SLACK_MIN < e.span[1] && e.span[0] < s.span[1] + SLACK_MIN);
+  const near = (s, e) => clockNearShift(s.span, e.span);
   const noShift = [];
   const noClockIn = [];
   for (const e of actual) {
