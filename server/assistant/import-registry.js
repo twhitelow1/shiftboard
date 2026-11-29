@@ -233,14 +233,17 @@ const recipeLines = (doc) => (Array.isArray(doc.paragraphs) && doc.paragraphs.le
       const measured = recipes.filter((r) => r.ingredients.filter((i) => i.amount).length >= 2).length;
       let score = Math.max(table >= 50 ? table : 0, measured >= 2 ? Math.min(96, 62 + measured * 6) : measured === 1 ? 55 : 0);
       if (score && score < 90) score = Math.min(90, score + Math.min(10, wordHits(String(doc.text || '').slice(0, 6000), RECIPE_WORDS) * 2));
-      if (wordHits(`${hint} ${doc.name.replace(/[_.-]+/g, ' ')}`, ['recipe', 'recipes', 'specs', 'receta', 'recetas', 'batch'])) score += score ? 10 : 30;
+      const named = wordHits(`${hint} ${doc.name.replace(/[_.-]+/g, ' ')}`, ['recipe', 'recipes', 'specs', 'cocktail', 'cocktails', 'drinks', 'receta', 'recetas', 'cocteles', 'batch']);
+      // A photo or PDF has no text to read here: a hint ("import these recipes") is enough to route it, else the classifier decides.
+      if (named) score += score ? 10 : (doc.image || doc.pdf) ? 75 : 30;
       return Math.max(0, Math.min(100, score));
     },
     async parse(doc, x, { part = 0 } = {}) {
       const read = readRecipeDoc(recipeLines(doc).join('\n'));
       if (!read.records.length && doc.sheets?.length) { const t = await smart.parse({ ...doc, text: '' }, { ...x, ai: null }, { part }); if (t.payload.records.length) return t; }
       if (read.records.length) return { done: true, source: 'file', payload: { records: read.records, ignored: read.ignored.length } };
-      if (x.ai?.available && String(doc.text || '').trim()) { const r = await readRecordsWithAi('recipes', doc, x, { part }); if (r) return r; }
+      // A photo or scan of a recipe sheet (or a document the reader can't parse): read it with AI.
+      if (x.ai?.available && (String(doc.text || '').trim() || doc.image || doc.pdf)) { const r = await readRecordsWithAi('recipes', doc, x, { part }); if (r) return r; }
       return { done: true, source: 'simple', payload: { records: [] }, notes: [x.ai?.available ? null : x.aiNote].filter(Boolean) };
     },
   });
