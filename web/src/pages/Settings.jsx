@@ -13,6 +13,7 @@ import EightySixSettings from './EightySixSettings.jsx';
 import RoomsPositions from './RoomsPositions.jsx';
 import SeasonsCard from './SeasonsSettings.jsx'; // the seasons reports count by
 import Programming, { ProgrammingCard } from './Programming.jsx'; // Settings → Programming: regular programming and staffing pars
+import StaffReviewsSettings, { StaffReviewsCard } from './StaffReviewsSettings.jsx'; // Settings → Staff reviews: the review template and cycles
 import Ratings, { RatingsCard } from './Ratings.jsx'; // Settings → Ratings: the scale, skill-mix rules, the ratings grid (managers)
 import { AnnouncementSettingsCard } from './Announcements.jsx'; // texts per person per day, quiet hours
 import RolesEditor, { RolesCard } from './RolesEditor.jsx'; // Settings → Roles & features
@@ -55,8 +56,9 @@ export default function Settings({ parts = [] }) {
   if (parts[1] === 'products' && isMgr) return <ProductsAdmin />;
   if (parts[1] === 'programming' && isMgr) return <Programming />; // #/settings/programming (managers and up; editing per Roles & features)
   if (parts[1] === 'ratings' && isMgr && has('ratingsView')) return <Ratings />; // #/settings/ratings (ratingsView)
+  if (parts[1] === 'staff-reviews' && isMgr && has('reviewsView')) return <StaffReviewsSettings />; // #/settings/staff-reviews (reviewsView)
   // Managers run the schedule's rooms and positions, and the products; the rest of Settings is for admins.
-  if (!isAdmin) return <div style={{ maxWidth: 820 }} className="col">{isMgr && rooms}{isMgr && <ProgrammingCard />}{isMgr && <RatingsCard />}{isMgr && <ProductsCard />}{passwordCard}</div>;
+  if (!isAdmin) return <div style={{ maxWidth: 820 }} className="col">{isMgr && rooms}{isMgr && <ProgrammingCard />}{isMgr && <RatingsCard />}{isMgr && <StaffReviewsCard />}{isMgr && <ProductsCard />}{passwordCard}</div>;
   if (parts[1] === 'roles') return <RolesEditor />; // #/settings/roles (it saves on its own, like Rooms & positions)
   if (parts[1] === 'emails') return <EmailTemplates />; // #/settings/emails
   if (parts[1] === 'feedback') return <FeedbackSettings />; // #/settings/feedback
@@ -100,6 +102,8 @@ export default function Settings({ parts = [] }) {
       <ProgrammingCard />
 
       <RatingsCard />
+
+      <StaffReviewsCard />
 
       <RolesCard />
 

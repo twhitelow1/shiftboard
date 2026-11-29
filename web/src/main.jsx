@@ -20,6 +20,7 @@ import Settings from './pages/Settings.jsx';
 import Venue from './pages/Venue.jsx';
 import Training from './pages/Training.jsx';
 import Recipes from './pages/Recipes.jsx'; // Recipes and cocktail batches (core/recipes.js)
+import StaffReviews, { MyReviews } from './pages/StaffReviews.jsx'; // staff performance reviews (core/perf-reviews.js)
 import EightySix from './pages/EightySix.jsx';
 import Stock, { Library } from './pages/Stock.jsx'; // Stock lists and the product catalog (#/stock, #/stock/products)
 import Reports from './pages/Reports.jsx';
@@ -91,6 +92,9 @@ const NAV = [
   { key: 'feedback-inbox', group: 'people', label: 'feedback.inboxNav', icon: 'inbox', feature: 'feedbackInbox' },
   { key: 'venue', group: 'manage', label: 'main.venueFloorPlans', short: 'main.venue', icon: 'map', mgr: true, feature: 'venue' },
   { key: 'team', group: 'manage', label: 'main.teamJobCodes', icon: 'users', mgr: true, feature: 'team' },
+  // Staff reviews (core/perf-reviews.js): others' reviews per the reviewsView role feature; My reviews (shared with me) is linked from its notification.
+  { key: 'staff-reviews', group: 'people', label: 'staffReviews.nav', icon: 'star', feature: 'reviewsView' },
+  { key: 'my-reviews', label: 'staffReviews.myNav', icon: 'star', hide: true },
   // Managers get Settings for Rooms & positions (the schedule's layout); the rest of it is admins'.
   { key: 'settings', group: 'manage', label: 'main.settings', icon: 'settings', mgr: true },
   { key: 'account', side: false, label: 'security.mySettings', icon: 'lock' }, // My settings: profile, Sign-in & security
@@ -307,7 +311,7 @@ function App() {
     account: Account, announcements: Announcements, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
     account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library,
-    recipes: Recipes, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere,
+    recipes: Recipes, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere,
   }[route] || Schedule;
 
   const signOut = async () => { await logout(); setBoot(null); setAuthed(false); };

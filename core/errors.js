@@ -8,6 +8,7 @@
 
 import { PROGRAMMING_ERRORS_ES } from './programming-errors.js';
 import { RATINGS_ERRORS_ES } from './ratings-errors.js';
+import { PERF_REVIEWS_ERRORS_ES } from './perf-reviews-errors.js';
 
 const ROLES_ES = { 'Super Admin': 'superadministrador', Admin: 'administrador', Manager: 'gerente', Supervisor: 'supervisor', Employee: 'empleado' };
 const roleEs = (r) => ROLES_ES[r] || r;
@@ -19,6 +20,7 @@ const tipLabelEs = (l) => TIP_LABELS_ES[l] || (/^(.+) sales$/.test(l) ? `Ventas 
 export const ERRORS_ES = {
   ...PROGRAMMING_ERRORS_ES, // Regular programming (core/programming.js)
   ...RATINGS_ERRORS_ES, // Ratings and skill mix (core/ratings.js)
+  ...PERF_REVIEWS_ERRORS_ES, // Staff reviews (core/perf-reviews.js)
   // Recipes (core/recipes.js, core/import-api.js)
   'Only managers can edit recipes': 'Solo los gerentes pueden editar recetas',
   'Give the recipe a name': 'Ponle nombre a la receta',

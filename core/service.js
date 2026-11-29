@@ -53,6 +53,7 @@ import { timeOffQueue, cleanRequestedAt, SOURCES as TIME_OFF_SOURCES } from './t
 import { useCustomRoles } from './roles.js';
 import { programmingApi } from './programming.js';
 import { ratingsApi } from './ratings.js';
+import { staffReviewsApi } from './perf-reviews.js';
 import { calendarImportApi } from './calendar-import.js';
 import { quickShiftApi, dayOffId } from './quick-shift.js';
 import { shiftPasteApi } from './shift-paste.js';
@@ -1939,6 +1940,8 @@ export function createService(store, opts = {}) {
   Object.assign(api, programmingApi({ store, settings, fail, needAuth, needMgr, isMgr, now, today, layouts, langOf: L, homeRoom: (job) => layouts.homeRoom(job) }));
   // Ratings per person per position, skill-mix rules, the schedule's alerts and suggestions (core/ratings.js). Managers+ only.
   Object.assign(api, ratingsApi({ store, settings, fail, needAuth, needAdmin, now, layouts, conflictList, qualified }));
+  // Staff performance reviews: staffReviews.* (core/perf-reviews.js). New RPCs only; feeds ratings' suggested slot.
+  Object.assign(api, staffReviewsApi({ store, settings, fail, needAuth, now, notify, qualified }));
   // Import from a calendar page: programming.calendar.* (core/calendar-import.js; the page is read by server/calendar/).
   Object.assign(api, calendarImportApi({ store, settings, fail, needAuth, now, layouts, api, langOf: L, logVia }));
   // Quick shifts from a schedule cell: shifts.move (same id, logged as a move) and days off (core/quick-shift.js). New RPCs only.

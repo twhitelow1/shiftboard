@@ -78,6 +78,10 @@ export const ROLE_FEATURES = [
   // ('off': not a switch for them). Checked inside core/ratings.js, not per RPC, so turning them off never refuses a method.
   { key: 'ratingsView', group: 'feature', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
   { key: 'ratingsEdit', group: 'capability', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
+  // Staff performance reviews (core/perf-reviews.js): others' reviews for managers and up by default, supervisors when turned on
+  // (then employees' only), employees never (they see their own shared reviews, which isn't this). Checked inside the module.
+  { key: 'reviewsView', group: 'feature', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
+  { key: 'reviewsEdit', group: 'capability', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
   { key: 'coworkerContacts', group: 'feature', plan: null, cells: { employee: false, supervisor: true, manager: 'on', admin: 'on' } },
   { key: 'tradeRequests', group: 'capability', plan: null, cells: ALL(true) },
   { key: 'approve', group: 'capability', plan: null, cells: { employee: null, supervisor: true, manager: 'on', admin: 'on' }, setting: 'supervisorsCanApprove' },
