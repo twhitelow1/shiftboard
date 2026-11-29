@@ -62,6 +62,7 @@ import { quickShiftApi, dayOffId } from './quick-shift.js';
 import { shiftPasteApi } from './shift-paste.js';
 import { scheduleConflicts } from './schedule-conflicts.js';
 import { schedulePlanApi } from './schedule-plan.js';
+import { learningApi } from './learning.js';
 
 export class AppError extends Error {
   constructor(status, message) {
@@ -1950,6 +1951,17 @@ export function createService(store, opts = {}) {
   Object.assign(api, ratingsApi({ store, settings, fail, needAuth, needAdmin, now, layouts, conflictList, qualified }));
   // Staff performance reviews: staffReviews.* (core/perf-reviews.js). New RPCs only; feeds ratings' suggested slot.
   Object.assign(api, staffReviewsApi({ store, settings, fail, needAuth, now, notify, qualified }));
+  // Learning: AI quizzes, the AI policy builder, policy sign-offs, onboarding checklists, points & badges (core/learning.js).
+  // New RPCs only. server/learning-ai/ hands in what the AI answered as opts.learningInput.
+  const learning = learningApi({ store, settings, fail, now, notify, api, langOf: L, learningInput: opts.learningInput || null });
+  Object.assign(api, learning.methods);
+  // Someone new on the team: onboarding checklists set to assign themselves (the answer is unchanged).
+  const saveEmployee = api['employees.save'];
+  api['employees.save'] = (actor, args) => {
+    const out = saveEmployee(actor, args);
+    if (out?.created && out.id) learning.onNewHire(out.id);
+    return out;
+  };
   // Import from a calendar page: programming.calendar.* (core/calendar-import.js; the page is read by server/calendar/).
   Object.assign(api, calendarImportApi({ store, settings, fail, needAuth, now, layouts, api, langOf: L, logVia }));
   // Quick shifts from a schedule cell: shifts.move (same id, logged as a move) and days off (core/quick-shift.js). New RPCs only.
@@ -1990,6 +2002,8 @@ export function createService(store, opts = {}) {
     langOf: L,
     /** For server/schedule-ai/: the AI draft's package and finish, the rules' context, the weekly auto-draft. */
     schedulePlan: schedulePlan.planner,
+    /** For server/learning-ai/: what an AI quiz or a policy chat turn sends the AI (never people). */
+    learning: learning.planner,
     /** For server/tripleseat-sync.js: apply Tripleseat events inside a write. */
     tripleseat,
     /** For server/opentable-sync.js: apply OpenTable reservations and reviews inside a write. */

@@ -346,6 +346,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const cats = quiz.categories || [];
     const whole = !cats.length && !(quiz.itemIds || []).length;
     return store.list('quizQuestions').filter((q) => {
+      if (quiz.source === 'ai') return picked.has(q.id); // an AI quiz (core/quiz-ai.js) is exactly its own questions
       const inIt = picked.has(q.id) || (q.itemId && ids.has(q.itemId)) || (!q.itemId && q.category && (whole || cats.some((c) => same(c, q.category))));
       if (!inIt) return false;
       if (q.audience === 'recipe') return canSee(actor, q.itemId ? store.get('menuItems', q.itemId) : null, 'recipe', cfg);
@@ -921,7 +922,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       const lang = userLang(actor);
       const att = store.insert('quizAttempts', {
         id: uid('qat'), quizId, userId: actor.id, title: localize(quiz, lang).title, lang, feedback: quiz.feedback || 'each', passingScore: quiz.passingScore ?? null,
-        startedAt: now().toISOString(), submittedAt: null, questions,
+        startedAt: now().toISOString(), submittedAt: null, questions, ...(quiz.topic ? { topic: quiz.topic } : {}), // topic: an AI quiz's source (menu, recipes, policy)
       });
       return attemptView(att);
     },

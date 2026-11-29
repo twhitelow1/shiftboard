@@ -58,6 +58,7 @@ import { mountImport } from './import-routes.js';
 import { createScheduleAi, mountScheduleAi, SCHEDULE_AI_METHODS } from './schedule-ai/index.js';
 import { mountInventory } from './inventory-routes.js'; // Inventory control (plan add-on): AI reading, files, the inventory helper
 import { seedInventoryDemo } from '../core/inventory-seed.js';
+import { createLearningAi, LEARNING_AI_METHODS } from './learning-ai/index.js';
 import { selfPromotionRefusal, SA_WEB_ONLY } from '../core/super-admin.js';
 
 const COOKIE = 'sb_session';
@@ -414,6 +415,8 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
   const announcer = mountAnnouncements(app, { db, env, mailer, channels, expoPush, background, appUrl, has, brandOf, now });
   // Draft with AI (server/schedule-ai/): the model call between core/schedule-plan.js's package and its validator.
   const scheduleAi = createScheduleAi({ db, env, tenant, now, aiClient });
+  // Learning's AI (server/learning-ai/): AI quiz drafts and the policy builder's chat; core validates and saves.
+  const learningAi = createLearningAi({ db, env, tenant, now, aiClient });
 
   app.post('/api/rpc/:method', async (req, res) => {
     const method = req.params.method;
@@ -447,6 +450,13 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
         const opts = { hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, planFeatures: planFeatures(),
           onCommit: (changes) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); } };
         const result = await scheduleAi.rpc(caller, method, structuredClone(body), opts);
+        return res.json({ result: result ?? null });
+      }
+      // Learning: an AI quiz draft or a policy builder turn; the model is asked outside the write lock (server/learning-ai/).
+      if (LEARNING_AI_METHODS.has(method)) {
+        const opts = { hashPassword, channels: channels.info, request: { ip: req.ip, userAgent: req.get('user-agent') || null }, legal, planFeatures: planFeatures(),
+          onCommit: (changes) => { channels.afterCommit(changes, req); emailNotifications(changes, req); pushToPhones(changes); } };
+        const result = await learningAi.rpc(caller, method, structuredClone(body), opts);
         return res.json({ result: result ?? null });
       }
       // The second step again (making yourself Super Admin): checked before the write, and only once the rest

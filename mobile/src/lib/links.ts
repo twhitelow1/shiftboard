@@ -62,6 +62,10 @@ export function routeForLink(link: string | undefined, has: (f: Feature) => bool
       // '#/stock/saved/<id>': a saved list shared with me, or a par request on mine (core/stock-saved.js).
       if (a === 'saved') return b && b !== 'new' ? { pathname: '/saved-list', params: { id: b } } : { pathname: '/stock', params: { tab: 'saved' } };
       return a && a !== 'new' && a !== 'edit' ? { pathname: '/stock-list', params: { id: a } } : '/stock';
+    case 'learning':
+      // '#/learning' (an onboarding checklist) and '#/learning/sign/<page id>' (a policy to sign): core/learning.js.
+      if (!has('training')) break;
+      return a === 'sign' && b ? { pathname: '/sign/[id]', params: { id: b } } : '/learning';
     case 'my-reviews':
       return '/my-reviews';
     case 'staff-reviews':

@@ -38,6 +38,7 @@ _Working name "ShiftBoard"; a new product name is still to be chosen (see Busine
 |---|---|
 | Employee sync from other platforms | later (after the import) |
 | Ratings & skill mix (phase 1) | ratings per person per position (custom scale, default 1–5, named levels, history; managers only, never staff), skill-mix rules, schedule alerts with suggestions, publish warning, `get_skill_mix` / `set_rating` tools |
+| Learning: AI quiz generator, AI policy builder, policy sign-offs + onboarding checklists, points & badges | **AI quizzes** (10 multiple-choice questions, EN/ES, from menu items, recipes or a manual page; managers edit, then publish as a Training quiz; scores feed the leaderboard, staff reviews' menu knowledge and ratings). **Policy builder** (admins chat with the AI per topic: uniform, call-outs, time off, employee discount, drinking as a guest, or their own; EN/ES draft, versions, publish into the manual). **Sign-offs** (typed name + time, new versions ask again, due dates, reminders). **Onboarding checklists** (policies + quizzes, by hand or auto-assigned to new hires by position). **Points & badges** (off by default; leaderboard is the managers' switch). Web `#/learning`, phone My learning. AI purposes `quiz_generate`, `policy_builder`; only content is sent, staff names/emails/phones removed |
 
 ## Next
 | Feature | Notes |
@@ -51,10 +52,7 @@ _Working name "ShiftBoard"; a new product name is still to be chosen (see Busine
 - Writing helper (announcements, SMS-length, Spanish versions)
 - Training generator (quiz questions, flashcards, menu translations; manager approves)
 - AI BEO parsing for PDFs that aren't Tripleseat's format
-- AI quiz generator: 10-question quizzes from the menu, recipes, policies and procedures (manager reviews before publishing)
-- AI policy builder: a chat that asks about the common categories (uniform, call-outs, time off, employee discounts, drinking as a patron, …), drafts each section, and saves it to the employee manual
-- Onboarding: new hires sign off on required policies and pass required quizzes; managers see who's done
-- Gamification: points, badges and streaks for quizzes, sign-offs, kudos and attendance (leaderboard already exists)
+- Gamification, phase 2: streaks, kudos and attendance points (points & badges for quizzes, sign-offs and onboarding are being built)
 - Video training course maker: turn policies, procedures and the handbook into short video lessons (script → slides or voiceover → video) with quizzes, assigned by position, completion tracked in Training; EN/ES
 
 ## Planned: product and platform

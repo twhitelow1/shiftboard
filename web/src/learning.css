@@ -1,0 +1,62 @@
+/* Learning (pages/Learning.jsx): sign-offs, onboarding, points & badges, AI quizzes, the policy builder. */
+.lr-page { min-width: 0; }
+.lr-row { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+a.lr-row:hover { background: var(--surface-2); }
+.bad-text { color: var(--bad); font-weight: 600; }
+.lr-points b { font-size: 20px; color: var(--brand); }
+.lr-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.lr-badge { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-3); }
+.lr-badge.on { border-style: solid; border-color: var(--brand); color: var(--text); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.lr-badge.on svg { color: var(--brand); }
+.lr-board-row { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.lr-board-row:last-child { border-bottom: 0; }
+.lr-board-row.me { background: color-mix(in srgb, var(--brand) 8%, transparent); border-radius: 8px; }
+.lr-rank { width: 26px; height: 26px; border-radius: 50%; background: var(--surface-3); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
+.lr-sign { border-left: 3px solid var(--brand); }
+.lr-signature { font-family: 'Brush Script MT', 'Segoe Script', cursive; font-size: 20px; }
+.lr-signer { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.lr-signer:last-child { border-bottom: 0; }
+
+.lr-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; max-height: 220px; overflow: auto; padding: 4px 0; }
+.lr-picks.tall { grid-template-columns: 1fr; max-height: 320px; }
+.lr-question .lr-qnum { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.lr-question textarea { flex: 1; min-width: 0; }
+.lr-choice { padding-left: 32px; }
+.lr-choice .input { flex: 1; min-width: 0; }
+.lr-choice.right .input { border-color: var(--ok); }
+.lr-sticky { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--border); z-index: 2; }
+
+.lr-topics { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.lr-topic { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; cursor: pointer; border: 1px solid var(--border); font: inherit; color: inherit; }
+.lr-topic:hover { border-color: var(--brand); }
+.lr-topic svg { color: var(--brand); }
+
+.lr-builder { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 12px; align-items: start; }
+.lr-chat { padding: 0; overflow: hidden; }
+.lr-messages { display: flex; flex-direction: column; gap: 10px; padding: 12px; max-height: 60vh; overflow: auto; }
+.lr-msg { display: flex; }
+.lr-msg.admin { justify-content: flex-end; }
+.lr-bubble { max-width: 88%; padding: 9px 12px; border-radius: 14px; background: var(--surface-2); white-space: pre-wrap; line-height: 1.4; }
+.lr-msg.admin .lr-bubble { background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+.lr-msg.ai .lr-bubble { border-bottom-left-radius: 4px; }
+.lr-asks { margin: 6px 0 0; padding-left: 18px; }
+.lr-compose { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); align-items: flex-end; }
+.lr-compose textarea { flex: 1; min-width: 0; resize: vertical; }
+.lr-body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; }
+.lr-preview { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; max-height: 60vh; overflow: auto; }
+
+.lr-table-wrap { overflow-x: auto; }
+.lr-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.lr-table th, .lr-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.lr-table th { font-weight: 600; vertical-align: bottom; }
+.lr-cell.signed { color: var(--ok); }
+.lr-cell.due { color: var(--warn); }
+.lr-cell.overdue { color: var(--bad); font-weight: 600; }
+.lr-onb-row { padding: 6px 0; border-bottom: 1px solid var(--border); align-items: center; }
+.lr-rules { border-top: 1px solid var(--border); padding-top: 8px; display: grid; gap: 4px; max-width: 360px; }
+
+@media (max-width: 760px) {
+  .lr-builder { grid-template-columns: 1fr; }
+  .lr-messages { max-height: 50vh; }
+  .lr-choice { padding-left: 0; }
+}
