@@ -2,7 +2,7 @@
 // core/schedule-conflicts.js). es-conflicts.js has the same keys.
 export default {
   conflicts: {
-    standing: 'REQ OFF (standing)',
+    standing: 'UNAVAILABLE',
     unavailable: 'UNAVAILABLE',
     timeOff: 'Time off',
     pendingTitle: 'Time off requested, not decided yet: deny the request before scheduling them',
@@ -32,15 +32,15 @@ export default {
     opening: 'open',
     close: 'close',
     blockedTitle: '{reason}. Scheduling here asks first.',
-    reason_standing: 'Standing request off',
+    reason_standing: 'Unavailable',
     reason_unavailable: 'Unavailable this day (availability)',
     reason_timeOff: 'Approved time off',
     marker: 'Conflict: scheduled over {reason}',
-    over_standing: 'a standing request off',
+    over_standing: 'an unavailable day',
     over_unavailable: 'their availability (unavailable)',
     over_timeOff: 'approved time off',
     confirmTitle: 'Schedule over a conflict?',
-    confirm_standing: '{name} has a standing request off on {days}. Schedule anyway?',
+    confirm_standing: '{name} is unavailable on {days}. Schedule anyway?',
     confirm_unavailable: '{name} is unavailable on {days}. Schedule anyway?',
     confirm_timeOff: '{name} has approved time off on {date}. Schedule anyway?',
     confirmHelp: 'The shift is marked as a conflict and noted in the schedule log. When the schedule is posted, {name} is told it was scheduled over their request.',
@@ -50,7 +50,7 @@ export default {
     publishHelp: 'You can still publish. Each person is told the shift was scheduled over their request, with your name, so they can talk to you or offer the shift.',
     publishSilent: 'Publishing silently: nobody is told, about these either.',
     publishPending: { one: '{count} shift is on a day with time off pending (a warning only).', other: '{count} shifts are on days with time off pending (a warning only).' },
-    standingCheck: 'Standing request off',
+    standingCheck: 'Unavailable',
     standingHelp: 'Every week, like a green REQ OFF on the sheet. It blocks the day on the schedule.',
   },
   personPanel: {
@@ -72,7 +72,7 @@ export default {
     noRequests: 'No time off requests',
     requestedOn: 'Requested {date}',
     addTimeOff: 'Add time off',
-    standingNote: 'Standing requests off are on the Availability tab: choose Unavailable and tick Standing request off.',
+    standingNote: 'Unavailable days are on the Availability tab: choose Unavailable and tick Unavailable.',
     outOfScope: 'Another manager approves this one',
   },
 };

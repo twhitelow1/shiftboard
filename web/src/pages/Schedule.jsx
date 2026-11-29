@@ -20,6 +20,7 @@ import PersonPanel from './PersonPanel.jsx'; // a name opens the person's panel 
 import SchedulePdfDialog from './SchedulePdf.jsx';
 import { useProgrammingDays, ParRow, CoveragePanel, DayProgramming } from './ProgrammingParts.jsx'; // regular programming, pars and coverage
 import SkillMixPanel from './SkillMix.jsx'; // skill-mix rules vs ratings, with suggestions (managers with ratingsView)
+import AiDraftBar from './AiDraftBar.jsx'; // Draft with AI: the button and this week's AI draft banner (all in AiDraftBar.jsx)
 import { IS_DEMO } from '../api.js';
 import { useT, dowShort, fmtTime, monthShort, prettyDate, num , getLang } from '../i18n/index.js';
 
@@ -283,6 +284,7 @@ export default function Schedule() {
       </div>
 
       {paste.pill}
+      {isMgr && <AiDraftBar ws={ws} onChange={load} />}
       {fc && isMgr && (
         <div className="row wrap small desktop-only no-print" style={{ marginBottom: 10, gap: 14 }}>
           <span className="muted">{t('schedule.weekForecastLine', { covers: <b className="num">{num(fc.totals.covers)}</b>, sales: <b className="num">{money(fc.totals.sales)}</b> })}</span>

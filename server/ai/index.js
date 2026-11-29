@@ -88,6 +88,7 @@ function errorCode(e) {
   if (e instanceof Anthropic.RateLimitError) return 'rate_limit';
   if (e instanceof Anthropic.AuthenticationError) return 'auth';
   if (e instanceof Anthropic.PermissionDeniedError) return 'permission';
+  if (e instanceof Anthropic.NotFoundError) return 'not_found';
   if (e instanceof Anthropic.BadRequestError) return 'bad_request';
   if (e instanceof Anthropic.APIConnectionTimeoutError) return 'timeout';
   if (e instanceof Anthropic.APIConnectionError) return 'connection';
@@ -166,8 +167,12 @@ export function aiFor({ db, tenant = null, env = process.env, now = () => Date.n
    * @param o.tools      Messages API tools (optional)
    * @param o.effort     'low' (default) … 'max'
    * @param o.cacheConversation  also cache the conversation so far (a tool loop's next round reads it from the cache)
+   * @param o.model      another model than the default (Draft with AI's planning model); priced from pricing.js
+   * @param o.thinking   Messages API thinking config (e.g. { type: 'adaptive' })
+   * @param o.format     output_config.format (structured JSON output: { type: 'json_schema', schema })
+   * @param o.timeoutMs  this call's timeout (default: the client's)
    */
-  async function request({ purpose, system, messages, maxTokens = 1024, user = null, tools = null, effort = 'low', cacheConversation = false, lang: l = null }, on) {
+  async function request({ purpose, system, messages, maxTokens = 1024, user = null, tools = null, effort = 'low', cacheConversation = false, lang: l = null, model = MODEL, thinking = null, format = null, timeoutMs = null }, on) {
     if (!purpose || !Array.isArray(messages) || !messages.length) throw new Error('aiFor().complete needs a purpose and messages');
     await db.sync();
     const why = reasonNow();
@@ -177,37 +182,38 @@ export function aiFor({ db, tenant = null, env = process.env, now = () => Date.n
     await db.recordAttempt(rateKey);
 
     const params = {
-      model: MODEL,
+      model,
       max_tokens: maxTokens,
       ...(system ? { system: typeof system === 'string' ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system } : {}),
       messages,
       ...(tools?.length ? { tools } : {}),
-      output_config: { effort },
+      output_config: { effort, ...(format ? { format } : {}) },
+      ...(thinking ? { thinking } : {}),
       ...(cacheConversation ? { cache_control: { type: 'ephemeral' } } : {}),
     };
     const anthropic = client || clientFactory({ apiKey: own ? env.ANTHROPIC_OWN_API_KEY : env.ANTHROPIC_API_KEY });
     let message;
     try {
       if (on) {
-        const s = anthropic.messages.stream(params);
+        const s = timeoutMs ? anthropic.messages.stream(params, { timeout: timeoutMs }) : anthropic.messages.stream(params);
         for await (const ev of s) {
           if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && ev.delta.text) on.text?.(ev.delta.text);
         }
         message = await s.finalMessage();
       } else {
-        message = await anthropic.messages.create(params);
+        message = timeoutMs ? await anthropic.messages.create(params, { timeout: timeoutMs }) : await anthropic.messages.create(params);
       }
     } catch (e) {
       const code = errorCode(e);
       console.error(`AI call failed (${purpose}): ${code}`); // the code only: never the request or the key
-      await record({ purpose, user, tokens: tokensOf({}), ok: false, error: code });
+      await record({ purpose, user, tokens: tokensOf({}), ok: false, error: code, model });
       throw Object.assign(unavailable(code === 'rate_limit' || code.startsWith('server_') || code === 'timeout' || code === 'connection' ? 'busy' : 'api', l), { code });
     }
     const tokens = tokensOf(message.usage);
-    const cost = costUsd(tokens, message.model || MODEL);
-    await record({ purpose, user, tokens, cost, ok: true, model: message.model || MODEL });
+    const cost = costUsd(tokens, message.model || model);
+    await record({ purpose, user, tokens, cost, ok: true, model: message.model || model });
     const text = (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-    return { text, usage: { ...tokens, costUsd: cost, model: message.model || MODEL, billedTo }, stopReason: message.stop_reason, content: message.content || [] };
+    return { text, usage: { ...tokens, costUsd: cost, model: message.model || model, billedTo }, stopReason: message.stop_reason, content: message.content || [] };
   }
 
   /** Meter one call (the restaurant's store) and add it to the ledger. Never throws. */

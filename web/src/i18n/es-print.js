@@ -5,7 +5,7 @@ export default {
     button: 'PDF',
     buttonTitle: 'Descarga el horario en PDF para imprimirlo',
     title: 'Descargar el horario (PDF)',
-    sub: 'Con el formato de la hoja impresa: M.O.D., el encabezado de cada salón, LIBRE y PIDIÓ LIBRE.',
+    sub: 'Con el formato de la hoja impresa: M.O.D., el encabezado de cada salón, LIBRE y NO DISPONIBLE.',
     whatToPrint: 'Qué imprimir',
     wholeWeek: 'Toda la semana',
     someRooms: 'Algunos salones',

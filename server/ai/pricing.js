@@ -15,6 +15,15 @@ export const PRICES = {
     longPromptAbove: 100_000, // prompts longer than this use the long rate card
     longFactor: 5, // $0.50 / $2.50 per 1M over 100K tokens
   },
+  // The planning model Draft with AI uses by default (SCHEDULE_AI_MODEL, server/schedule-ai/): one rate card at any length.
+  'claude-opus-5-5': {
+    input: 4.00, // per 1M input tokens
+    output: 20.00, // per 1M output tokens (thinking included)
+    cacheRead: 0.20, // per 1M cache-read tokens
+    cacheWrite: 5.00, // per 1M tokens written to the 5-minute cache (1.25x input)
+    longPromptAbove: Infinity,
+    longFactor: 1,
+  },
 };
 
 const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);

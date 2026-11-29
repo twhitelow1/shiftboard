@@ -62,11 +62,11 @@ test('blocked days: standing request off, unavailable, approved time off; partia
 test('save onto a blocked day: 409 with the reason, nothing saved; override saves it marked and logged', () => {
   const { call, p, shift, store } = demo();
   const before = store.list('shifts').length;
-  assert.throws(() => call(p.mgr, 'shifts.save', shift(p.fri, FRI)), (e) => e.status === 409 && e.message === 'Tobin Reyes has a standing request off on Fridays. Schedule anyway?' && e.conflict.userId === p.fri.id && e.conflict.date === FRI);
+  assert.throws(() => call(p.mgr, 'shifts.save', shift(p.fri, FRI)), (e) => e.status === 409 && e.message === 'Tobin Reyes is unavailable on Fridays. Schedule anyway?' && e.conflict.userId === p.fri.id && e.conflict.date === FRI);
   conflict(() => call(p.mgr, 'shifts.save', shift(p.sat, SAT)), 'unavailable');
   assert.throws(() => call(p.mgr, 'shifts.save', shift(p.free, WED)), (e) => e.status === 409 && e.conflict.kind === 'timeOff' && e.conflict.timeOff.decidedByName === 'Juno Marsh' && e.conflict.timeOff.requestedAt === '2026-09-01T10:00:00.000Z');
   assert.equal(store.list('shifts').length, before, 'nothing written');
-  assert.equal(translateError('Tobin Reyes has a standing request off on Fridays. Schedule anyway?', 'es'), 'Tobin Reyes tiene un descanso fijo los viernes. ¿Programar de todos modos?');
+  assert.equal(translateError('Tobin Reyes is unavailable on Fridays. Schedule anyway?', 'es'), 'Tobin Reyes no está disponible los viernes. ¿Programar de todos modos?');
 
   const r = call(p.mgr, 'shifts.save', { ...shift(p.fri, FRI), overrideConflict: true });
   assert.equal(r.shift.conflictOverride.reason, 'standing');
@@ -76,8 +76,8 @@ test('save onto a blocked day: 409 with the reason, nothing saved; override save
   const log = store.list('auditLog', (e) => e.action === 'schedule.shift.create' && e.details.shift?.userId === p.fri.id).at(-1);
   assert.equal(log.details.conflictOverride, 'standing');
   const names = { person: (id) => store.get('users', id)?.name, job: (id) => store.get('jobCodes', id)?.name };
-  assert.match(sentence(log, 'en', names), /scheduled over a standing request off/);
-  assert.match(sentence(log, 'es', names), /descanso fijo/);
+  assert.match(sentence(log, 'en', names), /scheduled on an unavailable day/);
+  assert.match(sentence(log, 'es', names), /día no disponible/);
   const marked = call(p.mgr, 'schedule.conflicts', { start: WEEK, end: '2026-10-04' }).shifts.find((s) => s.id === r.shift.id);
   assert.equal(marked.kind, 'standing');
   assert.equal(marked.override.reason, 'standing');
@@ -155,8 +155,8 @@ test('publish: each person scheduled over a blocked day is told once, with the m
   assert.equal(r.conflictsNotified, 1);
   const [n] = notes(p.fri);
   assert.ok(n, 'told');
-  assert.match(n.text, /^Juno Marsh scheduled you for .*over your standing request off/);
-  assert.match(n.i18n.es, /descanso fijo/);
+  assert.match(n.text, /^Juno Marsh scheduled you for .*over your unavailable day \(every week\)/);
+  assert.match(n.i18n.es, /día no disponible/);
   assert.equal(notes(p.free).length, 0, 'conflict-free: only the usual notice');
   // Unpublish and publish again, nothing changed: not told twice.
   call(p.mgr, 'shifts.unpublish', { start: WEEK, end: '2026-10-04', notify: false });

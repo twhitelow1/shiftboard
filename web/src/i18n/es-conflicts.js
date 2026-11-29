@@ -1,7 +1,7 @@
 // Conflictos de disponibilidad en el horario y el panel de la persona. Las mismas claves que en-conflicts.js.
 export default {
   conflicts: {
-    standing: 'DESCANSO FIJO',
+    standing: 'NO DISPONIBLE',
     unavailable: 'NO DISPONIBLE',
     timeOff: 'Días libres',
     pendingTitle: 'Pidió días libres, aún sin decidir: rechaza la solicitud antes de programarle',
@@ -31,15 +31,15 @@ export default {
     opening: 'apertura',
     close: 'cierre',
     blockedTitle: '{reason}. Programar aquí pide confirmación.',
-    reason_standing: 'Descanso fijo',
+    reason_standing: 'No disponible',
     reason_unavailable: 'No disponible este día (disponibilidad)',
     reason_timeOff: 'Días libres aprobados',
     marker: 'Conflicto: programado sobre {reason}',
-    over_standing: 'un descanso fijo',
+    over_standing: 'un día no disponible',
     over_unavailable: 'su disponibilidad (no disponible)',
     over_timeOff: 'días libres aprobados',
     confirmTitle: '¿Programar sobre un conflicto?',
-    confirm_standing: '{name} tiene un descanso fijo los {days}. ¿Programar de todos modos?',
+    confirm_standing: '{name} no está disponible los {days}. ¿Programar de todos modos?',
     confirm_unavailable: '{name} no está disponible los {days}. ¿Programar de todos modos?',
     confirm_timeOff: '{name} tiene días libres aprobados el {date}. ¿Programar de todos modos?',
     confirmHelp: 'El turno queda marcado como conflicto y anotado en el registro del horario. Cuando se publique el horario, se le avisa a {name} que se programó sobre su solicitud.',
@@ -49,7 +49,7 @@ export default {
     publishHelp: 'Puedes publicar de todos modos. A cada persona se le avisa que el turno se programó sobre su solicitud, con tu nombre, para que hable contigo u ofrezca el turno.',
     publishSilent: 'Publicas sin avisar: tampoco se le avisa a nadie de estos.',
     publishPending: { one: '{count} turno cae en un día con días libres pendientes (solo un aviso).', other: '{count} turnos caen en días con días libres pendientes (solo un aviso).' },
-    standingCheck: 'Descanso fijo',
+    standingCheck: 'No disponible',
     standingHelp: 'Todas las semanas, como un DESCANSO verde en la hoja. Bloquea el día en el horario.',
   },
   personPanel: {
@@ -71,7 +71,7 @@ export default {
     noRequests: 'Sin solicitudes de días libres',
     requestedOn: 'Pedido el {date}',
     addTimeOff: 'Agregar días libres',
-    standingNote: 'Los descansos fijos están en la pestaña Disponibilidad: elige No disponible y marca Descanso fijo.',
+    standingNote: 'Los días no disponibles están en la pestaña Disponibilidad: elige No disponible y marca No disponible.',
     outOfScope: 'Otro gerente aprueba esta',
   },
 };

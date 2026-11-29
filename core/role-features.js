@@ -78,12 +78,19 @@ export const ROLE_FEATURES = [
   // ('off': not a switch for them). Checked inside core/ratings.js, not per RPC, so turning them off never refuses a method.
   { key: 'ratingsView', group: 'feature', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
   { key: 'ratingsEdit', group: 'capability', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
+  // Staff performance reviews (core/perf-reviews.js): others' reviews for managers and up by default, supervisors when turned on
+  // (then employees' only), employees never (they see their own shared reviews, which isn't this). Checked inside the module.
+  { key: 'reviewsView', group: 'feature', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
+  { key: 'reviewsEdit', group: 'capability', plan: null, cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
   { key: 'coworkerContacts', group: 'feature', plan: null, cells: { employee: false, supervisor: true, manager: 'on', admin: 'on' } },
   { key: 'tradeRequests', group: 'capability', plan: null, cells: ALL(true) },
   { key: 'approve', group: 'capability', plan: null, cells: { employee: null, supervisor: true, manager: 'on', admin: 'on' }, setting: 'supervisorsCanApprove' },
   // Editing other people's weekly availability (core/availability-api.js): managers and up as before; supervisors (for
   // employees) when turned on. Everyone always edits their own, so it's checked inside, never per RPC.
   { key: 'editAvailability', group: 'capability', plan: null, cells: { employee: null, supervisor: false, manager: true, admin: 'on' } },
+  // Draft with AI (core/schedule-plan.js): the week's pars, scheduling rules and AI-drafted schedules. Managers and up by
+  // default, never staff. Checked inside core/schedule-plan.js, not per RPC, so turning it off never refuses a method.
+  { key: 'scheduleDraft', group: 'feature', plan: null, cells: { employee: 'off', supervisor: 'off', manager: true, admin: 'on' } },
 ];
 export const ROLE_FEATURE_KEYS = ROLE_FEATURES.map((f) => f.key);
 const DEF = Object.fromEntries(ROLE_FEATURES.map((f) => [f.key, f]));

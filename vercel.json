@@ -8,7 +8,7 @@
   ],
   "functions": {
     "api/index.js": {
-      "maxDuration": 30,
+      "maxDuration": 300,
       "excludeFiles": "{node_modules/@electric-sql/**,web/**,test/**,mobile/**,docs/**}"
     }
   },
@@ -40,6 +40,10 @@
     {
       "path": "/api/cron/reviews",
       "schedule": "45 11 * * *"
+    },
+    {
+      "path": "/api/cron/schedule-draft",
+      "schedule": "0 14 * * *"
     }
   ],
   "rewrites": [

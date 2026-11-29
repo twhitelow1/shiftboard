@@ -12,11 +12,11 @@
 import { prettyDate, fmtTime, addDays } from './time.js';
 
 export const PREFIX = 'schedule.';
-export const VIAS = ['web', 'phone', 'import', 'connector', 'assistant', 'sync', 'cron'];
+export const VIAS = ['web', 'phone', 'import', 'connector', 'assistant', 'sync', 'cron', 'ai_draft']; // ai_draft: Draft with AI (core/schedule-plan.js)
 export const GROUPS = { shift: ['shift.create', 'shift.edit', 'shift.move', 'shift.delete', 'shifts.bulk', 'shift.paste', 'shift.pasteReplace'], week: ['week.clear', 'week.copy', 'drafts.clear', 'week.publish', 'week.unpublish', 'schedule.import'],
   request: ['request.create', 'request.accept', 'request.decline', 'request.approve', 'request.deny', 'request.cancel'],
   timeOff: ['timeOff.create', 'timeOff.add', 'timeOff.approve', 'timeOff.deny', 'timeOff.cancel', 'timeOff.standing'],
-  availability: ['availability.change'], note: ['note.save'], mod: ['mod.set'], event: ['event.shifts'], layout: ['layout.move', 'rooms.change'], dayOff: ['dayOff.set', 'dayOff.clear'] };
+  availability: ['availability.change'], note: ['note.save'], mod: ['mod.set'], event: ['event.shifts'], layout: ['layout.move', 'rooms.change'], dayOff: ['dayOff.set', 'dayOff.clear'], aiDraft: ['aiDraft.apply', 'aiDraft.undo'] };
 const SHIFT_FIELDS = ['date', 'start', 'end', 'jobCodeId', 'area', 'userId', 'tag', 'notes'];
 
 /** The fields of a shift that changed: [{ field, before, after }]. */
@@ -67,10 +67,11 @@ const T = {
     'request.approve': (a, s) => `${a} approved the request for ${s}`, 'request.deny': (a, s) => `${a} denied the request for ${s}`, 'request.cancel': (a, s) => `${a} cancelled the request for ${s}`,
     'timeOff.create': (a, p, d) => `${a} requested time off ${d}`, 'timeOff.add': (a, p, d, st) => `${a} added time off for ${p} ${d} (${st})`,
     'timeOff.approve': (a, p, d) => `${a} approved ${p} time off ${d}`, 'timeOff.deny': (a, p, d) => `${a} denied ${p} time off ${d}`, 'timeOff.cancel': (a, p, d) => `${a} cancelled ${p} time off ${d}`,
-    'timeOff.standing': (a, p, d) => `${a} added a standing request off for ${p}: ${d}`,
+    'timeOff.standing': (a, p, d) => `${a} marked ${p} unavailable: ${d}`,
     'availability.change': (a, p, n) => `${a} changed ${p} availability (${n} days)`, 'note.save': (a, d) => `${a} changed the note for ${d}`, 'mod.set': (a, d) => `${a} changed the manager on duty for ${d}`,
+    'aiDraft.apply': (a, n, w) => `${a} applied an AI draft to the week of ${w} (${n} draft shifts)`, 'aiDraft.undo': (a, n, w) => `${a} undid an AI draft in the week of ${w} (${n} draft shifts removed)`,
     'event.shifts': (a, n, e) => `${a} made ${n} shifts for the event ${e}`, 'layout.move': (a, n) => `${a} moved ${n} shifts to another section`, 'rooms.change': (a, p) => `${a} changed where ${p} works`,
-    over: { standing: ' (scheduled over a standing request off)', unavailable: ' (scheduled over their availability: unavailable that day)', timeOff: ' (scheduled over approved time off)' },
+    over: { standing: ' (scheduled on an unavailable day)', unavailable: ' (scheduled over their availability: unavailable that day)', timeOff: ' (scheduled over approved time off)' },
     types: { swap: 'trade', drop: 'give away', pickup: 'pick up' }, statuses: { approved: 'approved', pending: 'pending' }, their2: 'their', someone: 'Someone', fields: { date: 'date', start: 'time', end: 'end', jobCodeId: 'position', area: 'room', userId: 'person', tag: 'tag', notes: 'note', rooms: 'rooms', status: 'status' }, none: 'none',
   },
   es: {
@@ -86,10 +87,11 @@ const T = {
     'request.approve': (a, s) => `${a} aprobó la solicitud de ${s}`, 'request.deny': (a, s) => `${a} rechazó la solicitud de ${s}`, 'request.cancel': (a, s) => `${a} canceló la solicitud de ${s}`,
     'timeOff.create': (a, p, d) => `${a} pidió días libres ${d}`, 'timeOff.add': (a, p, d, st) => `${a} agregó días libres ${p} ${d} (${st})`,
     'timeOff.approve': (a, p, d) => `${a} aprobó los días libres ${p} ${d}`, 'timeOff.deny': (a, p, d) => `${a} rechazó los días libres ${p} ${d}`, 'timeOff.cancel': (a, p, d) => `${a} canceló los días libres ${p} ${d}`,
-    'timeOff.standing': (a, p, d) => `${a} agregó un descanso fijo ${p}: ${d}`,
+    'timeOff.standing': (a, p, d) => `${a} marcó ${p} como no disponible: ${d}`,
     'availability.change': (a, p, n) => `${a} cambió la disponibilidad ${p} (${n} días)`, 'note.save': (a, d) => `${a} cambió la nota del ${d}`, 'mod.set': (a, d) => `${a} cambió al gerente en turno del ${d}`,
+    'aiDraft.apply': (a, n, w) => `${a} aplicó un borrador de IA a la semana del ${w} (${n} turnos en borrador)`, 'aiDraft.undo': (a, n, w) => `${a} deshizo un borrador de IA en la semana del ${w} (${n} turnos en borrador quitados)`,
     'event.shifts': (a, n, e) => `${a} creó ${n} turnos para el evento ${e}`, 'layout.move': (a, n) => `${a} pasó ${n} turnos a otra sección`, 'rooms.change': (a, p) => `${a} cambió dónde trabaja ${p}`,
-    over: { standing: ' (programado sobre un descanso fijo)', unavailable: ' (programado aunque no está disponible ese día)', timeOff: ' (programado sobre días libres aprobados)' },
+    over: { standing: ' (programado en un día no disponible)', unavailable: ' (programado aunque no está disponible ese día)', timeOff: ' (programado sobre días libres aprobados)' },
     types: { swap: 'intercambiar', drop: 'ceder', pickup: 'recoger' }, statuses: { approved: 'aprobados', pending: 'pendientes' }, their2: 'sus', someone: 'Alguien', fields: { date: 'fecha', start: 'hora', end: 'fin', jobCodeId: 'puesto', area: 'salón', userId: 'persona', tag: 'etiqueta', notes: 'nota', rooms: 'salones', status: 'estado' }, none: 'nada',
   },
 };
@@ -132,6 +134,7 @@ function baseSentence(e, lang = 'en', names = {}) {
     case 'shift.pasteReplace': return fn(actor, shiftText(d.before || d.shift), changes, t.pasteSrc(person(d.pastedFrom?.userId), day(d.pastedFrom?.date)));
     case 'dayOff.set': case 'dayOff.clear': return fn(actor, lang === 'es' ? person(d.affected?.[0]) : (what === 'dayOff.set' ? person(d.affected?.[0]) : `${person(d.affected?.[0])}’s`), day(d.date));
     case 'shifts.bulk': case 'schedule.import': case 'layout.move': return fn(actor, d.count || 0);
+    case 'aiDraft.apply': case 'aiDraft.undo': return fn(actor, d.count || 0, week);
     case 'week.clear': case 'week.copy': case 'drafts.clear': case 'week.publish': case 'week.unpublish': return fn(actor, d.count ?? d.unpublished ?? 0, week);
     case 'request.create': return fn(actor, shiftText(d.shift), t.types[d.type] || d.type || '');
     case 'request.accept': case 'request.decline': case 'request.approve': case 'request.deny': case 'request.cancel': return fn(actor, shiftText(d.shift));

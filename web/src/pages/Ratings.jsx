@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Modal, Field, useAction, JobDot } from '../ui.jsx';
 import { useT, dowShort, stampDay } from '../i18n/index.js';
+import { ReviewSuggestion, useReviewSuggestions } from './StaffReviews.jsx'; // "Suggested from review" (core/perf-reviews.js)
 import '../ratings.css';
 
 // Ratings and skill-mix rules (core/ratings.js): Settings → Ratings (the scale, the rules, the bulk grid) and the Ratings
@@ -208,6 +209,7 @@ function RatingsGrid({ scale, canEdit }) {
   const [draft, setDraft] = useState({});
   const [person, setPerson] = useState(null);
   useEffect(() => { call('ratings.get', { jobCodeId: job, room }).then(setData).catch(() => setData(null)); }, [job, room, version]);
+  const sug = useReviewSuggestions();
   const rows = useMemo(() => (data?.rows || []).filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase())), [data, q]);
   if (!data) return null;
   const cols = data.positions;
@@ -255,6 +257,7 @@ function RatingsGrid({ scale, canEdit }) {
                           <option value="">—</option>
                           {levels(scale).map((x) => <option key={x} value={x}>{scale.labels?.[x] ? `${x} ${scale.labels[x]}` : x}</option>)}
                         </select>
+                        <ReviewSuggestion compact suggested={sug[r.userId]?.[id]} value={v} canEdit={canEdit} onUse={(x) => setDraft({ ...draft, [k]: x })} />
                       </td>
                     );
                   })}
@@ -300,6 +303,7 @@ export function PersonRatings({ person, bare = false }) {
             </select>
             <button className="btn sm ghost" onClick={() => setOpen(open === p.jobCodeId ? null : p.jobCodeId)} aria-expanded={open === p.jobCodeId}><Icon name="clock" size={14} />{t('ratings.history')}</button>
           </div>
+          <ReviewSuggestion suggested={p.suggested} value={p.value} canEdit={data.canEdit && !busy} onUse={(v) => run(() => call('ratings.set', { userId: person.id, jobCodeId: p.jobCodeId, value: v, note: t('staffReviews.fromReviewNote') }), t('ratings.saved'))} />
           {data.canEdit && <input className="input sm" style={{ marginTop: 6 }} maxLength={200} placeholder={t('ratings.notePlaceholder')} value={notes[p.jobCodeId] || ''} onChange={(e) => setNotes({ ...notes, [p.jobCodeId]: e.target.value })} />}
           <div className="small muted rt-ref">
             <b>{t('ratings.forReference')}:</b>{' '}
