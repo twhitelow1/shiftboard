@@ -265,7 +265,8 @@ export function factsFor(store, settings, userId, start, end, { today }) {
     requests: new Set(mentions.filter((m) => m.kind !== 'review').map((m) => m.sourceId)).size, snippets,
   };
   // Menu knowledge: quizzes taken in the period, and menu items mastered on them.
-  const tries = store.list('quizAttempts', (t) => t.userId === userId && t.submittedAt && inRange(t.submittedAt.slice(0, 10)));
+  // A quiz on a policy (core/quiz-ai.js, topic 'policy') isn't menu knowledge; every other quiz is.
+  const tries = store.list('quizAttempts', (t) => t.userId === userId && t.submittedAt && t.topic !== 'policy' && inRange(t.submittedAt.slice(0, 10)));
   const items = new Map();
   for (const t of tries) for (const x of t.questions || []) {
     if (!x.itemId) continue;

@@ -122,6 +122,7 @@ export function cleanOverrides(raw) {
 const NAMESPACE_FEATURE = {
   training: 'training', menu: 'training', quiz: 'training', leaderboard: 'training', manual: 'training', // mod.* (managers on duty) is in every plan
   recipes: 'training', // Recipes (core/recipes.js) come with Menu training
+  quizDrafts: 'training', policies: 'training', signoffs: 'training', onboarding: 'training', points: 'training', // Learning (core/learning.js)
   tipPools: 'tips', tipEntries: 'tips', tips: 'tips', myTips: 'tips',
   eightySix: 'eightySix',
   events: 'events',

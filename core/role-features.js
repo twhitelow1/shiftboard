@@ -91,6 +91,12 @@ export const ROLE_FEATURES = [
   // Draft with AI (core/schedule-plan.js): the week's pars, scheduling rules and AI-drafted schedules. Managers and up by
   // default, never staff. Checked inside core/schedule-plan.js, not per RPC, so turning it off never refuses a method.
   { key: 'scheduleDraft', group: 'feature', plan: null, cells: { employee: 'off', supervisor: 'off', manager: true, admin: 'on' } },
+  // Learning (core/learning.js): AI quizzes (quizAuthor), the AI policy builder (policyBuilder), and onboarding checklists with
+  // sign-off status and reminders (onboardingManage). Never staff for the first two. Everyone takes quizzes, signs policies and
+  // sees their own checklist. Checked inside the modules, not per RPC, so turning them off never refuses a method.
+  { key: 'quizAuthor', group: 'capability', plan: 'training', cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
+  { key: 'policyBuilder', group: 'capability', plan: 'training', cells: { employee: 'off', supervisor: 'off', manager: false, admin: 'on' } },
+  { key: 'onboardingManage', group: 'feature', plan: 'training', cells: { employee: 'off', supervisor: false, manager: true, admin: 'on' } },
 ];
 export const ROLE_FEATURE_KEYS = ROLE_FEATURES.map((f) => f.key);
 const DEF = Object.fromEntries(ROLE_FEATURES.map((f) => [f.key, f]));
@@ -100,6 +106,7 @@ const DEF = Object.fromEntries(ROLE_FEATURES.map((f) => [f.key, f]));
 const NAMESPACE_FEATURE = {
   swaps: 'trades', timeOff: 'timeOff', events: 'events',
   training: 'training', menu: 'training', quiz: 'training', leaderboard: 'training', manual: 'training', // mod.* (managers on duty) is for everyone
+  quizDrafts: 'training', policies: 'training', signoffs: 'training', onboarding: 'training', points: 'training', // Learning (core/learning.js)
   tipPools: 'tips', tipEntries: 'tips', tips: 'tips', myTips: 'tips',
   eightySix: 'eightySix',
   forecast: 'forecast', sales: 'forecast', labor: 'forecast', clock: 'forecast', calibration: 'forecast',
