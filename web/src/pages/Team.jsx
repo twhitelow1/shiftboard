@@ -12,6 +12,7 @@ import { t, useT, stampDay } from '../i18n/index.js';
 import { AddEmployeeDialog, PersonBadges, SignInHelp, PreviewOnboardingLink } from './TeamInvite.jsx'; // invitations, status, sign-in help
 import { LegalNameFields, LegalNameNote } from './LegalName.jsx'; // legal name for payroll (core/names.js)
 import { PersonReviews } from './StaffReviews.jsx'; // their performance reviews (reviewsView, never the person)
+import { PersonLearning } from './Learning.jsx'; // quiz scores, policy signatures, onboarding, points (core/learning.js)
 import { PersonRatings } from './Ratings.jsx'; // their rating per position (managers only, never the person)
 import { nameMatches, canSeeLegalName } from '../../../core/names.js';
 import { SmartImportButton } from './SmartImportButton.jsx'; // Import people from a file (smart import)
@@ -315,6 +316,7 @@ function EmployeeDialog({ emp, onClose }) {
       {emp.id && <AddTimeOffButton person={emp} />}
       {emp.id && <PersonRatings person={emp} />}
       {emp.id && <PersonReviews person={emp} />}
+      {emp.id && <PersonLearning person={emp} />}
 
       {emp.id && editable && !self && roleOf(emp) !== 'super_admin' && <MergePerson emp={emp} onDone={() => onClose(true)} />}
 

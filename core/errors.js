@@ -11,6 +11,7 @@ import { RATINGS_ERRORS_ES } from './ratings-errors.js';
 import { PERF_REVIEWS_ERRORS_ES } from './perf-reviews-errors.js';
 import { SCHEDULE_PLAN_ERRORS_ES } from './schedule-plan-errors.js';
 import { INVENTORY_ERRORS_ES, INVENTORY_ERROR_PATTERNS_ES } from './inventory-errors.js';
+import { LEARNING_ERRORS_ES, LEARNING_PATTERNS_ES } from './learning-errors.js';
 
 const ROLES_ES = { 'Super Admin': 'superadministrador', Admin: 'administrador', Manager: 'gerente', Supervisor: 'supervisor', Employee: 'empleado' };
 const roleEs = (r) => ROLES_ES[r] || r;
@@ -25,6 +26,7 @@ export const ERRORS_ES = {
   ...PERF_REVIEWS_ERRORS_ES, // Staff reviews (core/perf-reviews.js)
   ...SCHEDULE_PLAN_ERRORS_ES, // Draft with AI (core/schedule-plan.js)
   ...INVENTORY_ERRORS_ES, // Inventory control (core/inventory.js)
+  ...LEARNING_ERRORS_ES, // Learning: AI quizzes, policy builder, sign-offs, onboarding (core/learning.js)
   // Recipes (core/recipes.js, core/import-api.js)
   'Only managers can edit recipes': 'Solo los gerentes pueden editar recetas',
   'Give the recipe a name': 'Ponle nombre a la receta',
@@ -593,6 +595,7 @@ export const ERRORS_ES = {
 /** Messages with names or numbers in them: [English pattern, Spanish]. */
 export const ERROR_PATTERNS_ES = [
   ...INVENTORY_ERROR_PATTERNS_ES, // Inventory control (core/inventory.js)
+  ...LEARNING_PATTERNS_ES, // Learning (core/quiz-ai.js)
   [/^Request failed \((\d+)\)$/, (m) => `La solicitud falló (${m[1]})`],
   [/^Unknown method (.+)$/, (m) => `Método desconocido: ${m[1]}`],
   // Scheduling over a blocked day (core/schedule-conflicts.js)

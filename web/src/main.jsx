@@ -19,6 +19,7 @@ import TimeOff from './pages/TimeOff.jsx';
 import Settings from './pages/Settings.jsx';
 import Venue from './pages/Venue.jsx';
 import Training from './pages/Training.jsx';
+import Learning from './pages/Learning.jsx'; // Learning: AI quizzes, policy builder, sign-offs, onboarding, points (core/learning.js)
 import Recipes from './pages/Recipes.jsx'; // Recipes and cocktail batches (core/recipes.js)
 import StaffReviews, { MyReviews } from './pages/StaffReviews.jsx'; // staff performance reviews (core/perf-reviews.js)
 import EightySix from './pages/EightySix.jsx';
@@ -85,6 +86,7 @@ const NAV = [
   { key: 'tips', group: 'floor', label: 'main.tips', icon: 'dollar', feature: 'tips' },
   { key: 'training', group: 'floor', label: 'main.training', icon: 'book', feature: 'training' },
   { key: 'recipes', group: 'floor', label: 'recipes.nav', icon: 'glass', feature: 'recipes' }, // plan: Menu training; role: Recipes
+  { key: 'learning', group: 'floor', label: 'learning.nav', icon: 'award', feature: 'training' }, // Learning: sign-offs, onboarding, AI quizzes, policy builder
   { key: 'forecast', group: 'manage', label: 'main.forecastLabor', icon: 'chart', mgr: true, feature: 'forecast' },
   { key: 'inventory', group: 'manage', label: 'inventory.nav', icon: 'layers', feature: 'inventoryManage' }, // Inventory control: plan add-on ∩ role (core/inventory.js)
   { key: 'reports', group: 'manage', label: 'reports.nav', icon: 'report', mgr: true, feature: 'reports' }, // managers and up (core/reports.js)
@@ -315,7 +317,7 @@ function App() {
     account: Account, announcements: Announcements, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
     account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library, inventory: Inventory,
-    recipes: Recipes, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
+    recipes: Recipes, learning: Learning, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
   }[route] || Schedule;
 
   const signOut = async () => { await logout(); setBoot(null); setAuthed(false); };
@@ -335,14 +337,16 @@ function App() {
     </header>
   );
 
+  const sideLogo = logoUrl(ctx.settings, IS_DEMO); // with a logo uploaded, the sidebar shows it without the name beside it
   return (
     <I18nCtx.Provider value={i18n}>
     <Ctx.Provider value={ctx}>
       <div className="app">
         <aside className="sidebar">
           <div className="brand">
-            <BrandMark name={ctx.settings.restaurantName} logo={logoUrl(ctx.settings, IS_DEMO)} />
-            {ctx.settings.restaurantName && ctx.settings.restaurantName !== DEFAULT_NAME
+            <BrandMark name={ctx.settings.restaurantName} logo={sideLogo} size={sideLogo ? 44 : 32} alt={sideLogo ? (ctx.settings.restaurantName || t('main.shiftboard')) : ''} />
+            {sideLogo ? null /* an uploaded logo stands alone: the name already is in it */
+              : ctx.settings.restaurantName && ctx.settings.restaurantName !== DEFAULT_NAME
               ? <div style={{ minWidth: 0 }}><div className="brand-name">{ctx.settings.restaurantName}</div><div className="brand-sub">{t('main.shiftboard')}</div></div>
               : <div style={{ minWidth: 0 }}><div className="brand-name">{t('main.shiftboard')}</div><div className="brand-sub">{ctx.settings.restaurantName}</div></div>}
           </div>

@@ -10,8 +10,8 @@ export const SignInBrand = React.createContext(null);
 export const DEFAULT_NAME = 'Our Restaurant';
 
 /** The restaurant's logo, or the first letter of its name in its color. */
-export function BrandMark({ name, logo, size = 32 }) {
-  if (logo) return <img className="brand-logo" src={logo} alt="" style={{ height: size, maxWidth: size * 4 }} />;
+export function BrandMark({ name, logo, size = 32, alt = '' }) {
+  if (logo) return <img className="brand-logo" src={logo} alt={alt} style={{ height: size, maxWidth: size * 4 }} />;
   return <div className="brand-mark" style={{ width: size, height: size }}>{(String(name || 'S').trim()[0] || 'S').toUpperCase()}</div>;
 }
 
