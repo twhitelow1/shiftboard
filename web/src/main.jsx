@@ -337,14 +337,16 @@ function App() {
     </header>
   );
 
+  const sideLogo = logoUrl(ctx.settings, IS_DEMO); // with a logo uploaded, the sidebar shows it without the name beside it
   return (
     <I18nCtx.Provider value={i18n}>
     <Ctx.Provider value={ctx}>
       <div className="app">
         <aside className="sidebar">
           <div className="brand">
-            <BrandMark name={ctx.settings.restaurantName} logo={logoUrl(ctx.settings, IS_DEMO)} />
-            {ctx.settings.restaurantName && ctx.settings.restaurantName !== DEFAULT_NAME
+            <BrandMark name={ctx.settings.restaurantName} logo={sideLogo} size={sideLogo ? 44 : 32} alt={sideLogo ? (ctx.settings.restaurantName || t('main.shiftboard')) : ''} />
+            {sideLogo ? null /* an uploaded logo stands alone: the name already is in it */
+              : ctx.settings.restaurantName && ctx.settings.restaurantName !== DEFAULT_NAME
               ? <div style={{ minWidth: 0 }}><div className="brand-name">{ctx.settings.restaurantName}</div><div className="brand-sub">{t('main.shiftboard')}</div></div>
               : <div style={{ minWidth: 0 }}><div className="brand-name">{t('main.shiftboard')}</div><div className="brand-sub">{ctx.settings.restaurantName}</div></div>}
           </div>
