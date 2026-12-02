@@ -1,9 +1,10 @@
 // Menu training: the menu study guide, quizzes, the leaderboard and the employee manual (the managers on duty are on
-// My Shifts and Today on the floor, not here). Routes: #/training/menu | study | quizzes | quiz/<attemptId> | board | manual | manual/<pageId>
+// My Shifts and Today on the floor, not here). Routes: #/training/menu | study[/review|guest|allergens] | quizzes | quiz/<attemptId> | board | manual | manual/<pageId>
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../ui.jsx';
 import { TIcon, useT } from './TrainingShared.jsx';
-import { MenuGuide, StudyMode } from './TrainingMenu.jsx';
+import { MenuGuide } from './TrainingMenu.jsx';
+import { StudyHub } from './TrainingStudy.jsx';
 import { QuizList, QuizTake } from './TrainingQuiz.jsx';
 import { Leaderboard } from './TrainingBoard.jsx';
 import { Manual, ManualPage } from './TrainingManual.jsx';
@@ -19,7 +20,7 @@ export default function Training({ parts = [] }) {
   const t = useT();
   const tab = parts[1] || 'menu';
   if (tab === 'quiz' && parts[2]) return <div className="tr"><QuizTake attemptId={parts[2]} /></div>;
-  if (tab === 'study') return <div className="tr"><StudyMode /></div>;
+  if (tab === 'study') return <div className="tr"><StudyHub mode={parts[2]} /></div>;
   if (tab === 'manual' && parts[2]) return <div className="tr"><ManualPage id={parts[2]} /></div>;
   const current = TABS.some((x) => x.key === tab) ? tab : 'menu';
   return (

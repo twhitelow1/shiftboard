@@ -1,114 +1,335 @@
-// Flashcards: photo → name, name → allergens, or name → what's in it, for the whole menu or one section.
-// Tap the card to flip it; swipe or use the buttons to move; Shuffle mixes the deck. 86'd items are left out.
-import { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+// Study the menu, like the website's Menu training → Study (web/src/pages/TrainingStudy.jsx), for one section or all:
+//   Flashcards      one item per card with its section and n/total; the front is the name (or the photo) and the back
+//                   shows the field picked (description, how to describe it to a guest, memory cues, price, allergens,
+//                   dietary notes). "Need practice" / "I know it ✓" / "Skip" are saved per person (training.flashcards.*).
+//   Review          only what's marked "Need practice" or was missed in a quiz; "I know it" takes it out.
+//   Guest practice  "A guest asks: Can you tell me about the …?"; the answer is everything about the item.
+//   Allergens       every item's allergens and dietary notes, searchable.
+// 86'd items are left out of the decks. Open with ?mode=review|guest|allergens.
+import { useLocalSearchParams } from 'expo-router';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { TrainingPhoto } from '@/components/TrainingPhoto';
-import { useMenu } from '@/components/training/useMenu';
-import { Badge, Button, Card, Empty, Loading, Row, Segmented, Txt, useColors } from '@/components/ui';
-import { useI18n } from '@/i18n';
+import { useMenu, type MenuView } from '@/components/training/useMenu';
+import { Badge, Button, Card, Chips, Empty, Loading, Row, Tabs, Txt, useColors, useToast } from '@/components/ui';
+import { useI18n, type MsgKey } from '@/i18n';
+import { useErrorText, useRpc } from '@/lib/hooks';
+import { useApp } from '@/lib/session';
+import { money, norm, reviewDeck } from '@/lib/training';
+import type { FlashProgress } from '@/lib/types';
 
-type Mode = 'photo' | 'allergens' | 'ingredients';
+type Mode = 'cards' | 'review' | 'guest' | 'allergens';
+type Field = 'description' | 'selling' | 'cues' | 'price' | 'allergens' | 'dietary' | 'photo';
+type Item = MenuView['items'][number];
+const MODES: Mode[] = ['cards', 'review', 'guest', 'allergens'];
+const MODE_LABEL: Record<Mode, MsgKey> = { cards: 'study.modeCards', review: 'study.modeReview', guest: 'study.modeGuest', allergens: 'study.modeAllergenList' };
+const FIELDS: Field[] = ['description', 'selling', 'cues', 'price', 'allergens', 'dietary', 'photo'];
+const FIELD_LABEL: Record<Field, MsgKey> = {
+  description: 'study.fieldDescription', selling: 'study.fieldSelling', cues: 'study.fieldCues', price: 'study.fieldPrice',
+  allergens: 'study.fieldAllergens', dietary: 'study.fieldDietary', photo: 'study.fieldPhoto',
+};
+
+/** A card's place in shuffle number `seed`: the same every render, different for each shuffle. */
+function shuffleKey(id: string, seed: number) {
+  let h = 2166136261 ^ seed;
+  for (let k = 0; k < id.length; k++) h = Math.imul(h ^ id.charCodeAt(k), 16777619);
+  return (h >>> 0) / 4294967296;
+}
 
 export default function Study() {
   const { t } = useI18n();
-  const c = useColors();
+  const { client } = useApp();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'cards');
   const { view: menu } = useMenu();
-  const [mode, setMode] = useState<Mode>('photo');
+  const got = useRpc<FlashProgress>('training.flashcards.get');
+  const [mine, setProgress] = useState<FlashProgress | null>(null); // the latest answer to a mark, over what was loaded
+  const progress = mine ?? got.data;
   const [cat, setCat] = useState('');
-  const [seed, setSeed] = useState(0);
-  const [i, setI] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const deck = useMemo(() => {
-    if (!menu) return [];
-    let cards = menu.items.filter((it) => !it.eightySixed && (!cat || it.category === cat) && (mode !== 'photo' || it.photos.length));
-    if (seed) cards = cards.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-    return cards;
-  }, [menu, mode, cat, seed]);
-  const reset = (fn: () => void) => { fn(); setI(0); setFlipped(false); };
-  const move = (d: number) => { setFlipped(false); setI((x) => Math.max(0, Math.min(deck.length - 1, x + d))); };
-  const moveRef = useRef(move);
-  moveRef.current = move;
-  const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy),
-    onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 50) moveRef.current(g.dx < 0 ? 1 : -1); },
-  })).current;
+  const [field, setField] = useState<Field>('description');
+
+  const mark = async (itemId: string, status: 'mastered' | 'practice') => {
+    setProgress((cur) => { const p = cur ?? got.data; return p && {
+      ...p,
+      mastered: status === 'mastered' ? [...p.mastered.filter((x) => x !== itemId), itemId] : p.mastered.filter((x) => x !== itemId),
+      practice: status === 'practice' ? [...p.practice.filter((x) => x !== itemId), itemId] : p.practice.filter((x) => x !== itemId),
+      marks: { ...p.marks, [itemId]: { status, from: 'card' } },
+    }; });
+    try { setProgress(await client.call<FlashProgress>('training.flashcards.mark', { itemId, status })); } catch (e) { toast(errorText(e), 'bad'); }
+  };
+  const reset = async () => {
+    try { setProgress(await client.call<FlashProgress>('training.flashcards.reset', {})); toast(t('study.resetDone')); } catch (e) { toast(errorText(e), 'bad'); }
+  };
 
   if (!menu) return <Screen title={t('study.title')} back bottomInset><Loading /></Screen>;
-  const k = Math.min(i, Math.max(0, deck.length - 1));
-  const card = deck[k];
   return (
     <Screen title={t('study.title')} back bottomInset>
-      <Segmented value={mode} onChange={(m) => reset(() => setMode(m))} options={[
-        { value: 'photo', label: t('study.modePhoto') }, { value: 'allergens', label: t('study.modeAllergens') }, { value: 'ingredients', label: t('study.modeIngredients') },
-      ]} />
+      {mode !== 'allergens' && progress ? <ProgressCard p={progress} onReset={reset} /> : null}
+      <Tabs value={mode} onChange={setMode} tabs={MODES.map((m) => ({ value: m, label: t(MODE_LABEL[m]), count: m === 'review' ? progress?.practice.length : undefined }))} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {[['', t('common.all')] as const, ...menu.categories.map((cg) => [cg, menu.cat(cg)] as const)].map(([v, label]) => {
-          const on = cat === v;
-          return (
-            <Pressable key={v || 'all'} onPress={() => reset(() => setCat(on && v ? '' : v))} accessibilityRole="tab" accessibilityState={{ selected: on }}
-              style={[styles.cat, { borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.surface }]}>
-              <Text style={{ color: on ? c.onBrand : c.text2, fontWeight: '700', fontSize: 14 }}>{label}</Text>
-            </Pressable>
-          );
-        })}
+        {[['', t('common.all')] as const, ...menu.categories.map((cg) => [cg, menu.cat(cg)] as const)].map(([v, label]) => (
+          <CatChip key={v || 'all'} label={label} on={cat === v} onPress={() => setCat(cat === v && v ? '' : v)} />
+        ))}
       </ScrollView>
-      {!card ? <Card><Empty icon="cards" title={mode === 'photo' ? t('study.noPhotos') : t('menu.noItems')} /></Card> : (
-        <>
-          <Pressable {...pan.panHandlers} onPress={() => setFlipped(!flipped)} accessibilityRole="button"
-            accessibilityLabel={flipped ? t('study.showQuestion') : t('study.showAnswer')} accessibilityHint={t('study.tapToFlip')}
-            style={[styles.card, { borderColor: flipped ? c.brand : c.border, backgroundColor: flipped ? c.brandSoft : c.surface }]}>
-            {!flipped ? (
-              mode === 'photo' ? (
-                <>
-                  <TrainingPhoto id={card.photos[0]?.id} style={styles.photo} />
-                  <Txt v="small" tone="faint">{t('study.tapToFlip')}</Txt>
-                </>
-              ) : (
-                <View style={styles.face}>
-                  <Txt v="title" style={{ textAlign: 'center' }}>{card.name}</Txt>
-                  <Txt tone="muted">{menu.cat(card.category)}</Txt>
-                  <Txt v="h2" tone="brand" style={{ marginTop: 16, textAlign: 'center' }}>{mode === 'allergens' ? t('study.qAllergens') : t('study.qIngredients')}</Txt>
-                  <Txt v="small" tone="faint">{t('study.tapToFlip')}</Txt>
-                </View>
-              )
-            ) : (
-              <View style={styles.face}>
-                <Txt v={mode === 'photo' ? 'title' : 'h2'} style={{ textAlign: 'center' }}>{card.name}</Txt>
-                {mode === 'photo' ? (
-                  <>
-                    <Txt tone="muted">{menu.cat(card.category)}</Txt>
-                    {card.description ? <Txt v="small" style={{ textAlign: 'center' }}>{card.description}</Txt> : null}
-                  </>
-                ) : mode === 'allergens' ? (
-                  <>
-                    {card.allergens.length ? (
-                      <View style={styles.badges}>{card.allergens.map((a) => <Badge key={a} tone="bad" text={menu.allergenName(a)} />)}</View>
-                    ) : <Txt v="h3" style={{ textAlign: 'center' }}>{t('menu.noMajorAllergens')}</Txt>}
-                    {card.dietary.length ? <Txt v="small" tone="muted">{card.dietary.map(menu.diet).join(' · ')}</Txt> : null}
-                  </>
-                ) : <Txt v="h3" style={{ textAlign: 'center' }}>{card.keyIngredients.length ? card.keyIngredients.join(', ') : t('study.noIngredients')}</Txt>}
-              </View>
-            )}
-          </Pressable>
-          <Row>
-            <Button icon="left" title={t('common.previous')} disabled={k === 0} onPress={() => move(-1)} style={{ flex: 1 }} />
-            <Txt v="small" tone="muted" style={{ minWidth: 64, textAlign: 'center' }}>{t('study.position', { n: k + 1, count: deck.length })}</Txt>
-            <Button kind="primary" title={t('common.next')} disabled={k >= deck.length - 1} onPress={() => move(1)} style={{ flex: 1 }} />
-          </Row>
-          <Button kind="ghost" icon="shuffle" title={t('study.shuffle')} onPress={() => reset(() => setSeed((s) => s + 1))} />
-          <Txt v="small" tone="faint" style={{ textAlign: 'center' }}>{t('study.help')}</Txt>
-        </>
-      )}
+      {mode === 'allergens' ? <AllergenList menu={menu} cat={cat} />
+        : <Deck key={`${mode}|${cat}|${field}`} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} />}
+      <Txt v="tiny" tone="faint" style={{ textAlign: 'center', marginTop: 8 }}>{t('study.disclaimer')}</Txt>
     </Screen>
+  );
+}
+
+function CatChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }}
+      style={[styles.cat, { borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.surface }]}>
+      <Text style={{ color: on ? c.onBrand : c.text2, fontWeight: '700', fontSize: 14 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function ProgressCard({ p, onReset }: { p: FlashProgress; onReset: () => void }) {
+  const { t } = useI18n();
+  const [sure, setSure] = useState(false);
+  return (
+    <Card style={{ gap: 10 }}>
+      <Row gap={8} style={{ alignItems: 'flex-start' }}>
+        <Stat n={String(p.mastered.length)} label={t('study.mastered')} sub={t('study.ofTotal', { total: p.total })} tone="ok" />
+        <Stat n={String(p.practice.length)} label={t('study.needsPractice')} tone="warn" />
+        <Stat n={p.quizPct == null ? '—' : `${p.quizPct}%`} label={t('study.quizScore')} tone="text" />
+      </Row>
+      {p.mastered.length + p.practice.length > 0 ? (
+        <Button small kind={sure ? 'danger' : 'ghost'} icon={sure ? 'trash' : undefined} title={t('study.resetProgress')} style={{ alignSelf: 'flex-start' }}
+          onPress={() => (sure ? (setSure(false), onReset()) : setSure(true))} />
+      ) : null}
+    </Card>
+  );
+}
+function Stat({ n, label, sub, tone }: { n: string; label: string; sub?: string; tone: 'ok' | 'warn' | 'text' }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Txt v="title" tone={tone}>{n}</Txt>
+      <Txt v="tiny" tone="muted" bold>{label}</Txt>
+      {sub ? <Txt v="tiny" tone="faint">{sub}</Txt> : null}
+    </View>
+  );
+}
+
+function Deck({ mode, menu, cat, field, setField, progress, onMark }: {
+  mode: Mode; menu: MenuView; cat: string; field: Field; setField: (f: Field) => void; progress: FlashProgress | null; onMark: (id: string, s: 'mastered' | 'practice') => void;
+}) {
+  const { t, tn } = useI18n();
+  const c = useColors();
+  const [seed, setSeed] = useState(0);
+  const [i, setI] = useState(0);
+  const [open, setOpen] = useState(false);
+  const f: Field | 'all' = mode === 'cards' ? field : 'all';
+  // Menu order, or a shuffled order per Shuffle that stays put while marks change (a card leaving review doesn't reshuffle).
+  const deck = useMemo(() => {
+    const base = mode === 'review' ? reviewDeck(menu.items, progress, cat)
+      : menu.items.filter((it) => !it.eightySixed && (!cat || it.category === cat) && (f !== 'photo' || it.photos.length));
+    return seed ? [...base].sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed)) : base;
+  }, [menu, mode, cat, f, progress, seed]);
+  const shuffle = () => { setSeed((s) => s + 1); setI(0); setOpen(false); };
+  const step = (d: number) => { setOpen(false); setI((x) => Math.max(0, Math.min(deck.length, x + d))); };
+  const touchX = useRef(0); // swipe left or right on the card to move
+  const card = deck[i];
+  const answer = (status: 'mastered' | 'practice' | null) => {
+    if (!card) return;
+    if (status) onMark(card.id, status);
+    if (mode === 'review' && status === 'mastered') setOpen(false); else step(1); // in review, the next card moves into its place
+  };
+
+  const tools = (
+    <View style={{ gap: 8 }}>
+      {mode === 'cards' ? (
+        <>
+          <Txt v="tiny" tone="muted" bold style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{t('study.backShows')}</Txt>
+          <Chips single label={t('study.backShows')} value={[field]} onChange={(v) => { if (v[0]) setField(v[0]); }} options={FIELDS.map((x) => ({ value: x, label: t(FIELD_LABEL[x]) }))} />
+        </>
+      ) : null}
+      <Button small kind="ghost" icon="shuffle" title={t('study.shuffle')} onPress={shuffle} style={{ alignSelf: 'flex-start' }} />
+    </View>
+  );
+  if (mode === 'review' && progress && !deck.length && i === 0) {
+    return <>{tools}<Card><Empty icon="check" title={t('study.reviewEmpty')} body={t('study.reviewEmptyBody')} /></Card></>;
+  }
+  if (!deck.length && !(mode === 'review' && i > 0)) {
+    return <>{tools}<Card><Empty icon="cards" title={f === 'photo' ? t('study.noPhotos') : t('menu.noItems')} /></Card></>;
+  }
+  if (!card) {
+    return (
+      <>{tools}
+        <Card style={{ alignItems: 'center', gap: 12 }}>
+          <Icon name="check" size={28} color={c.ok} />
+          <Txt v="h3" style={{ textAlign: 'center' }}>{tn('study.deckDone', deck.length || i)}</Txt>
+          <Button kind="primary" title={t('study.startAgain')} onPress={() => { setI(0); setOpen(false); }} />
+        </Card>
+      </>
+    );
+  }
+  const st = progress?.marks?.[card.id];
+  return (
+    <>
+      {tools}
+      <View onTouchStart={(e) => { touchX.current = e.nativeEvent.pageX; }}
+        onTouchEnd={(e) => { const dx = e.nativeEvent.pageX - touchX.current; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }}
+        style={[styles.card, { borderColor: open ? c.brand : c.border, backgroundColor: c.surface }]}>
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          <Txt v="tiny" tone="brand" bold style={{ textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 1 }}>{menu.cat(card.category)}</Txt>
+          {st ? <Badge tone={st.status === 'mastered' ? 'ok' : 'warn'} text={st.status === 'mastered' ? t('study.mastered') : st.from === 'quiz' ? t('study.missedInQuiz') : t('study.needsPractice')} /> : null}
+          <View style={{ flex: 1 }} />
+          <Txt v="small" tone="muted">{t('study.count', { n: i + 1, total: deck.length })}</Txt>
+        </Row>
+        <View style={styles.front}>
+          {mode === 'guest' ? (
+            <>
+              <Txt tone="muted" bold>{t('study.guestAsks')}</Txt>
+              <Txt v="title" style={{ textAlign: 'center' }}>{t('study.guestQuestion', { item: card.name })}</Txt>
+            </>
+          ) : f === 'photo' ? (
+            <>
+              <TrainingPhoto id={card.photos[0]?.id} style={styles.photo} />
+              {!open ? <Txt tone="muted" bold>{t('study.whichItem')}</Txt> : null}
+            </>
+          ) : <Txt v="title" style={{ textAlign: 'center' }}>{card.name}</Txt>}
+        </View>
+        {open ? (
+          <View style={[styles.back, { backgroundColor: c.brandSoft }]}>
+            {f === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={f} />}
+          </View>
+        ) : null}
+        <Button kind={open ? 'secondary' : 'primary'} title={open ? t('study.hide') : t('study.reveal')} onPress={() => setOpen(!open)} />
+      </View>
+      <Row>
+        <Button title={t('study.needPractice')} onPress={() => answer('practice')} style={{ flex: 1, borderColor: c.warn }} />
+        <Button kind="ok" title={t('study.knowIt')} onPress={() => answer('mastered')} style={{ flex: 1 }} />
+      </Row>
+      <Button kind="ghost" icon="right" title={t('study.skip')} onPress={() => answer(null)} />
+    </>
+  );
+}
+
+function Nothing() { const { t } = useI18n(); return <Txt tone="muted" style={{ textAlign: 'center' }}>{t('study.nothingWritten')}</Txt>; }
+function Allergens({ it, menu, left }: { it: Item; menu: MenuView; left?: boolean }) {
+  const { t } = useI18n();
+  return it.allergens.length
+    ? <View style={[styles.badges, left && { justifyContent: 'flex-start' }]}>{it.allergens.map((a) => <Badge key={a} tone="bad" text={menu.allergenName(a)} />)}</View>
+    : <Txt v="small" tone="muted" style={!left && { textAlign: 'center' }}>{t('menu.noMajorAllergens')}</Txt>;
+}
+function Dietary({ it, menu, left }: { it: Item; menu: MenuView; left?: boolean }) {
+  const { t } = useI18n();
+  return it.dietary.length
+    ? <View style={[styles.badges, left && { justifyContent: 'flex-start' }]}>{it.dietary.map((d) => <Badge key={d} tone="ok" text={menu.diet(d)} />)}</View>
+    : <Txt v="small" tone="muted" style={!left && { textAlign: 'center' }}>{t('study.noDietary')}</Txt>;
+}
+const hasSelling = (it: Item) => !!(it.selling?.notes || it.selling?.pairings);
+/** Our selling notes, and what it pairs with. */
+function Selling({ it, center }: { it: Item; center?: boolean }) {
+  const { t } = useI18n();
+  const align = center ? { textAlign: 'center' as const } : null;
+  return (
+    <View style={{ gap: 6 }}>
+      {it.selling?.notes ? <Txt v={center ? 'h3' : 'body'} style={align}>{it.selling.notes}</Txt> : null}
+      {it.selling?.pairings ? <Txt v="small" tone="muted" bold style={align}>{`${t('menu.pairings')}: ${it.selling.pairings}`}</Txt> : null}
+    </View>
+  );
+}
+
+function Back({ it, menu, field }: { it: Item; menu: MenuView; field: Field }) {
+  const { t } = useI18n();
+  const big = (s: string) => <Txt v="h2" style={{ textAlign: 'center' }}>{s}</Txt>;
+  if (field === 'photo') return <Txt v="title" style={{ textAlign: 'center' }}>{it.name}</Txt>;
+  if (field === 'description') return it.description ? big(it.description) : <Nothing />;
+  if (field === 'selling') return hasSelling(it) ? <Selling it={it} center /> : <Nothing />;
+  if (field === 'cues') return it.keyIngredients.length ? big(it.keyIngredients.join(' · ')) : <Nothing />;
+  if (field === 'price') return <Txt v="title" style={{ textAlign: 'center' }}>{it.price != null ? money(it.price) : t('study.noPrice')}</Txt>;
+  if (field === 'allergens') return <Allergens it={it} menu={menu} />;
+  return <Dietary it={it} menu={menu} />;
+}
+
+function FullDetail({ it, menu }: { it: Item; menu: MenuView }) {
+  const { t } = useI18n();
+  const rows: [MsgKey, ReactNode][] = [
+    ['study.section', <Txt key="s">{menu.cat(it.category)}</Txt>],
+    ['study.description', it.description ? <Txt key="d">{it.description}</Txt> : <NothingLeft key="d" />],
+    ['study.selling', hasSelling(it) ? <Selling key="h" it={it} /> : <NothingLeft key="h" />],
+    ['study.cues', it.keyIngredients.length ? <Txt key="c">{it.keyIngredients.join(' · ')}</Txt> : <NothingLeft key="c" />],
+    ['menu.allergens', <Allergens key="a" it={it} menu={menu} left />],
+    ['study.dietary', <Dietary key="t" it={it} menu={menu} left />],
+    ['study.price', <Txt key="p">{it.price != null ? money(it.price) : t('study.noPrice')}</Txt>],
+  ];
+  return (
+    <View style={{ gap: 10 }}>
+      {rows.map(([k, v]) => (
+        <View key={k} style={{ gap: 2 }}>
+          <Txt v="tiny" tone="muted" bold style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{t(k)}</Txt>
+          {v}
+        </View>
+      ))}
+    </View>
+  );
+}
+function NothingLeft() { const { t } = useI18n(); return <Txt tone="muted">{t('study.nothingWritten')}</Txt>; }
+
+function AllergenList({ menu, cat }: { menu: MenuView; cat: string }) {
+  const { t } = useI18n();
+  const c = useColors();
+  const [q, setQ] = useState('');
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const shown = menu.items.filter((it) => {
+    if (cat && it.category !== cat) return false;
+    if (!words.length) return true;
+    const hay = norm([it.name, it.raw.name, menu.cat(it.category), ...it.allergens.map(menu.allergenName), ...it.dietary.map(menu.diet), ...it.keyIngredients].join(' '));
+    return words.every((w) => hay.includes(w));
+  });
+  return (
+    <>
+      <View style={[styles.search, { borderColor: c.border, backgroundColor: c.surface }]}>
+        <Icon name="search" size={18} color={c.text3} />
+        <TextInput value={q} onChangeText={setQ} placeholder={t('study.searchAllergens')} placeholderTextColor={c.text3} accessibilityLabel={t('study.searchAllergens')}
+          style={[styles.searchInput, { color: c.text }]} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" />
+      </View>
+      {!shown.length ? <Card><Empty icon="search" title={t('menu.nothingMatches')} /></Card> : null}
+      {menu.categories.map((cg) => {
+        const list = shown.filter((it) => it.category === cg);
+        if (!list.length) return null;
+        return (
+          <View key={cg} style={{ gap: 8 }}>
+            <Txt v="small" tone="muted" bold style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{menu.cat(cg)}</Txt>
+            <Card pad={false}>
+              {list.map((it, k) => (
+                <View key={it.id} style={[styles.row, k > 0 && { borderTopWidth: 1, borderTopColor: c.border }, it.eightySixed && { opacity: 0.7 }]}>
+                  <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                    <Txt bold style={{ flexShrink: 1 }}>{it.name}</Txt>
+                    {it.eightySixed ? <Badge tone="bad" text={t('menu.eightySixed')} /> : null}
+                    {it.price != null ? <Txt v="small" tone="muted">{money(it.price)}</Txt> : null}
+                  </Row>
+                  <Allergens it={it} menu={menu} left />
+                  {it.dietary.length ? <Dietary it={it} menu={menu} left /> : null}
+                </View>
+              ))}
+            </Card>
+          </View>
+        );
+      })}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   cat: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
-  card: { minHeight: 320, borderWidth: 2, borderRadius: 20, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 10, overflow: 'hidden' },
+  card: { minHeight: 280, borderWidth: 2, borderRadius: 20, padding: 16, gap: 12 },
+  front: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  back: { borderRadius: 12, padding: 14 },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
-  face: { alignItems: 'center', gap: 8 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 48 },
+  searchInput: { flex: 1, fontSize: 16, minHeight: 46 },
+  row: { padding: 14, gap: 8 },
 });

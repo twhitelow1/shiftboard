@@ -266,3 +266,63 @@
 .tr-mod-shown { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
 .tr-mod-shown-row { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; cursor: pointer; }
 .tr-mod-shown-row input { width: 20px; height: 20px; }
+
+/* Study (pages/TrainingStudy.jsx): flashcards, review, guest practice, the allergen list */
+.st.tr-study { max-width: 720px; }
+.st-title { font-size: 20px; font-weight: 800; margin: 0; }
+.st-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; margin-bottom: 12px; align-items: start; }
+.st-stat { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12.5px; color: var(--text-2); font-weight: 600; overflow-wrap: anywhere; }
+.st-stat b { font-size: 24px; line-height: 1.1; color: var(--text); font-weight: 800; }
+.st-stat.ok b { color: var(--ok); }
+.st-stat.warn b { color: var(--warn); }
+.st-reset { grid-column: 1 / -1; justify-self: start; }
+.st-modes { display: flex; margin-bottom: 10px; }
+.st-modes button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; }
+.st-count { min-width: 18px; height: 18px; border-radius: 9px; background: var(--warn); color: #fff; font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; padding: 0 5px; }
+.st-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+.st-tools > .btn { margin-left: auto; }
+.st-picker { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; max-width: 340px; }
+.st-picker .tr-kicker { margin-bottom: 3px; }
+.st-card { border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 260px; touch-action: pan-y; margin-bottom: 10px; }
+.st-card.open { border-color: var(--brand); }
+.st-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.st-section { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); overflow-wrap: anywhere; }
+.st-front { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; min-width: 0; }
+.st-name { font-size: 26px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.st-ask { font-weight: 700; color: var(--text-2); }
+.st-photo { width: 100%; max-width: 480px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; max-height: 45vh; max-height: 45dvh; }
+.st-back { background: var(--brand-soft); border-radius: 12px; padding: 14px; animation: tr-flip .25s ease-out; text-align: center; overflow-wrap: anywhere; }
+.st-answer { font-size: 17px; font-weight: 600; line-height: 1.45; }
+.st-answer-big { font-size: 24px; font-weight: 800; }
+.st-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.st-back .badge { font-size: 13px; padding: 4px 10px; white-space: normal; }
+.st-detail { margin: 0; display: grid; gap: 10px; text-align: left; }
+.st-detail dd { margin: 0; }
+.st-detail .st-badges { justify-content: flex-start; }
+.st-reveal { align-self: center; min-width: 180px; }
+.st-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+.st-actions .btn { justify-content: center; white-space: normal; min-height: 42px; height: auto; line-height: 1.2; }
+.st-practice { color: var(--warn); border-color: var(--warn); }
+.st-know { color: var(--ok); border-color: var(--ok); }
+.st-help { text-align: center; margin-top: 8px; }
+.st-done { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--ok); }
+.st-done-text { color: var(--text); font-weight: 700; font-size: 17px; }
+.st-search { display: flex; margin-bottom: 12px; }
+.st-allergen-list { padding: 0; overflow: hidden; }
+.st-allergen-row { padding: 12px 14px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.st-allergen-row:first-child { border-top: 0; }
+.st-allergen-row.is86 { opacity: .7; }
+.st-allergen-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.st-allergen-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.st-allergen-facts .st-badges { justify-content: flex-start; }
+.st-allergen-facts .muted { font-size: 13px; }
+.st-disclaimer { margin: 18px 4px 8px; font-size: 12px; color: var(--text-3); text-align: center; }
+@media (max-width: 480px) {
+  .st-actions { grid-template-columns: 1fr 1fr; }
+  .st-skip { grid-column: 1 / -1; }
+  .st-allergen-facts { grid-template-columns: 1fr; }
+  .st-name { font-size: 22px; }
+  .st-modes button { flex: 1 1 40%; }
+  .st-help { display: none; }
+}
+.st-pairs { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
