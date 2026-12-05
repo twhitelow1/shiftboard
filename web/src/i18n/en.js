@@ -32,6 +32,7 @@ import aiDraft, { roles as aiDraftRoles, scheduleLog as aiDraftLog } from './en-
 import inventory, { roles as inventoryRoles, claude as inventoryClaude } from './en-inventory.js'; // Inventory control (an add-on)
 import learning, { roles as learningRoles } from './en-learning.js'; // Learning: sign-offs, onboarding, points, AI quizzes, the policy builder
 import flashcards from './en-flashcards.js'; // Menu training → Study: flashcards, review, guest practice, allergens
+import decks from './en-decks.js'; // drinks in Menu training, the ingredient decks, flashcard decks and Create with AI
 const catalog = {
   lang: {
     change: 'Change language',
@@ -2357,6 +2358,7 @@ const catalog = {
   ...inventory,
   ...learning,
   ...flashcards,
+  ...decks,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows

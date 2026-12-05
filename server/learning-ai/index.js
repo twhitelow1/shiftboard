@@ -2,19 +2,22 @@
 //
 //   POST /api/rpc/quizDrafts.generate  { source, itemIds?, categories?, recipeIds?, pageId?, focus?, title? }  → a quiz draft
 //   POST /api/rpc/policies.chat        { id, message }                                                       → the policy, one turn on
+//   POST /api/rpc/decks.generate       { source, itemIds?, categories?, recipeIds?, focus?, count?, title? } → a flashcard deck draft
 //
 // core/quiz-ai.js and core/policies.js build what the AI gets (packageFor: content only, no people, no ids; staff names,
 // emails and phone numbers in the text replaced), with the caller's permissions. The AI answers JSON (structured output);
 // core validates it and saves a draft (learningInput). Nothing is published by the AI: a manager edits and publishes.
-// Every call goes through server/ai/ (aiFor): metered and capped per restaurant under the purposes 'quiz_generate' and
-// 'policy_builder'. The model is asked outside the write lock. No key, a cap reached, or the AI down: a friendly error.
+// core/decks.js builds a deck's package the same way (item names, descriptions, ingredients and allergens only).
+// Every call goes through server/ai/ (aiFor): metered and capped per restaurant under the purposes 'quiz_generate',
+// 'policy_builder' and 'flashcards_generate'. The model is asked outside the write lock. No key, a cap reached, or the AI down: a friendly error.
 import { createService, AppError } from '../../core/service.js';
 import { QUIZ_PURPOSE, POLICY_PURPOSE } from '../../core/learning.js';
+import { DECK_PURPOSE } from '../../core/decks.js';
 import { roleRefusal, ROLE_OFF } from '../../core/role-features.js';
 import { aiFor, AiUnavailable } from '../ai/index.js';
-import { QUIZ_SYSTEM, QUIZ_SCHEMA, quizMessage, POLICY_SYSTEM, POLICY_SCHEMA, policyMessage } from './prompt.js';
+import { QUIZ_SYSTEM, QUIZ_SCHEMA, quizMessage, POLICY_SYSTEM, POLICY_SCHEMA, policyMessage, DECK_SYSTEM, DECK_SCHEMA, deckMessage } from './prompt.js';
 
-export const LEARNING_AI_METHODS = new Set(['quizDrafts.generate', 'policies.chat']);
+export const LEARNING_AI_METHODS = new Set(['quizDrafts.generate', 'policies.chat', 'decks.generate']);
 
 const MSG = {
   en: { unreadable: 'The AI’s answer couldn’t be read. Try again.', refusal: 'The AI couldn’t help with this one. Try saying it another way.' },
@@ -67,6 +70,12 @@ export function createLearningAi({ db, env = {}, tenant = null, now = () => Date
     return write(caller, opts, { quiz: { ...json, maps: prep.maps, costUsd } }, (s, actor) => s.call(actor, 'quizDrafts.generate', args));
   }
 
+  async function generateDeck(caller, args, opts) {
+    const prep = await read(caller, 'decks.generate', opts, (s, actor) => s.decks.deckPackage(actor, args));
+    const { json, costUsd } = await ask(prep.lang, caller, { purpose: DECK_PURPOSE, system: DECK_SYSTEM, schema: DECK_SCHEMA, content: deckMessage(prep.pkg), maxTokens: 12_000 });
+    return write(caller, opts, { deck: { ...json, maps: prep.maps, costUsd } }, (s, actor) => s.call(actor, 'decks.generate', args));
+  }
+
   async function chatPolicy(caller, args, opts) {
     const prep = await read(caller, 'policies.chat', opts, (s, actor) => s.learning.policyPackage(actor, args));
     const { json } = await ask(prep.lang, caller, { purpose: POLICY_PURPOSE, system: POLICY_SYSTEM, schema: POLICY_SCHEMA, content: policyMessage(prep.pkg), maxTokens: 12_000 });
@@ -78,6 +87,7 @@ export function createLearningAi({ db, env = {}, tenant = null, now = () => Date
     rpc(caller, method, args, opts = {}) {
       if (method === 'quizDrafts.generate') return generateQuiz(caller, args || {}, opts);
       if (method === 'policies.chat') return chatPolicy(caller, args || {}, opts);
+      if (method === 'decks.generate') return generateDeck(caller, args || {}, opts);
       throw new AppError(404, `Unknown method ${method}`);
     },
   };

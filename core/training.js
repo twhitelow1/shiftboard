@@ -25,10 +25,11 @@
 // sections. People whose language is Spanish (user.language === 'es') see it where it exists, English otherwise.
 // Words the app writes itself (generated quiz questions, allergen names, notifications) are in TEXT below.
 import { uid } from './store.js';
-import { atLeast, canManageSchedule, canChangeSettings, canSeeContacts } from './roles.js';
+import { atLeast, canManageSchedule, canChangeSettings, canSeeContacts, roleOf } from './roles.js';
 import { isManagerJob, isModShift } from './mod.js';
 import { addDays, todayStr, daysBetween, shiftSpan, parseDate, MONTHS, DOW_SHORT } from './time.js';
 import { effectiveShift } from './forecast.js';
+import { roleAllows } from './role-features.js';
 
 export const LANGS = ['en', 'es'];
 /** A person's language: their own choice, else the restaurant's default (settings.language), else English. */
@@ -48,7 +49,11 @@ const ALLERGEN_WORDS = {
 // Standard dietary tags (stored in English; the app shows them in the viewer's language).
 export const DIETARY_TAGS = ['vegetarian', 'vegan', 'gluten-free', 'dairy-free', 'spicy'];
 export const DEFAULT_CATEGORIES = ['Starters', 'Mains', 'Sides', 'Desserts', 'Cocktails', 'Beer', 'Wine', 'Non-alcoholic'];
-export const QUESTION_TYPES = ['photo', 'allergen', 'ingredient', 'category', 'price', 'description', 'custom'];
+export const QUESTION_TYPES = ['photo', 'allergen', 'ingredient', 'category', 'price', 'description', 'custom', 'ingredientSet', 'whichHas'];
+/** What a quiz asks when it names no types: the original set (the ingredient-set questions are picked by a manager). */
+export const DEFAULT_TYPES = ['photo', 'allergen', 'ingredient', 'category', 'price', 'description', 'custom'];
+// Drinks, for "Which drink has these ingredients?" (else "Which dish…"): a linked beverage recipe or a drinks section.
+const DRINK_SECTION = /cocktail|mocktail|drink|beer|wine|spirit|liquor|non-?alcoholic|zero.?proof|coffee|tea|juice|soda|bebida|coctel|cerveza|vino|bar\b/i;
 /** Flashcard marks a person can give an item (training.flashcards.*). */
 export const FLASH_STATUSES = ['mastered', 'practice'];
 export const FIELD_GROUPS = ['selling', 'recipe', 'prep'];
@@ -66,6 +71,8 @@ export const TEXT = {
     qCategory: (n) => `Which part of the menu is ${n} on?`,
     qPrice: (n) => `What is the price of ${n}?`,
     qDescription: (n) => `Which description matches ${n}?`,
+    qIngredientSet: (n) => `Which ingredients are in ${n}?`,
+    qWhichHas: (list, drink) => `Which ${drink ? 'drink' : 'dish'} has these ingredients: ${list}?`,
     true: 'True', false: 'False',
     dietary: { vegetarian: 'Vegetarian', vegan: 'Vegan', 'gluten-free': 'Gluten-free', 'dairy-free': 'Dairy-free', spicy: 'Spicy' },
     categories: {},
@@ -81,9 +88,11 @@ export const TEXT = {
     qCategory: (n) => `¿En qué parte del menú está ${n}?`,
     qPrice: (n) => `¿Cuál es el precio de ${n}?`,
     qDescription: (n) => `¿Qué descripción corresponde a ${n}?`,
+    qIngredientSet: (n) => `¿Qué ingredientes lleva ${n}?`,
+    qWhichHas: (list, drink) => `¿Qué ${drink ? 'bebida' : 'platillo'} lleva estos ingredientes: ${list}?`,
     true: 'Verdadero', false: 'Falso',
     dietary: { vegetarian: 'Vegetariano', vegan: 'Vegano', 'gluten-free': 'Sin gluten', 'dairy-free': 'Sin lácteos', spicy: 'Picante' },
-    categories: { starters: 'Entradas', appetizers: 'Entradas', mains: 'Platos fuertes', entrees: 'Platos fuertes', sides: 'Guarniciones', desserts: 'Postres', cocktails: 'Cocteles', beer: 'Cerveza', wine: 'Vino', nonalcoholic: 'Sin alcohol', other: 'Otros', drinks: 'Bebidas', salads: 'Ensaladas', soups: 'Sopas' },
+    categories: { starters: 'Entradas', appetizers: 'Entradas', mains: 'Platos fuertes', entrees: 'Platos fuertes', sides: 'Guarniciones', desserts: 'Postres', cocktails: 'Cocteles', mocktails: 'Cocteles sin alcohol', beer: 'Cerveza', wine: 'Vino', nonalcoholic: 'Sin alcohol', other: 'Otros', drinks: 'Bebidas', salads: 'Ensaladas', soups: 'Sopas' },
     nNewQuiz: (title, due) => `Tienes un nuevo cuestionario: ${title}${due ? `, para el ${due}` : ''}.`,
     nQuizDue: (title, due) => `${title} ahora vence el ${due}.`,
     nReread: (title) => `Lee la página actualizada “${title}” del manual del empleado y toca “Ya lo leí”.`,
@@ -360,6 +369,32 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     if (canSee(actor, item, 'recipe', cfg)) (loc.recipe?.ingredients || []).forEach((r) => add(r.item));
     return out;
   }
+  /** The recipe a menu item is linked to (Recipes → "Add to Menu training", or picked in the recipe editor), if any. */
+  function linkedRecipe(item) {
+    const own = item?.recipeId ? store.get('recipes', item.recipeId) : null;
+    return own || (item ? store.list('recipes', (r) => r.menuItemId === item.id)[0] : null) || null;
+  }
+  /** May this person read recipes (role feature `recipes`, everyone by default)? */
+  const mayReadRecipes = (actor) => !!actor && (roleOf(actor) === 'super_admin' || roleAllows(store.get('users', actor.id) || actor, settings()).recipes === true);
+  /**
+   * An item's ingredients for the ingredient flashcards and the ingredient-set questions: its linked recipe's, in the
+   * recipe's order (when the person may read recipes), else the ones visibleIngredients gives (key ingredients, plus the
+   * menu item's own recipe for the kitchen and bar). { list: [name], lines: [text as the card shows it], source }
+   */
+  function itemIngredients(actor, item, cfg = config(), lang = userLang(actor)) {
+    const r = linkedRecipe(item);
+    if (r && (r.ingredients || []).length && mayReadRecipes(actor)) {
+      const rows = r.ingredients.filter((g) => text(g.name, 60));
+      const names = uniq(rows.map((g) => text(g.name, 60)));
+      const lines = rows.map((g) => [g.amount, g.unit, g.name].map((x) => text(x, 60)).filter(Boolean).join(' ') + (g.note ? ` (${text(g.note, 60)})` : ''));
+      return { list: names, lines, source: 'recipe', recipeId: r.id };
+    }
+    const list = visibleIngredients(actor, item, cfg, lang);
+    return { list, lines: list, source: 'key', recipeId: null };
+  }
+  /** Is this item a drink (a linked beverage recipe, or a drinks section)? */
+  const isDrink = (item) => linkedRecipe(item)?.kind === 'beverage' || DRINK_SECTION.test(String(item?.category || ''));
+
   function customInScope(actor, quiz, scope, cfg) {
     const ids = new Set(scope.map((i) => i.id));
     const picked = new Set(quiz.questionIds || []);
@@ -384,7 +419,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const cfg = config();
     const menu = store.list('menuItems').sort(byOrder);
     const scope = inScope(quiz, menu.filter((i) => !i.eightySixed));
-    const types = new Set(quiz.types?.length ? quiz.types : QUESTION_TYPES);
+    const types = new Set(quiz.types?.length ? quiz.types : DEFAULT_TYPES);
     const nameIn = (it) => (lang === 'es' && has(it.es?.name) ? it.es.name : it.name);
     const catIn = (c) => categoryLabel(c, lang, cfg.categoryEs);
     // An item's description as a quiz answer: its own name (in either language) blanked out so it doesn't give
@@ -451,6 +486,43 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
             if (d && wrong.length < 3 && !same(d, right) && !wrong.some((w) => same(w, d))) wrong.push(d);
           }
           if (wrong.length) add(it.id, { ...base, type: 'description', prompt: T.qDescription(name), choices: [right, ...wrong] });
+        }
+      }
+    }
+    // "Which ingredients are in X?" (the right set of 3 among 4) and "Which drink has these ingredients?".
+    if (types.has('ingredientSet') || types.has('whichHas')) {
+      const sets = new Map(menu.filter((i) => !i.eightySixed).map((i) => [i.id, itemIngredients(actor, i, cfg, lang).list]));
+      const pool = uniq([...sets.values()].flat());
+      const hasAll = (id, picked) => picked.every((x) => (sets.get(id) || []).some((m) => same(m, x)));
+      const join = (arr) => arr.join(', ');
+      for (const it of scope) {
+        const mine = sets.get(it.id) || [];
+        if (mine.length < 3) continue;
+        const name = nameIn(it);
+        const base = { itemId: it.id, itemName: name, category: it.category };
+        const right = shuffle(mine).slice(0, 3);
+        if (types.has('ingredientSet')) {
+          const others = shuffle(pool.filter((x) => !mine.some((m) => same(m, x))));
+          if (others.length >= 2) {
+            // Each wrong set keeps two of the right ones and swaps one (the last one two) for an ingredient it doesn't have.
+            const wrong = [];
+            for (let k = 0; k < others.length && wrong.length < 3; k++) {
+              const swap = k % 3;
+              const set = right.map((x, n) => (n === swap ? others[k] : x));
+              if (wrong.length === 2 && others[k + 1]) set[(swap + 1) % 3] = others[k + 1];
+              const label = join(set);
+              if (!wrong.some((w) => same(w, label))) wrong.push(label);
+            }
+            if (wrong.length === 3) add(it.id, { ...base, type: 'ingredientSet', prompt: T.qIngredientSet(name), choices: [join(right), ...wrong] });
+          }
+        }
+        if (types.has('whichHas')) {
+          // Two or three of its ingredients that no wrong choice has all of.
+          const clue = right.slice(0, mine.length > 3 ? 3 : 2);
+          const others = shuffle(menu.filter((o) => o.id !== it.id && !o.eightySixed && !same(nameIn(o), name) && !hasAll(o.id, clue)));
+          const sameKind = others.filter((o) => isDrink(o) === isDrink(it));
+          const wrong = [...sameKind, ...others.filter((o) => !sameKind.includes(o))].slice(0, 3);
+          if (wrong.length === 3) add(it.id, { ...base, type: 'whichHas', prompt: T.qWhichHas(join(clue), isDrink(it)), choices: [name, ...wrong.map(nameIn)] });
         }
       }
     }
@@ -535,7 +607,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       categories: uniq(list(a.categories).map((c) => text(c, 40))).slice(0, 30),
       itemIds: [...new Set(list(a.itemIds).filter((id) => items.has(id)))],
       questionIds: [...new Set(list(a.questionIds).filter((id) => questions.has(id)))],
-      types: types.length ? [...new Set(types)] : [...QUESTION_TYPES],
+      types: types.length ? [...new Set(types)] : [...DEFAULT_TYPES],
       count: Math.min(50, Math.max(1, Math.round(Number(a.count) || 10))),
       passingScore: passing,
       jobCodeIds: [...new Set(list(a.jobCodeIds).filter((id) => jobs[id]))],
@@ -1257,6 +1329,8 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       return api['mod.get'](actor, { date: d });
     },
   };
+  // For core/decks.js and core/recipe-menu.js (not RPCs: kept off the method list).
+  Object.defineProperty(api, 'helpers', { enumerable: false, value: { itemIngredients, linkedRecipe, mayReadRecipes, isDrink, config, categoriesOf, canSee, userLang, byOrder } });
   return api;
 }
 

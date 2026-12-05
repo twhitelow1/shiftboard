@@ -10,6 +10,7 @@ import { seedFloorDemo } from '../../core/floor-seed.js';
 import { seedFeedbackDemo } from '../../core/feedback-seed.js';
 import { seedStockDemo } from '../../core/stock-seed.js';
 import { seedRecipesDemo } from '../../core/recipe-seed.js';
+import { demoDeckAnswer } from '../../core/deck-demo.js';
 import { startServiceWorker, forgetThisDevice } from './push.js';
 import { getLang, translateError } from './i18n/index.js';
 import { viewCall, viewedPerson } from '../../core/view-as.js';
@@ -57,6 +58,12 @@ export async function call(method, args = {}) {
       // View as (core/view-as.js), like the server: reads only, as the viewed person, never saved. It ends on time.
       const viewing = d.view && d.view.until > Date.now() && viewedPerson(d.store, actor, d.view.target, getLang());
       if (d.view && !viewing) d.view = null;
+      // Create with AI → Flashcards: the demo has no AI, so sample cards from the same package stand in (core/deck-demo.js).
+      if (method === 'decks.generate' && !viewing) {
+        const prep = d.service.decks.deckPackage(actor, args);
+        const svc = createService(d.store, { now: () => DEMO_NOW, announce: DEMO_CHANNELS, learningInput: { deck: { ...demoDeckAnswer(prep.pkg), maps: prep.maps } } });
+        return JSON.parse(JSON.stringify(svc.call(actor, method, args) ?? null));
+      }
       const out = viewing ? viewCall(d.store, { ...d.view, real: actor, actor: viewing, lang: getLang() }, method, args, { now: () => DEMO_NOW }) : d.service.call(actor, method, args);
       // Clone to mimic a network boundary (no shared references into the store).
       return JSON.parse(JSON.stringify(out ?? null));

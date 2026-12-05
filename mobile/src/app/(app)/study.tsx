@@ -4,8 +4,11 @@
 //                   dietary notes). "Need practice" / "I know it ✓" / "Skip" are saved per person (training.flashcards.*).
 //   Review          only what's marked "Need practice" or was missed in a quiz; "I know it" takes it out.
 //   Guest practice  "A guest asks: Can you tell me about the …?"; the answer is everything about the item.
+//   Ingredients     front: the name; back: its ingredients (its linked recipe's, else key ingredients: decks.ingredients).
+//   What's in it?   front: an ingredient (or two); back: the items that have it (marks per person: decks.mark).
 //   Allergens       every item's allergens and dietary notes, searchable.
-// 86'd items are left out of the decks. Open with ?mode=review|guest|allergens.
+// Above the modes: the flashcard decks for me (decks.list; one opens at /deck/[id]).
+// 86'd items are left out of the decks. Open with ?mode=review|guest|ingredients|whatsin|allergens.
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -13,24 +16,26 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { TrainingPhoto } from '@/components/TrainingPhoto';
+import { CardPlayer, DeckShelf, Lines } from '@/components/training/CardPlayer';
 import { useMenu, type MenuView } from '@/components/training/useMenu';
 import { Badge, Button, Card, Chips, Empty, Loading, Row, Tabs, Txt, useColors, useToast } from '@/components/ui';
 import { useI18n, type MsgKey } from '@/i18n';
 import { useErrorText, useRpc } from '@/lib/hooks';
 import { useApp } from '@/lib/session';
 import { money, norm, reviewDeck } from '@/lib/training';
-import type { FlashProgress } from '@/lib/types';
+import type { CardStatus, DeckList, FlashProgress, IngredientDecks } from '@/lib/types';
 
-type Mode = 'cards' | 'review' | 'guest' | 'allergens';
-type Field = 'description' | 'selling' | 'cues' | 'price' | 'allergens' | 'dietary' | 'photo';
+type Mode = 'cards' | 'review' | 'guest' | 'ingredients' | 'whatsin' | 'allergens';
+type Field = 'description' | 'selling' | 'cues' | 'ingredients' | 'price' | 'allergens' | 'dietary' | 'photo';
 type Item = MenuView['items'][number];
-const MODES: Mode[] = ['cards', 'review', 'guest', 'allergens'];
-const MODE_LABEL: Record<Mode, MsgKey> = { cards: 'study.modeCards', review: 'study.modeReview', guest: 'study.modeGuest', allergens: 'study.modeAllergenList' };
-const FIELDS: Field[] = ['description', 'selling', 'cues', 'price', 'allergens', 'dietary', 'photo'];
+const MODES: Mode[] = ['cards', 'review', 'guest', 'ingredients', 'whatsin', 'allergens'];
+const MODE_LABEL: Record<Mode, MsgKey> = { cards: 'study.modeCards', review: 'study.modeReview', guest: 'study.modeGuest', ingredients: 'study.modeIngredients', whatsin: 'study.modeWhatsIn', allergens: 'study.modeAllergenList' };
+const FIELDS: Field[] = ['description', 'selling', 'cues', 'ingredients', 'price', 'allergens', 'dietary', 'photo'];
 const FIELD_LABEL: Record<Field, MsgKey> = {
-  description: 'study.fieldDescription', selling: 'study.fieldSelling', cues: 'study.fieldCues', price: 'study.fieldPrice',
+  description: 'study.fieldDescription', selling: 'study.fieldSelling', cues: 'study.fieldCues', ingredients: 'study.fieldIngredients', price: 'study.fieldPrice',
   allergens: 'study.fieldAllergens', dietary: 'study.fieldDietary', photo: 'study.fieldPhoto',
 };
+type Ing = IngredientDecks | null;
 
 /** A card's place in shuffle number `seed`: the same every render, different for each shuffle. */
 function shuffleKey(id: string, seed: number) {
@@ -48,6 +53,10 @@ export default function Study() {
   const [mode, setMode] = useState<Mode>(MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'cards');
   const { view: menu } = useMenu();
   const got = useRpc<FlashProgress>('training.flashcards.get');
+  const ingGot = useRpc<IngredientDecks>('decks.ingredients');
+  const [ingMine, setIng] = useState<IngredientDecks | null>(null);
+  const ing = ingMine ?? ingGot.data;
+  const decks = useRpc<DeckList>('decks.list');
   const [mine, setProgress] = useState<FlashProgress | null>(null); // the latest answer to a mark, over what was loaded
   const progress = mine ?? got.data;
   const [cat, setCat] = useState('');
@@ -66,10 +75,19 @@ export default function Study() {
     try { setProgress(await client.call<FlashProgress>('training.flashcards.reset', {})); toast(t('study.resetDone')); } catch (e) { toast(errorText(e), 'bad'); }
   };
 
+  const markWhatsIn = async (key: string, status: CardStatus) => {
+    setIng((cur) => { const d = cur ?? ingGot.data; return d && { ...d, marks: { ...d.marks, [key]: status } }; });
+    try {
+      const r = await client.call<{ marks: Record<string, CardStatus> }>('decks.mark', { deckId: 'ingredients', cardId: key, status });
+      setIng((cur) => { const d = cur ?? ingGot.data; return d && { ...d, marks: r.marks }; });
+    } catch (e) { toast(errorText(e), 'bad'); }
+  };
+
   if (!menu) return <Screen title={t('study.title')} back bottomInset><Loading /></Screen>;
   return (
     <Screen title={t('study.title')} back bottomInset>
-      {mode !== 'allergens' && progress ? <ProgressCard p={progress} onReset={reset} /> : null}
+      <DeckShelf list={decks.data} />
+      {mode !== 'allergens' && mode !== 'whatsin' && progress ? <ProgressCard p={progress} onReset={reset} /> : null}
       <Tabs value={mode} onChange={setMode} tabs={MODES.map((m) => ({ value: m, label: t(MODE_LABEL[m]), count: m === 'review' ? progress?.practice.length : undefined }))} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {[['', t('common.all')] as const, ...menu.categories.map((cg) => [cg, menu.cat(cg)] as const)].map(([v, label]) => (
@@ -77,7 +95,8 @@ export default function Study() {
         ))}
       </ScrollView>
       {mode === 'allergens' ? <AllergenList menu={menu} cat={cat} />
-        : <Deck key={`${mode}|${cat}|${field}`} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} />}
+        : mode === 'whatsin' ? <WhatsIn key={cat} ing={ing} menu={menu} cat={cat} onMark={markWhatsIn} />
+          : <Deck key={`${mode}|${cat}|${field}`} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} ing={ing} />}
       <Txt v="tiny" tone="faint" style={{ textAlign: 'center', marginTop: 8 }}>{t('study.disclaimer')}</Txt>
     </Screen>
   );
@@ -120,21 +139,41 @@ function Stat({ n, label, sub, tone }: { n: string; label: string; sub?: string;
   );
 }
 
-function Deck({ mode, menu, cat, field, setField, progress, onMark }: {
-  mode: Mode; menu: MenuView; cat: string; field: Field; setField: (f: Field) => void; progress: FlashProgress | null; onMark: (id: string, s: 'mastered' | 'practice') => void;
+/** "What's in it?": an ingredient (or two) on the front, the items that have it on the back. */
+function WhatsIn({ ing, menu, cat, onMark }: { ing: Ing; menu: MenuView; cat: string; onMark: (key: string, s: CardStatus) => void }) {
+  const { t, tn } = useI18n();
+  if (!ing) return <Loading />;
+  const nameOf = (id: string, fallback: string) => menu.items.find((x) => x.id === id)?.name || fallback;
+  const inCat = (id: string) => !cat || menu.items.find((x) => x.id === id)?.category === cat;
+  const cards = ing.whatsIn.filter((c) => c.items.some((x) => inCat(x.id))).map((c) => ({
+    key: c.key, status: ing.marks[c.key] || null,
+    front: <><Txt tone="muted" bold>{tn('study.whichHave', c.ingredients.length)}</Txt><Txt v="title" style={{ textAlign: 'center' }}>{c.ingredients.join(' + ')}</Txt></>,
+    back: <Lines big lines={c.items.map((x) => nameOf(x.id, x.name))} />,
+  }));
+  return (
+    <>
+      <Txt v="small" tone="muted">{t('study.whatsInHelp')}</Txt>
+      <CardPlayer cards={cards} onMark={onMark} emptyTitle={t('study.noIngredients')} />
+    </>
+  );
+}
+
+function Deck({ mode, menu, cat, field, setField, progress, onMark, ing }: {
+  mode: Mode; menu: MenuView; cat: string; field: Field; setField: (f: Field) => void; progress: FlashProgress | null; onMark: (id: string, s: 'mastered' | 'practice') => void; ing: Ing;
 }) {
   const { t, tn } = useI18n();
   const c = useColors();
   const [seed, setSeed] = useState(0);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
-  const f: Field | 'all' = mode === 'cards' ? field : 'all';
+  const f: Field | 'all' = mode === 'cards' ? field : mode === 'ingredients' ? 'ingredients' : 'all';
+  const lines = (id: string) => ing?.items.find((x) => x.itemId === id)?.lines || [];
   // Menu order, or a shuffled order per Shuffle that stays put while marks change (a card leaving review doesn't reshuffle).
   const deck = useMemo(() => {
     const base = mode === 'review' ? reviewDeck(menu.items, progress, cat)
-      : menu.items.filter((it) => !it.eightySixed && (!cat || it.category === cat) && (f !== 'photo' || it.photos.length));
+      : menu.items.filter((it) => !it.eightySixed && (!cat || it.category === cat) && (f !== 'photo' || it.photos.length) && (f !== 'ingredients' || lines(it.id).length));
     return seed ? [...base].sort((a, b) => shuffleKey(a.id, seed) - shuffleKey(b.id, seed)) : base;
-  }, [menu, mode, cat, f, progress, seed]);
+  }, [menu, mode, cat, f, progress, seed, ing]); // eslint-disable-line react-hooks/exhaustive-deps
   const shuffle = () => { setSeed((s) => s + 1); setI(0); setOpen(false); };
   const step = (d: number) => { setOpen(false); setI((x) => Math.max(0, Math.min(deck.length, x + d))); };
   const touchX = useRef(0); // swipe left or right on the card to move
@@ -160,7 +199,8 @@ function Deck({ mode, menu, cat, field, setField, progress, onMark }: {
     return <>{tools}<Card><Empty icon="check" title={t('study.reviewEmpty')} body={t('study.reviewEmptyBody')} /></Card></>;
   }
   if (!deck.length && !(mode === 'review' && i > 0)) {
-    return <>{tools}<Card><Empty icon="cards" title={f === 'photo' ? t('study.noPhotos') : t('menu.noItems')} /></Card></>;
+    if (f === 'ingredients' && !ing) return <Loading />;
+    return <>{tools}<Card><Empty icon="cards" title={f === 'photo' ? t('study.noPhotos') : f === 'ingredients' ? t('study.noIngredients') : t('menu.noItems')} /></Card></>;
   }
   if (!card) {
     return (
@@ -201,7 +241,7 @@ function Deck({ mode, menu, cat, field, setField, progress, onMark }: {
         </View>
         {open ? (
           <View style={[styles.back, { backgroundColor: c.brandSoft }]}>
-            {f === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={f} />}
+            {f === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={f} ing={ing} />}
           </View>
         ) : null}
         <Button kind={open ? 'secondary' : 'primary'} title={open ? t('study.hide') : t('study.reveal')} onPress={() => setOpen(!open)} />
@@ -241,9 +281,18 @@ function Selling({ it, center }: { it: Item; center?: boolean }) {
   );
 }
 
-function Back({ it, menu, field }: { it: Item; menu: MenuView; field: Field }) {
+function Back({ it, menu, field, ing }: { it: Item; menu: MenuView; field: Field; ing: Ing }) {
   const { t } = useI18n();
   const big = (s: string) => <Txt v="h2" style={{ textAlign: 'center' }}>{s}</Txt>;
+  if (field === 'ingredients') {
+    const row = ing?.items.find((x) => x.itemId === it.id);
+    return row?.lines.length ? (
+      <View style={{ gap: 6 }}>
+        <Lines lines={row.lines} />
+        {row.source === 'recipe' ? <Txt v="tiny" tone="faint" style={{ textAlign: 'center' }}>{t('study.fromRecipe')}</Txt> : null}
+      </View>
+    ) : <Nothing />;
+  }
   if (field === 'photo') return <Txt v="title" style={{ textAlign: 'center' }}>{it.name}</Txt>;
   if (field === 'description') return it.description ? big(it.description) : <Nothing />;
   if (field === 'selling') return hasSelling(it) ? <Selling it={it} center /> : <Nothing />;

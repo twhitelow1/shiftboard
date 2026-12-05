@@ -4,7 +4,10 @@
 //                   price, allergens or dietary notes. "Need practice" / "I know it ✓" / "Skip".
 //   Review          only the cards marked "Need practice" or missed in a quiz; "I know it" takes them out.
 //   Guest practice  "A guest asks: Can you tell me about the …?"; the answer is everything about the item.
+//   Ingredients     front: the name; back: its ingredients (its linked recipe's, else its key ingredients: decks.ingredients).
+//   What's in it?   front: an ingredient (or two); back: the items that have it (pages/TrainingDecks.jsx WhatsInDeck).
 //   Allergens       the menu with every item's allergens and dietary notes, searchable.
+// Above the modes: the flashcard decks for me (core/decks.js; a deck opens at #/training/study/deck/<id>).
 // Marks are kept per person on the server (training.flashcards.*, core/training.js). Routes: #/training/study[/<mode>].
 // Words are in web/src/i18n/en-flashcards.js and es-flashcards.js.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,9 +16,19 @@ import { useT as useI18nT, translateError } from '../i18n/index.js';
 import { dietaryLabel, priceText, reviewDeck } from '../../../core/training.js';
 import { Photo, TIcon, useLang, useT as useTrainingT } from './TrainingShared.jsx';
 import { useMenu } from './TrainingMenu.jsx';
+import { DeckShelf, WhatsInDeck } from './TrainingDecks.jsx';
 
-export const STUDY_MODES = ['cards', 'review', 'guest', 'allergens'];
-const FIELDS = ['description', 'selling', 'cues', 'price', 'allergens', 'dietary', 'photo'];
+export const STUDY_MODES = ['cards', 'review', 'guest', 'ingredients', 'whatsin', 'allergens'];
+export const FIELDS = ['description', 'selling', 'cues', 'ingredients', 'price', 'allergens', 'dietary', 'photo'];
+
+/** Every item's ingredient list for the ingredient decks (decks.ingredients): { byItem: Map(itemId → row), whatsIn, marks }. */
+export function useIngredients() {
+  const { call, version } = useApp();
+  const [data, setData] = useState(null);
+  const load = () => call('decks.ingredients').then((d) => setData({ ...d, byItem: new Map(d.items.map((x) => [x.itemId, x])) })).catch(() => setData({ items: [], whatsIn: [], marks: {}, byItem: new Map() }));
+  useEffect(() => { load(); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [data, setData];
+}
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const remember = (k, v) => { try { localStorage.setItem(`sb_study_${k}`, v); } catch { /* private window */ } };
 const recall = (k, ok, dflt) => { try { const v = localStorage.getItem(`sb_study_${k}`); return ok(v) ? v : dflt; } catch { return dflt; } };
@@ -27,6 +40,7 @@ export function StudyHub({ mode: asked }) {
   const { loading } = useTrainingT();
   const mode = STUDY_MODES.includes(asked) ? asked : 'cards';
   const [progress, setProgress] = useState(null);
+  const [ing, setIng] = useIngredients();
   const [cat, setCat] = useState('');
   const [field, setFieldState] = useState(() => recall('field', (v) => FIELDS.includes(v), 'description'));
   const setField = (v) => { setFieldState(v); remember('field', v); };
@@ -54,7 +68,8 @@ export function StudyHub({ mode: asked }) {
         <a className="btn sm ghost" href="#/training/menu"><Icon name="left" />{t('flashcards.backToMenu')}</a>
         <h2 className="st-title">{t('flashcards.title')}</h2>
       </div>
-      {mode !== 'allergens' && <ProgressCard progress={progress} onReset={reset} />}
+      <DeckShelf />
+      {mode !== 'allergens' && mode !== 'whatsin' && <ProgressCard progress={progress} onReset={reset} />}
       <div className="seg tr-seg-wrap st-modes" role="tablist">
         {STUDY_MODES.map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => go(m)}>
@@ -66,9 +81,9 @@ export function StudyHub({ mode: asked }) {
         <button className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat('')}>{t('flashcards.allSections')}</button>
         {menu.categories.map((c) => <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(cat === c ? '' : c)}>{menu.cat(c)}</button>)}
       </div>
-      {mode === 'allergens'
-        ? <AllergenList menu={menu} cat={cat} />
-        : <Deck key={mode} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} />}
+      {mode === 'allergens' ? <AllergenList menu={menu} cat={cat} />
+        : mode === 'whatsin' ? <WhatsInDeck key={cat} ing={ing} setIng={setIng} menu={menu} cat={cat} />
+          : <Deck key={mode} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} ing={ing} />}
       <p className="st-disclaimer">{t('flashcards.disclaimer')}</p>
     </div>
   );
@@ -91,21 +106,27 @@ function ProgressCard({ progress, onReset }) {
   );
 }
 
-function Deck({ mode, menu, cat, field, setField, progress, onMark }) {
+/**
+ * The menu's flashcards. only: the item ids of a deck made from menu items (pages/TrainingDecks.jsx), lockField: that
+ * deck's field (no picker). ing: useIngredients() for the ingredients field.
+ */
+export function Deck({ mode, menu, cat, field, setField, progress, onMark, ing, only = null, lockField = null }) {
   const t = useI18nT();
   const [seed, setSeed] = useState(0);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
   const touch = useRef(null);
-  const useField = mode === 'cards' ? field : 'all';
+  const useField = lockField || (mode === 'cards' ? field : mode === 'ingredients' ? 'ingredients' : 'all');
+  const lines = (it) => ing?.byItem?.get(it.id)?.lines || [];
   // A random order per shuffle, kept while marks change (a card leaving the review deck doesn't reshuffle it).
   const order = useMemo(() => new Map(menu.items.map((it, k) => [it.id, seed ? Math.random() : k])), [menu, seed]);
   const deck = useMemo(() => {
     const base = mode === 'review'
       ? (progress ? reviewDeck(menu.items, progress, { category: cat }) : [])
-      : menu.items.filter((it) => !it.eightySixed && (!cat || it.category === cat) && (useField !== 'photo' || it.photos.length));
+      : menu.items.filter((it) => !it.eightySixed && (!only || only.includes(it.id)) && (!cat || it.category === cat) && (useField !== 'photo' || it.photos.length)
+        && (useField !== 'ingredients' || lines(it).length));
     return [...base].sort((a, b) => order.get(a.id) - order.get(b.id));
-  }, [menu, mode, cat, useField, progress, order]);
+  }, [menu, mode, cat, useField, progress, order, ing, only]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setI(0); setOpen(false); }, [cat, useField, seed]);
   const card = deck[i];
   const step = (d) => { setOpen(false); setI((x) => Math.max(0, Math.min(deck.length, x + d))); };
@@ -124,7 +145,7 @@ function Deck({ mode, menu, cat, field, setField, progress, onMark }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const picker = mode === 'cards' && (
+  const picker = mode === 'cards' && !lockField && (
     <label className="st-picker">
       <span className="tr-kicker">{t('flashcards.backShows')}</span>
       <select className="input" value={field} onChange={(e) => setField(e.target.value)}>
@@ -138,7 +159,8 @@ function Deck({ mode, menu, cat, field, setField, progress, onMark }) {
     return <>{toolbar}<div className="card"><Empty icon="check" title={t('flashcards.reviewEmpty')}>{t('flashcards.reviewEmptyBody')}</Empty></div></>;
   }
   if (!deck.length && !(mode === 'review' && i > 0)) {
-    return <>{toolbar}<div className="card"><Empty icon="star" title={useField === 'photo' ? t('flashcards.noPhotos') : t('flashcards.noItems')} /></div></>;
+    if (useField === 'ingredients' && !ing) return <div className="empty">…</div>;
+    return <>{toolbar}<div className="card"><Empty icon="star" title={useField === 'photo' ? t('flashcards.noPhotos') : useField === 'ingredients' ? t('flashcards.noIngredients') : t('flashcards.noItems')} /></div></>;
   }
   if (!card) {
     return (
@@ -176,7 +198,7 @@ function Deck({ mode, menu, cat, field, setField, progress, onMark }) {
             {!open && <div className="st-ask">{t('flashcards.whichItem')}</div>}
           </> : <div className="st-name">{card.name}</div>}
         </div>
-        {open && <div className="st-back" aria-live="polite">{useField === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={useField} />}</div>}
+        {open && <div className="st-back" aria-live="polite">{useField === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={useField} ing={ing} />}</div>}
         <button className={`btn ${open ? '' : 'primary'} st-reveal`} onClick={() => setOpen(!open)} aria-expanded={open}>{open ? t('flashcards.hide') : t('flashcards.reveal')}</button>
       </div>
       <div className="st-actions">
@@ -216,9 +238,18 @@ function Selling({ it, className = '' }) {
 }
 
 /** The back of a flashcard: the one field picked. */
-function Back({ it, menu, field }) {
+function Back({ it, menu, field, ing }) {
   const t = useI18nT();
   if (field === 'photo') return <div className="st-answer-big">{it.name}</div>;
+  if (field === 'ingredients') {
+    const row = ing?.byItem?.get(it.id);
+    return row?.lines.length ? (
+      <div className="st-answer">
+        <ul className="st-ings">{row.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>
+        {row.source === 'recipe' && <div className="tiny faint">{t('flashcards.fromRecipe')}</div>}
+      </div>
+    ) : <Nothing />;
+  }
   if (field === 'description') return it.description ? <div className="st-answer">{it.description}</div> : <Nothing />;
   if (field === 'selling') return hasSelling(it) ? <Selling it={it} className="st-answer" /> : <Nothing />;
   if (field === 'cues') return it.keyIngredients.length ? <div className="st-answer">{it.keyIngredients.join(' · ')}</div> : <Nothing />;
