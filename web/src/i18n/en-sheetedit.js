@@ -65,4 +65,14 @@ export default {
     fitTitle: 'Fit the whole week across the screen',
     today: 'Today',
   },
+  weekCount: {
+    showHours: 'Show hours',
+    showHoursTitle: 'Show each person’s estimated hours for the week next to their shift count (only on this device)',
+    hours: '{hours}h',
+    shifts: { one: '{count} shift this week', other: '{count} shifts this week' },
+    shiftsHours: { one: '{count} shift this week · about {hours} hours', other: '{count} shifts this week · about {hours} hours' },
+    hoursNote: 'Hours are estimated: until-close shifts end at the estimated close, unpaid breaks come off',
+    overHours: 'Over their max of {max} hours a week',
+    overDays: 'Over their max of {max} days a week ({days} days)',
+  },
 };
