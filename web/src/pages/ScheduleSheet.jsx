@@ -4,7 +4,8 @@ import { useApp, Modal, Field, Icon, useAction, startTimesOnly } from '../ui.jsx
 import { canTrade } from './TradeHint.jsx';
 import { dow, parseDate } from '../../../core/time.js';
 import { bannerColor, textOn } from '../../../core/areas.js';
-import { useT, prettyDate, dowLong, dowShort } from '../i18n/index.js';
+import { useT, prettyDate, dowLong, dowShort, num } from '../i18n/index.js';
+import { weekTotals } from '../week-count.js'; // the shift count (and hours) next to each name
 import '../quick-shift.css';
 import { BlockedLabel, WindowNote, ConflictMark } from './ScheduleConflicts.jsx'; // blocked days (managers)
 import { useSheetEdit, usePhone } from './SheetEdit.jsx'; // typing in the cells like a spreadsheet (managers, not on phones)
@@ -37,7 +38,7 @@ export const plural = (n) => (/man$/i.test(n) ? n.replace(/man$/i, 'men') : /(s|
 const usDate = (d) => { const x = parseDate(d); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}/${x.getUTCFullYear()}`; };
 const shortDate = (d) => { const x = parseDate(d); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}`; };
 
-export default function ScheduleSheet({ sections, pool = null, days, data, fc, coverInfo = null, ws, onAdd, onOpen, onSaved, onEditSection, onArrange, className = '', programming = null, daysOff = [], onUndoDayOff, paste = null, conflicts = null, onPerson, zoomable = false }) {
+export default function ScheduleSheet({ sections, pool = null, days, data, fc, coverInfo = null, ws, onAdd, onOpen, onSaved, onEditSection, onArrange, className = '', programming = null, daysOff = [], onUndoDayOff, paste = null, conflicts = null, onPerson, zoomable = false, showHours = false }) {
   const t = useT();
   const { isMgr, me, settings, people, today, call, toast } = useApp();
   const [editNote, setEditNote] = useState(null); // { kind, date, text }
@@ -58,6 +59,18 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, c
   const tableStyle = zoomable ? sheetTableStyle(zoom.level, zoom.available, zoom.minWidth) : null;
   // A person's shifts in other rooms, also on their main rows ("4PM RH", settings.crossRoomRows; core/layout.js). Display only.
   const mirrors = mirrorShifts({ sections, pool: pool || sections, settings });
+  // Each person's week next to their name (screen only): every room's shifts once, from the week's list (not the rows,
+  // so a mirrored shift or a second position row never counts twice); staff see published shifts only (web/src/week-count.js).
+  const totals = React.useMemo(() => weekTotals({ shifts: data.shifts, days, settings, people, publishedOnly: !isMgr }), [data.shifts, days.join(), settings, people, isMgr]);
+  const weekBadge = (userId) => {
+    const w = totals.get(userId);
+    if (!w) return null;
+    const hours = num(w.hours);
+    const title = [showHours ? t('weekCount.shiftsHours', { count: w.shifts, hours }) : t('weekCount.shifts', { count: w.shifts }),
+      w.overHours && t('weekCount.overHours', { max: w.maxHours }), w.overDays && t('weekCount.overDays', { max: w.maxDays, days: w.days }),
+      showHours && t('weekCount.hoursNote')].filter(Boolean).join('\n');
+    return <span className={`sh-wk no-print ${w.overHours || w.overDays ? 'over' : ''}`} title={title}>{w.shifts}{showHours && <span className="sh-wk-h">{` · ${t('weekCount.hours', { hours })}`}</span>}</span>;
+  };
 
   // Consecutive sections under the same banner form one block, like the sheet.
   const groups = [];
@@ -222,7 +235,7 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, c
                       {sec.sheetLabel || plural(sec.label)}{onEditSection && sec.job && <span className="sh-edit-ic no-print" aria-hidden="true"><Icon name="users" size={12} /></span>}</td>{days.map((d) => <td key={d}>{dayName(dow(d))}</td>)}</tr>
                     {sec.rows.map(({ user, shifts }) => (
                       <tr key={user.id} className={user.id === me.id ? 'me' : ''}>
-                        <td className="sh-name" title={user.sheetName ? user.name : undefined}>{onPerson ? <button type="button" className="pp-name" onClick={() => onPerson(user.id)} title={t('personPanel.open', { name: user.name })}>{user.sheetName || user.name}</button> : user.sheetName || user.name}</td>
+                        <td className="sh-name" title={user.sheetName ? user.name : undefined}><span className="sh-name-in"><span className="sh-nm">{onPerson ? <button type="button" className="pp-name" onClick={() => onPerson(user.id)} title={t('personPanel.open', { name: user.name })}>{user.sheetName || user.name}</button> : user.sheetName || user.name}</span>{weekBadge(user.id)}</span></td>
                         {days.map((d) => Cell({ date: d, sec, user, list: shifts.filter((s) => s.date === d) }))}
                       </tr>
                     ))}

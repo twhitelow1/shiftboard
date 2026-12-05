@@ -65,4 +65,14 @@ export default {
     fitTitle: 'Ajustar la semana completa al ancho de la pantalla',
     today: 'Hoy',
   },
+  weekCount: {
+    showHours: 'Mostrar horas',
+    showHoursTitle: 'Mostrar las horas estimadas de la semana de cada persona junto a su número de turnos (solo en este dispositivo)',
+    hours: '{hours} h',
+    shifts: { one: '{count} turno esta semana', other: '{count} turnos esta semana' },
+    shiftsHours: { one: '{count} turno esta semana · unas {hours} horas', other: '{count} turnos esta semana · unas {hours} horas' },
+    hoursNote: 'Las horas son estimadas: los turnos hasta el cierre terminan a la hora de cierre estimada y se descuentan los descansos no pagados',
+    overHours: 'Supera su máximo de {max} horas por semana',
+    overDays: 'Supera su máximo de {max} días por semana ({days} días)',
+  },
 };

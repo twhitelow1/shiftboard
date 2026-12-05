@@ -491,6 +491,14 @@ table.sheet { width: 100%; min-width: 860px; border-collapse: collapse; table-la
 /* The first column stays put while the week scrolls sideways (phones). */
 .sheet tr > td:first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: inset -1px 0 0 #000, inset 1px 0 0 #000; }
 .sheet tr.me td.sh-name { background: #dbeafe; }
+/* The week's shift count (and hours) after a name (pages/ScheduleSheet.jsx, web/src/week-count.js): the name shortens with
+   "…", the badge always shows. Screen only (no-print); the sheet is paper-white in dark mode too, so fixed colors. */
+.sheet .sh-name-in { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.sheet .sh-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet .sh-wk { flex: none; margin-left: auto; padding: 0 .4em; border-radius: 999px; background: #eef0f3; color: #4b5563; font-size: .8em; font-weight: 600;
+  line-height: 1.45; text-transform: none; font-variant-numeric: tabular-nums; cursor: default; }
+.sheet .sh-wk.over { background: #fef3c7; color: #92400e; box-shadow: inset 0 0 0 1px #f59e0b; }
+.sheet .sh-wk-h { font-weight: 500; }
 .sheet td.off { background: #ffff00; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .sheet td.elsewhere { background: #fff; }
 .sheet .sh-shift { cursor: pointer; border-radius: 3px; }
