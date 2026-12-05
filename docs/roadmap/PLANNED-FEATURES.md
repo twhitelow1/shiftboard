@@ -61,6 +61,8 @@ _Working name "ShiftBoard"; a new product name is still to be chosen (see Busine
 - Tip pool formula (with the GM)
 - App Store / Google Play: developer accounts, TestFlight build, store listing (skill: app-store-registration)
 - Verify dublowdigital.com in Resend (email from platform@dublowdigital.com)
+- Multi-manager draft collaboration: several managers editing the same draft week at once (live presence, who's editing which cell, changes appearing for everyone, conflict-safe saves), comments/notes on a draft, and version control for drafts (named versions, compare two versions, restore an earlier one, see who changed what)
+- Draft with AI par table rework (paused): editable covers, every schedule position as a row, save all rows and defaults, remove added rows (work in progress kept on a branch)
 
 ## Business / owner
 - New product name
