@@ -32,11 +32,11 @@ _Working name "ShiftBoard"; a new product name is still to be chosen (see Busine
 | Managers on duty: every manager on the day with time in–out and phone number written out, on Today on the floor, My shifts and Training; in every plan (not only with Training); a switch per person for who shows | #21 | |
 | Feedback box: anonymous (or signed) suggestions, feedback, concerns and shout-outs; follow-up code; readers' inbox, replies, internal notes; "You said, we did" board | #22 | live Nov 26 |
 | Stock lists + product library: photos and aliases, anyone adds products (manager review/merge), quick lists sent to barbacks on duty, Got it / Short / Out → 86 List → buyer → purchase list (Ordered, Received) | #23 | |
+| Schedule posted: notify everyone on the schedule and every manager, even without a shift that week; schedule PDF defaults to Tabloid 11×17 landscape, fit to one page (publish email and Download PDF) | #50 | merged Dec 5; a restaurant's saved paper choice still wins; event-only publishes still tell only the people on those shifts |
 
 ## Building
 | Feature | Notes |
 |---|---|
-| Schedule posted: notify everyone on the schedule and every manager, even without a shift that week; schedule PDF defaults to Tabloid 11×17 landscape, fit to one page (publish email and Download PDF) | PR #50; a restaurant's saved paper choice still wins; event-only publishes still tell only the people on those shifts |
 | Employee sync from other platforms | later (after the import) |
 | Ratings & skill mix (phase 1) | ratings per person per position (custom scale, default 1–5, named levels, history; managers only, never staff), skill-mix rules, schedule alerts with suggestions, publish warning, `get_skill_mix` / `set_rating` tools |
 | Learning: AI quiz generator, AI policy builder, policy sign-offs + onboarding checklists, points & badges | **AI quizzes** (10 multiple-choice questions, EN/ES, from menu items, recipes or a manual page; managers edit, then publish as a Training quiz; scores feed the leaderboard, staff reviews' menu knowledge and ratings). **Policy builder** (admins chat with the AI per topic: uniform, call-outs, time off, employee discount, drinking as a guest, or their own; EN/ES draft, versions, publish into the manual). **Sign-offs** (typed name + time, new versions ask again, due dates, reminders). **Onboarding checklists** (policies + quizzes, by hand or auto-assigned to new hires by position). **Points & badges** (off by default; leaderboard is the managers' switch). Web `#/learning`, phone My learning. AI purposes `quiz_generate`, `policy_builder`; only content is sent, staff names/emails/phones removed |
@@ -74,5 +74,5 @@ _Working name "ShiftBoard"; a new product name is still to be chosen (see Busine
 - OpenTable partner application (Sync API + Reviews API)
 - Google: Cloud project, Business Profile API access form, OAuth consent screen + verification, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, a redirect URI per restaurant host; Yelp: Places API Enhanced plan + `YELP_API_KEY` ([GOOGLE-YELP.md](../integrations/GOOGLE-YELP.md))
 - Decide which plans get Positive impact and the Claude connector (now Pro and Beta)
-- Resend rate vs. the 30-second function limit before turning on "attach PDF" for restaurants with more than ~50 staff
+- Resend rate vs. the 30-second function limit before turning on "attach PDF" for restaurants with more than ~50 staff (publish now emails everyone on the schedule + managers, #50, so this matters sooner)
 - GM questions doc: https://claude.ai/artifact/KAcj1WFSkXzktm78FX5zoC
