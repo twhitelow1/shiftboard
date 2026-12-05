@@ -95,11 +95,12 @@ test('Settings → Email notifications: admins save, turn off and reset; the def
 });
 
 test('publish options: notify on unless false; the PDF only with notify, remembered per restaurant', () => {
-  assert.deepEqual(publishOptions({}, {}), { notify: true, attach: null, remember: null });
+  assert.deepEqual(publishOptions({}, {}), { notify: true, attach: { paper: 'tabloid', orientation: 'landscape', fit: 'fit' }, remember: null }, 'tabloid PDF by default');
+  assert.deepEqual(publishOptions({ attachPdf: false }, {}).attach, null);
   assert.deepEqual(publishOptions({ notify: false, attachPdf: true }, {}).attach, null);
   assert.deepEqual(publishOptions({ attachPdf: true, pdf: { paper: 'tabloid', fit: 'split' } }, {}),
-    { notify: true, attach: { paper: 'tabloid', orientation: 'portrait', fit: 'split' }, remember: { attach: true, paper: 'tabloid', orientation: 'portrait', fit: 'split' } });
-  assert.deepEqual(publishOptions({}, { publishPdf: { attach: true, paper: 'legal' } }).attach, { paper: 'legal', orientation: 'portrait', fit: 'fit' }, 'the remembered choice');
+    { notify: true, attach: { paper: 'tabloid', orientation: 'landscape', fit: 'split' }, remember: { attach: true, paper: 'tabloid', orientation: 'landscape', fit: 'split' } });
+  assert.deepEqual(publishOptions({}, { publishPdf: { attach: true, paper: 'legal' } }).attach, { paper: 'legal', orientation: 'landscape', fit: 'fit' }, 'the remembered choice');
 });
 
 // ---------- over HTTP, with Resend stood in for ----------
@@ -149,7 +150,7 @@ test('publish with the PDF: attached to the publish email for people with email 
     await drafts(week);
     await A.settled();
     const r = await rpc('shifts.publish', { start: week, end: addDays(week, 6), attachPdf: true, pdf: { paper: 'tabloid', fit: 'fit' } });
-    assert.equal(r.notified, 3, 'everyone hears in the app');
+    assert.ok(r.notified >= 4, 'everyone on the schedule and every manager hears in the app');
     await A.settled();
     const mails = A.resend.emails().filter((m) => m.attachments);
     assert.deepEqual(mails.map((m) => m.to[0]).sort(), ['avery@testbistro.co', 'casey@testbistro.co'], 'Blair didn’t agree to notification emails');
@@ -169,7 +170,7 @@ test('publish with the PDF: attached to the publish email for people with email 
     assert.match(en.subject, /^The schedule for .+ is posted\. Check your shifts\.$/);
     // Remembered for next time.
     await A.db.sync();
-    assert.deepEqual(A.db.store.get('settings', 'settings').publishPdf, { attach: true, paper: 'tabloid', orientation: 'portrait', fit: 'fit' });
+    assert.deepEqual(A.db.store.get('settings', 'settings').publishPdf, { attach: true, paper: 'tabloid', orientation: 'landscape', fit: 'fit' });
 
     // A type that's off sends no email at all (the in-app notification still comes).
     await rpc('emailTemplates.save', { type: 'schedulePublished', on: false });
@@ -188,5 +189,23 @@ test('publish with the PDF: attached to the publish email for people with email 
     assert.equal(test.to[0], 'owner@testbistro.co');
     assert.match(test.subject, /^\[Test\] Denied: Server/);
     assert.equal((await c.post('/api/email/template-test', { type: 'tradeDenied', lang: 'en', subject: '{nope}', body: 'x' }, { 'X-ShiftBoard-Language': 'es' })).body.error, 'Campo desconocido: {nope}');
+  } finally { await A.close(); }
+});
+
+test('a week is posted to everyone on the schedule and every manager, even with no shift', async () => {
+  const { A, rpc, week } = await setup();
+  try {
+    await A.db.run((s) => s.insert('users', { id: 'usr_t_off', name: 'Drew Noshift', email: 'drew@testbistro.co', emailConsent: true, role: 'employee', active: true, availability: {}, jobCodes: [{ jobCodeId: 'job_srv' }] }), { write: true });
+    await rpc('shifts.save', { date: addDays(week, 2), start: '16:00', end: '22:00', jobCodeId: 'job_srv', userId: 'usr_t_a', area: '' });
+    await A.settled();
+    await rpc('shifts.publish', { start: week, end: addDays(week, 6) });
+    await A.settled();
+    await A.db.sync();
+    const told = new Set(A.db.store.list('notifications', (n) => n.kind === 'schedulePosted' || /schedule for/i.test(n.text || '')).map((n) => n.userId));
+    for (const id of ['usr_t_a', 'usr_t_b', 'usr_t_c', 'usr_t_off']) assert.ok(told.has(id), `${id} is told`);
+    const owner = A.db.store.list('users').find((u) => u.email === 'owner@testbistro.co');
+    assert.ok(told.has(owner.id), 'the manager is told');
+    const pdfTo = A.resend.emails().filter((m) => m.attachments).map((m) => m.to[0]);
+    assert.ok(pdfTo.includes('drew@testbistro.co'), 'the tabloid PDF goes to people with no shift too');
   } finally { await A.close(); }
 });

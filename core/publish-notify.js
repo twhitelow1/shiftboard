@@ -9,9 +9,20 @@
 // publish email for the people who get notification emails (server/notify-email.js), never anyone else.
 import { cleanPdfOptions } from './pdf-options.js';
 import { wantsNotify, staffNotifier } from './notify-choice.js';
+import { offSchedule, atLeast } from './roles.js';
 
-/** The publish email's PDF, remembered per restaurant (settings.publishPdf). Off until someone turns it on. */
-export const PUBLISH_PDF_DEFAULT = { attach: false, paper: 'letter', orientation: 'portrait', fit: 'fit' };
+/** The publish email's PDF, remembered per restaurant (settings.publishPdf). On by default, on tabloid (11×17). */
+export const PUBLISH_PDF_DEFAULT = { attach: true, paper: 'tabloid', orientation: 'landscape', fit: 'fit' };
+
+/**
+ * Everyone a week's posting goes to: every active person on the schedule (whether or not they have a shift that
+ * week) and every active manager and up, plus anyone with a shift in it.
+ */
+export function weekAudience(users, shifts) {
+  const ids = new Set(shifts.map((s) => s.userId).filter(Boolean));
+  for (const u of users) if (u.active !== false && (!offSchedule(u) || atLeast(u, 'manager'))) ids.add(u.id);
+  return [...ids];
+}
 
 /**
  * What a publish (or unpublish) asked for: notify (on unless false), and the PDF to attach (null for none).
@@ -38,17 +49,20 @@ export function publishOptions(args = {}, settings = {}) {
  * @param {object|null} [o.attach] attach the week's PDF to the email ({ paper, orientation, fit })
  * @param {Function} [o.text]      the message, (lang) => text (default: "The schedule for … is posted")
  * @param {boolean} [o.openShifts] tell qualified people about open shifts (default true)
+ * @param {boolean} [o.wholeTeam] a week's posting (default): everyone on the schedule and every manager, shift or not
  * @param {Set<string>} [o.skip]   people already told another way (e.g. "what changed for you" after an unpublish)
  * @returns {{ notified: number, openNotified: number }}
  */
-export function scheduleNotice(ctx, { shifts, start, end, eventId, notify = true, attach = null, text, openShifts = true, skip = null }) {
+export function scheduleNotice(ctx, { shifts, start, end, eventId, notify = true, attach = null, text, openShifts = true, skip = null, wholeTeam = true }) {
   const { say, day } = ctx;
   const extra = attach && !eventId && start ? { attach: { kind: 'schedulePdf', weekStart: start, ...attach } } : null;
   const tell = staffNotifier((ids, msgText, link) => ctx.notify(ids, msgText, link, extra), { notify });
   const tellOpen = staffNotifier(ctx.notify, { notify });
   const byUser = new Set(shifts.map((s) => s.userId).filter(Boolean));
   const message = text || (eventId ? say('eventShiftsPosted', ctx.store.get('events', eventId)?.name) : say('schedulePosted', day(start, { dow: false }), day(end, { dow: false })));
-  const notified = tell([...byUser].filter((id) => !skip?.has(id)), message, '#/my');
+  // A week goes to everyone on the schedule and every manager, shift or not; an event's shifts only to those on them.
+  const audience = !wholeTeam || eventId || !start || !shifts.length ? [...byUser] : weekAudience(ctx.users(), shifts);
+  const notified = tell(audience.filter((id) => !skip?.has(id)), message, '#/my');
   let openNotified = 0;
   const open = openShifts ? shifts.filter((s) => !s.userId) : [];
   if (open.length) {
