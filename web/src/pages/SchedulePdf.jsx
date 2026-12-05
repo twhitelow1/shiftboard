@@ -27,7 +27,8 @@ export default function SchedulePdfDialog({ ws, banners, drafts, onClose }) {
   const { isMgr, settings } = useApp();
   const prefs = loadPrefs();
   const defaultLang = settings.language === 'en' || settings.language === 'es' ? settings.language : getLang();
-  const [o, setO] = useState({ paper: prefs.paper || 'letter', orientation: prefs.orientation || 'portrait', fit: prefs.fit || 'fit', lang: prefs.lang || defaultLang });
+  // Tabloid (11×17) landscape by default, the same as the PDF attached to the publish email.
+  const [o, setO] = useState({ paper: prefs.paper || 'tabloid', orientation: prefs.orientation || 'landscape', fit: prefs.fit || 'fit', lang: prefs.lang || defaultLang });
   const [scope, setScope] = useState('all');
   const [rooms, setRooms] = useState([]);
   const [run, busy] = useAction();
