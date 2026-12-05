@@ -1,6 +1,7 @@
 // Learning (core/learning.js): #/learning
 //   My learning (everyone): policies to sign, my onboarding checklist, points & badges, the leaderboard
-//   AI quizzes (quizAuthor): drafts, "New AI quiz", the editor, publish          #/learning/quiz/<draftId>
+//   AI quizzes (quizAuthor): drafts, "Create with AI", the editor, publish        #/learning/quiz/<draftId>
+//   Flashcard decks (quizAuthor): pages/LearningDecks.jsx                         #/learning/decks · #/learning/deck/<id>
 //   Policy builder (policyBuilder): topics, the chat and the EN/ES draft, versions #/learning/policy/<id>
 //   Team (onboardingManage): who signed what, onboarding checklists, points & badges settings
 //   Read and sign one policy (everyone)                                            #/learning/sign/<pageId>
@@ -9,10 +10,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Empty, Modal, Field, useAction } from '../ui.jsx';
 import { useT, prettyDate, stampDay } from '../i18n/index.js';
 import { Markdown } from './TrainingShared.jsx';
+import { DeckStudio, DeckEditor, CreateWithAi } from './LearningDecks.jsx';
 import '../learning.css';
 
 const pick = (v, lang) => (v && typeof v === 'object' ? (lang === 'es' && v.es ? v.es : v.en || '') : v || '');
-const SOURCES = ['menu', 'recipes', 'policy'];
 
 export default function Learning({ parts = [] }) {
   const t = useT();
@@ -21,9 +22,11 @@ export default function Learning({ parts = [] }) {
   if (tab === 'sign' && parts[2]) return <SignPage pageId={decodeURIComponent(parts[2])} />;
   if (tab === 'quiz' && parts[2] && has('quizAuthor')) return <QuizEditor id={decodeURIComponent(parts[2])} />;
   if (tab === 'policy' && parts[2] && has('policyBuilder')) return <PolicyBuilder id={decodeURIComponent(parts[2])} />;
+  if (tab === 'deck' && parts[2] && has('quizAuthor')) return <DeckEditor id={decodeURIComponent(parts[2])} />;
   const tabs = [
     { key: 'mine', icon: 'user', show: true },
     { key: 'quizzes', icon: 'sparkle', show: has('quizAuthor') },
+    { key: 'decks', icon: 'cards', show: has('quizAuthor') },
     { key: 'policies', icon: 'message', show: has('policyBuilder') },
     { key: 'team', icon: 'users', show: has('onboardingManage') },
   ].filter((x) => x.show);
@@ -34,13 +37,14 @@ export default function Learning({ parts = [] }) {
         <div className="tabs" role="tablist" style={{ marginBottom: 0 }}>
           {tabs.map((x) => (
             <button key={x.key} role="tab" aria-selected={current === x.key} className={current === x.key ? 'on' : ''} onClick={() => { location.hash = `#/learning/${x.key}`; }}>
-              <Icon name={x.icon} size={15} />{t(`learning.tab_${x.key}`)}
+              <Icon name={x.icon} size={15} />{x.key === 'decks' ? t('decks.tab') : t(`learning.tab_${x.key}`)}
             </button>
           ))}
         </div>
       )}
       {current === 'mine' && <MyLearning />}
       {current === 'quizzes' && <QuizStudio />}
+      {current === 'decks' && <DeckStudio />}
       {current === 'policies' && <PolicyStudio />}
       {current === 'team' && <TeamProgress />}
     </div>
@@ -255,7 +259,7 @@ function QuizStudio() {
     <>
       <div className="row wrap" style={{ gap: 8 }}>
         <div className="help" style={{ margin: 0, flex: '1 1 300px' }}>{t('learning.quizHelp')}</div>
-        <button className="btn primary" onClick={() => setMaking(true)}><Icon name="sparkle" />{t('learning.newQuiz')}</button>
+        <button className="btn primary" onClick={() => setMaking(true)}><Icon name="sparkle" />{t('decks.createWithAi')}</button>
       </div>
       {!list.length && <Empty icon="sparkle" title={t('learning.noQuizzes')}>{t('learning.noQuizzesHelp')}</Empty>}
       <div className="col" style={{ gap: 8 }}>
@@ -269,73 +273,8 @@ function QuizStudio() {
           </a>
         ))}
       </div>
-      {making && <NewQuiz onClose={() => setMaking(false)} />}
+      {making && <CreateWithAi initial="quiz" onClose={() => setMaking(false)} />}
     </>
-  );
-}
-
-/** "New AI quiz": what it's about, then the AI drafts ten questions. */
-function NewQuiz({ onClose }) {
-  const t = useT();
-  const { call } = useApp();
-  const [source, setSource] = useState('menu');
-  const [menu, setMenu] = useState(null);
-  const [recipes, setRecipes] = useState([]);
-  const [manual, setManual] = useState([]);
-  const [cats, setCats] = useState([]);
-  const [itemIds, setItemIds] = useState([]);
-  const [recipeIds, setRecipeIds] = useState([]);
-  const [pageId, setPageId] = useState('');
-  const [focus, setFocus] = useState('');
-  const [title, setTitle] = useState('');
-  const [run, busy] = useAction();
-  useEffect(() => {
-    call('menu.list').then(setMenu).catch(() => setMenu({ items: [], categories: [] }));
-    call('recipes.list').then((r) => setRecipes(Array.isArray(r) ? r : r?.recipes || [])).catch(() => {});
-    call('manual.list').then((m) => setManual(m.sections.flatMap((s) => s.pages.map((p) => ({ ...p, section: s.title }))))).catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const toggle = (arr, set, v) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const go = async () => {
-    const d = await run(() => call('quizDrafts.generate', { source, categories: cats, itemIds, recipeIds, pageId, focus, title }));
-    if (d) { onClose(); location.hash = `#/learning/quiz/${d.id}`; }
-  };
-  const ready = source !== 'policy' || pageId;
-  return (
-    <Modal title={t('learning.newQuiz')} sub={t('learning.newQuizSub')} onClose={onClose} wide
-      footer={<><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !ready} onClick={go}><Icon name="sparkle" />{busy ? t('learning.generating') : t('learning.generate')}</button></>}>
-      <div className="col" style={{ gap: 12 }}>
-        <div className="seg" role="radiogroup">
-          {SOURCES.map((s) => <button key={s} role="radio" aria-checked={source === s} className={source === s ? 'on' : ''} onClick={() => setSource(s)}>{t(`learning.src_${s}`)}</button>)}
-        </div>
-        {source === 'menu' && menu && (
-          <>
-            <Field label={t('learning.pickSections')} help={t('learning.pickSectionsHelp')}>
-              <div className="row wrap" style={{ gap: 6 }}>{menu.categories.map((c) => <button key={c} type="button" className={`chip ${cats.includes(c) ? 'on' : ''}`} onClick={() => toggle(cats, setCats, c)}>{c}</button>)}</div>
-            </Field>
-            <details><summary className="small">{t('learning.orPickItems', { count: itemIds.length })}</summary>
-              <div className="lr-picks">{menu.items.map((i) => <label key={i.id} className="row small" style={{ gap: 6 }}><input type="checkbox" checked={itemIds.includes(i.id)} onChange={() => toggle(itemIds, setItemIds, i.id)} />{i.name}</label>)}</div>
-            </details>
-          </>
-        )}
-        {source === 'recipes' && (
-          <Field label={t('learning.pickRecipes')} help={t('learning.pickRecipesHelp')}>
-            {!recipes.length ? <div className="small muted">{t('learning.noRecipes')}</div>
-              : <div className="lr-picks">{recipes.map((r) => <label key={r.id} className="row small" style={{ gap: 6 }}><input type="checkbox" checked={recipeIds.includes(r.id)} onChange={() => toggle(recipeIds, setRecipeIds, r.id)} />{r.name}</label>)}</div>}
-          </Field>
-        )}
-        {source === 'policy' && (
-          <Field label={t('learning.pickPage')}>
-            <select className="input" value={pageId} onChange={(e) => setPageId(e.target.value)}>
-              <option value="">{t('learning.choose')}</option>
-              {manual.map((p) => <option key={p.id} value={p.id}>{p.section} · {p.title}</option>)}
-            </select>
-          </Field>
-        )}
-        <Field label={t('learning.focus')} help={t('learning.focusHelp')}><input className="input" value={focus} onChange={(e) => setFocus(e.target.value)} maxLength={300} /></Field>
-        <Field label={t('learning.quizTitle')} help={t('learning.quizTitleHelp')}><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} /></Field>
-        <div className="small muted"><Icon name="lock" size={12} /> {t('learning.privacyQuiz')}</div>
-      </div>
-    </Modal>
   );
 }
 
