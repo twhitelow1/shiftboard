@@ -326,3 +326,29 @@
   .st-help { display: none; }
 }
 .st-pairs { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+
+/* Study: flashcard decks (pages/TrainingDecks.jsx) and the ingredient decks */
+.dk-shelf { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.dk-shelf-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.dk-tile { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; color: inherit; text-decoration: none; min-width: 0; }
+.dk-tile:hover { border-color: var(--brand); }
+.dk-tile.done { opacity: .75; }
+.dk-tile-title { overflow-wrap: anywhere; }
+.dk-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.st-ings { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.st-ings.big { font-size: 18px; font-weight: 700; }
+.dk-thumb { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; }
+.dk-card-edit textarea { resize: vertical; }
+
+/* Recipes → Menu training preview (pages/RecipeMenuSync.jsx) */
+.rms-row { display: flex; flex-direction: column; gap: 4px; }
+.rms-row:not(.on) { opacity: .85; }
+.rms-change { border-top: 1px solid var(--border); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.rms-change.edited { background: var(--warn-soft, rgba(217, 119, 6, .08)); border-radius: 8px; padding: 6px 8px; border-top: 0; }
+.rms-diff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; white-space: pre-line; overflow-wrap: anywhere; }
+.rms-diff > div:only-child { grid-column: 1 / -1; }
+.rms-before { color: var(--text3, #888); text-decoration: line-through; }
+.rms-after { font-weight: 600; }
+@media (max-width: 520px) { .rms-diff { grid-template-columns: minmax(0, 1fr); } }
+.st-answer .st-ings, .st-back .st-ings { display: inline-flex; text-align: left; }
+.st-back:has(.st-ings) { text-align: center; }
