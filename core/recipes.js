@@ -20,6 +20,7 @@ import { roleOf } from './roles.js';
 import { roleAllows } from './role-features.js';
 import { UNITS, unitOf, batchDefault, readLine, ouncesRecipe, computeBatch, BATCH_LITERS } from './recipe-batch.js';
 import { BEVERAGE_SECTIONS, FOOD_SECTIONS, SUB_SECTION, SECTION_ES, parsePrices, priceText, recipeKey, ingredientLine } from './recipe-import.js';
+import { recipeStudyApi } from './recipe-study.js';
 
 export const KINDS = ['beverage', 'food'];
 export const MAX_INGREDIENTS = 60;
@@ -191,6 +192,8 @@ export function recipesApi({ store, now, settings, fail, langOf = () => 'en' }) 
       };
     },
   };
+  // Recipe study (fill in the measurements; 3 passes = mastered): recipes.study.* (core/recipe-study.js).
+  Object.assign(methods, recipeStudyApi({ store, now, fail }).methods);
   return { methods, linkByName, canEdit, view };
 }
 

@@ -1,5 +1,5 @@
 // Recipes (core/recipes.js): food and beverage recipes, the batch version of every cocktail, and the editor.
-// Routes: #/recipes (the list: Beverage | Food, search) · #/recipes/<id> (a recipe, its batch panel) · #/recipes/new.
+// Routes: #/recipes (the list: Beverage | Food, search) · #/recipes/<id> (a recipe, its batch panel) · #/recipes/new · #/recipes/study (fill-in-the-blank drills, pages/RecipeStudy.jsx).
 // Everyone with Recipes reads; people with "Add and edit recipes" (managers and up by default) get New, Edit, Delete and
 // Import (the smart import's wizard, target 'recipes'). The server checks again. The batch is worked out here with the
 // same code the server uses (core/recipe-batch.js), so changing the size is instant.
@@ -13,8 +13,9 @@ import { RecipeMenuSync } from './RecipeMenuSync.jsx';
 import '../recipes.css';
 
 const SmartImportDialog = lazy(() => import('./SmartImport.jsx'));
+const RecipeStudy = lazy(() => import('./RecipeStudy.jsx'));
 const go = (path = '') => { location.hash = `#/recipes${path ? `/${path}` : ''}`; };
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const sectionLabel = (t, s) => { const k = `recipes.sections.${s}`; const v = t(k); return v === k ? s : v; };
 const unitLabel = (t, u) => (u ? (t(`recipes.units.${u}`) === `recipes.units.${u}` ? u : t(`recipes.units.${u}`)) : '');
 const NOT_MEASURED = { top: 'top', spray: 'spray', rinse: 'rinse' };
@@ -25,6 +26,7 @@ const num = (n, lang) => String(n).replace('.', lang === 'es' ? ',' : '.');
 export default function Recipes({ parts = [] }) {
   const sub = parts[1] || '';
   if (sub === 'new') return <RecipePage id={null} />;
+  if (sub === 'study') return <Suspense fallback={<div className="help">…</div>}><RecipeStudy /></Suspense>;
   if (sub) return <RecipePage id={sub} />;
   return <RecipeList />;
 }
@@ -55,6 +57,7 @@ function RecipeList() {
           <h2>{t('recipes.title')}</h2>
           <div className="help">{t('recipes.intro')}</div>
         </div>
+        {kind === 'beverage' && <a className="btn sm" href="#/recipes/study"><Icon name="book" />{t('recipes.study.open')}</a>}
         {data?.canEdit && (
           <div className="rcp-head-btns">
             <button className="btn primary sm" onClick={() => go('new')}><Icon name="plus" />{t('recipes.newRecipe')}</button>
