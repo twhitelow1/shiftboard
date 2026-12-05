@@ -40,6 +40,7 @@ export default function Team({ parts = [] }) {
   const [edit, setEdit] = useState(null);
   const [editJob, setEditJob] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
+  const [noEmailOnly, setNoEmailOnly] = useState(false); // only people without a deliverable email
   const [adding, setAdding] = useState(false);
   const [run, busy] = useAction();
   // #/team/<id> (the schedule's person panel → Full Team profile) opens that person.
@@ -49,7 +50,8 @@ export default function Team({ parts = [] }) {
   }, [parts[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = employees.filter((e) => (showInactive || e.active !== false) && nameMatches(e, q)
-    && (!job || e.jobCodes?.some((j) => j.jobCodeId === job)) && (!role || roleOf(e) === role));
+    && (!job || e.jobCodes?.some((j) => j.jobCodeId === job)) && (!role || roleOf(e) === role)
+    && (!noEmailOnly || !deliverable(e.email)));
   const depts = [...new Set(jobCodes.map((j) => j.department))];
   // People this manager can invite: never signed in, active, with a real email.
   const invitable = useMemo(() => employees.filter((e) => e.id !== me.id && e.active !== false && !e.lastLoginAt && deliverable(e.email) && canManageUser(me, e)), [employees, me]);
@@ -82,6 +84,7 @@ export default function Team({ parts = [] }) {
             {ROLES.map((r) => <option key={r.id} value={r.id}>{roleLabel(r.id, t.lang)}</option>)}
           </select>
           <label className="check small"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />{t('team.showInactive')}</label>
+          <label className="check small"><input type="checkbox" checked={noEmailOnly} onChange={(e) => setNoEmailOnly(e.target.checked)} />{t('team.noEmail')}</label>
           <span className="spacer" />
           {emailEnabled && invitable.length > 0 && (
             <button className="btn sm" disabled={busy} title={t('team.emailASignInLink')}
