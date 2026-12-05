@@ -14,7 +14,7 @@ import { QuizList } from '@/components/training/QuizList';
 import { Card, Txt, useColors } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { useRpc } from '@/lib/hooks';
-import type { TrainingSummary } from '@/lib/types';
+import type { DeckSummary, TrainingSummary } from '@/lib/types';
 
 type Tab = 'menu' | 'quizzes' | 'board' | 'manual';
 const TABS: Tab[] = ['menu', 'quizzes', 'board', 'manual'];
@@ -27,10 +27,11 @@ export default function Training() {
   useEffect(() => { if (params.tab) setTab(pick(params.tab)); }, [params.tab]);
   const summary = useRpc<TrainingSummary>('training.summary');
   const sign = useRpc<{ toSign: number }>('signoffs.list'); // policies to sign (My learning)
+  const decks = useRpc<DeckSummary>('decks.summary'); // flashcard decks for my position (core/decks.js)
 
   return (
-    <Screen title={t('training.title')} onRefresh={() => { summary.reload(); sign.reload(); }}>
-      <ToDo s={summary.data} toSign={sign.data?.toSign || 0} onTab={setTab} />
+    <Screen title={t('training.title')} onRefresh={() => { summary.reload(); sign.reload(); decks.reload(); }}>
+      <ToDo s={summary.data} toSign={sign.data?.toSign || 0} decks={decks.data?.decks || []} onTab={setTab} />
       <GridTabs value={tab} onChange={setTab} tabs={[
         { value: 'menu', label: t('training.tabs.menu'), icon: 'book' },
         { value: 'quizzes', label: t('training.tabs.quizzes'), icon: 'quiz', count: summary.data?.quizzes.length },
@@ -64,16 +65,18 @@ function GridTabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string
 }
 
 /** Quizzes for my position I haven't passed, and manual pages to read. Nothing when there's nothing to do. */
-function ToDo({ s, toSign, onTab }: { s: TrainingSummary | null; toSign: number; onTab: (t: Tab) => void }) {
+function ToDo({ s, toSign, decks, onTab }: { s: TrainingSummary | null; toSign: number; decks: DeckSummary['decks']; onTab: (t: Tab) => void }) {
   const { t, tn } = useI18n();
   const c = useColors();
-  if (!s || (!s.quizzes.length && !s.pages.length && !toSign)) return null;
+  if (!s || (!s.quizzes.length && !s.pages.length && !toSign && !decks.length)) return null;
   const overdue = s.quizzes.filter((q) => q.overdue).length;
   const items = [
     s.quizzes.length ? { key: 'q', icon: 'quiz' as const, text: [tn('training.quizzesToDo', s.quizzes.length), overdue ? tn('training.overdue', overdue) : ''].filter(Boolean).join(' · '), tone: overdue ? c.bad : c.warn, go: () => onTab('quizzes') } : null,
     s.pages.length ? { key: 'p', icon: 'cards' as const, text: tn('training.pagesToRead', s.pages.length), tone: c.brand,
       go: () => (s.pages.length === 1 ? router.push({ pathname: '/manual/[id]', params: { id: s.pages[0].id } }) : onTab('manual')) } : null,
     toSign ? { key: 's', icon: 'cards' as const, text: tn('learning.toDoSign', toSign), tone: c.warn, go: () => router.push('/learning') } : null,
+    decks.length ? { key: 'd', icon: 'cards' as const, text: tn('decks.toStudy', decks.length), tone: decks.some((d) => d.overdue) ? c.bad : c.warn,
+      go: () => (decks.length === 1 ? router.push({ pathname: '/deck/[id]', params: { id: decks[0].id } }) : router.push('/study')) } : null,
   ].filter(Boolean) as { key: string; icon: 'quiz' | 'cards'; text: string; tone: string; go: () => void }[];
   return (
     <Card style={{ gap: 8 }}>

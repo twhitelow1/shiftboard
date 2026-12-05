@@ -333,3 +333,20 @@ export interface EventDetail extends EventRow {
 
 /** forecast.covers: projected covers per day (everyone may see them, like the house sheet). */
 export interface CoversWeek { days: { date: string; totalCovers: number; closed?: boolean }[] }
+
+// ---------- Flashcard decks and the ingredient decks (core/decks.js decks.*) ----------
+export type CardStatus = 'mastered' | 'practice';
+export interface DeckCard { id: string; front?: string; back?: string; es?: { front?: string; back?: string }; itemId: string | null; photoId?: string | null }
+export interface DeckView {
+  id: string; title: string; es: { title: string }; description: string; kind: 'custom' | 'items'; source: 'manual' | 'ai'; status: 'draft' | 'published';
+  field: string; cardCount: number; dueDate: string | null; overdue: boolean; assigned: boolean;
+  my: { known: number; practice: number; total: number; done: boolean; marks?: Record<string, CardStatus> };
+  cards?: DeckCard[];
+}
+export interface DeckList { decks: DeckView[]; canAuthor: boolean }
+export interface DeckSummary { decks: { id: string; title: string; dueDate: string | null; overdue: boolean; known: number; total: number }[] }
+export interface IngredientDecks {
+  items: { itemId: string; name: string; category: string; photoId: string | null; list: string[]; lines: string[]; source: 'recipe' | 'key' }[];
+  whatsIn: { key: string; ingredients: string[]; items: { id: string; name: string }[] }[];
+  marks: Record<string, CardStatus>;
+}

@@ -9,6 +9,7 @@ import { useT, translateError } from '../i18n/index.js';
 import { Photo } from './TrainingShared.jsx';
 import { computeBatch, batchDefault, readLine, ouncesRecipe, UNITS, BATCH_LITERS, fmtLiters } from '../../../core/recipe-batch.js';
 import { priceText, parsePrices, BEVERAGE_SECTIONS, FOOD_SECTIONS } from '../../../core/recipe-import.js';
+import { RecipeMenuSync } from './RecipeMenuSync.jsx';
 import '../recipes.css';
 
 const SmartImportDialog = lazy(() => import('./SmartImport.jsx'));
@@ -32,8 +33,9 @@ export default function Recipes({ parts = [] }) {
 
 function RecipeList() {
   const t = useT();
-  const { call, version, toast } = useApp();
+  const { call, version, toast, isMgr, refresh } = useApp();
   const [data, setData] = useState(null);
+  const [sending, setSending] = useState(false); // Send beverage recipes to Menu training
   const [kind, setKind] = useState(() => { try { return localStorage.getItem('sb.recipes.kind') || 'beverage'; } catch { return 'beverage'; } });
   const [q, setQ] = useState('');
   const [importing, setImporting] = useState(false);
@@ -57,6 +59,7 @@ function RecipeList() {
           <div className="rcp-head-btns">
             <button className="btn primary sm" onClick={() => go('new')}><Icon name="plus" />{t('recipes.newRecipe')}</button>
             <button className="btn sm" onClick={() => setImporting(true)}><Icon name="upload" />{t('smartImport.importRecipes')}</button>
+            {isMgr && kind === 'beverage' && <button className="btn sm" onClick={() => setSending(true)}><Icon name="book" />{t('decks.syncBulk')}</button>}
           </div>
         )}
       </div>
@@ -82,6 +85,7 @@ function RecipeList() {
           </div>
         </section>
       ))}
+      {sending && <RecipeMenuSync onClose={() => setSending(false)} onDone={() => refresh()} />}
       {importing && <Suspense fallback={null}><SmartImportDialog target="recipes" onClose={() => setImporting(false)} /></Suspense>}
     </div>
   );
@@ -91,8 +95,9 @@ function RecipeList() {
 
 function RecipePage({ id }) {
   const t = useT();
-  const { call, version, toast, refresh } = useApp();
+  const { call, version, toast, refresh, isMgr } = useApp();
   const [r, setR] = useState(id ? null : undefined);
+  const [sending, setSending] = useState(false); // Add to / Update in Menu training
   const [editing, setEditing] = useState(!id);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -121,6 +126,7 @@ function RecipePage({ id }) {
             </div>
             {r.canEdit && (
               <div className="row wrap" style={{ gap: 6 }}>
+                {isMgr && <button className="btn sm" onClick={() => setSending(true)}><Icon name="book" />{r.menuItemId ? t('decks.syncUpdate') : t('decks.syncAdd')}</button>}
                 <button className="btn sm" onClick={() => setEditing(true)}><Icon name="edit" />{t('recipes.edit')}</button>
                 <button className="btn sm danger" onClick={del}><Icon name="trash" />{t('recipes.delete')}</button>
               </div>
@@ -136,6 +142,7 @@ function RecipePage({ id }) {
           {r.updatedBy?.name && <div className="tiny faint" style={{ marginTop: 4 }}>{t('recipes.updatedBy', { name: r.updatedBy.name })}</div>}
         </>
       )}
+      {sending && r && <RecipeMenuSync recipeIds={[r.id]} onClose={() => setSending(false)} onDone={() => { refresh(); call('recipes.get', { id: r.id }).then(setR).catch(() => {}); }} />}
       {editing && <RecipeEditor recipe={r || null} onClose={() => { setEditing(false); if (!r) go(''); }} onSaved={(saved) => { setEditing(false); setR(saved); toast(t('recipes.saved')); refresh(); if (!id) go(saved.id); }} />}
     </div>
   );

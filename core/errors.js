@@ -592,6 +592,16 @@ export const ERRORS_ES = {
   'Keep at least one kind on': 'Deja al menos un tipo activado',
   'Send up to 20 topics': 'Manda hasta 20 temas',
   'Every topic needs a name': 'Cada tema necesita un nombre',
+  // Flashcard decks (core/decks.js) and Recipes → Menu training (core/recipe-menu.js)
+  'Give the deck a name': 'Ponle nombre al mazo',
+  'Pick what the deck is about': 'Elige de qué trata el mazo',
+  'There’s nothing to make flashcards from yet': 'Todavía no hay nada para hacer tarjetas',
+  'Deck not found': 'No se encontró el mazo',
+  'Add at least one card': 'Agrega al menos una tarjeta',
+  'Card not found': 'No se encontró la tarjeta',
+  'Mark menu items with the menu’s flashcards': 'Marca los platillos con las tarjetas del menú',
+  'The AI’s flashcards couldn’t be read. Try again.': 'No se pudieron leer las tarjetas de la IA. Inténtalo de nuevo.',
+  'Pick at least one recipe': 'Elige al menos una receta',
 };
 
 /** Messages with names or numbers in them: [English pattern, Spanish]. */
@@ -660,6 +670,8 @@ export const ERROR_PATTERNS_ES = [
   [/^That photo is too large \((\d+) KB\)\. Photos can be up to (\d+) KB\.$/, (m) => `Esa foto es demasiado grande (${m[1]} KB). Las fotos pueden pesar hasta ${m[2]} KB.`],
   [/^An item can have up to (\d+) photos\. Delete one first\.$/, (m) => `Un platillo puede tener hasta ${m[1]} fotos. Primero borra una.`],
   [/^Unknown placeholder: \{(.*)\}$/, (m) => `Campo desconocido: {${m[1]}}`],
+  [/^Card (\d+) needs a front and a back$/, (m) => `La tarjeta ${m[1]} necesita frente y reverso`],
+  [/^A deck can have up to (\d+) cards$/, (m) => `Un mazo puede tener hasta ${m[1]} tarjetas`],
 ];
 
 /** An error message in a language: Spanish from the lists above, otherwise as it is. */
