@@ -10,8 +10,10 @@
 .sheet td[data-pcell], .sched td[data-pcell] { position: relative; }
 td[data-pcell]:focus { outline: none; }
 td[data-pcell]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-td[data-pcell].psel { outline: 2px solid var(--brand); outline-offset: -2px; background-color: color-mix(in srgb, var(--brand-soft) 70%, transparent); }
-.sheet td[data-pcell].psel { background-image: none; }
+td[data-pcell].psel { outline: 2px solid var(--brand); outline-offset: -2px; }
+.sched td[data-pcell].psel { background-color: color-mix(in srgb, var(--brand-soft) 70%, transparent); }
+/* The sheet: an outline only, never a fill, so DAY OFF, unavailable, OFF and note colors stay as they are. */
+.sheet td[data-pcell].psel { outline: 2px solid var(--brand-2); outline-offset: -2px; }
 .paste-btn { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; align-items: center; gap: 4px; white-space: nowrap;
   padding: 2px 8px; border-radius: 999px; border: 1px solid var(--brand); background: var(--brand); color: #fff; font: 600 11px/1.4 inherit; cursor: pointer; letter-spacing: 0; text-transform: none; }
 td[data-pcell]:hover .paste-btn, td[data-pcell]:focus .paste-btn, td[data-pcell].psel .paste-btn { display: inline-flex; }

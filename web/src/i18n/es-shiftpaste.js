@@ -10,7 +10,7 @@ export default {
     fromOpen: 'de un turno disponible · {date}',
     close: 'Cierre',
     clear: 'Quitar el turno copiado',
-    hint: 'Pasa el cursor por una celda vacía y haz clic en Pegar, o selecciona celdas (clic, Mayús+clic o arrastrar) y presiona Ctrl+V.',
+    hint: 'Selecciona celdas (clic, Mayús+clic o arrastrar) y presiona Ctrl+V (Cmd+V en Mac) para pegar.',
     paste: 'Pegar',
     pasteTitle: 'Pegar aquí el turno copiado (Ctrl+V)',
     pasteHere: 'Pegar turno copiado',
