@@ -236,3 +236,18 @@ test('cross-room rows: a shift in another room also shows on the person’s rows
   // Off in Settings: nothing mirrored.
   assert.equal(mirrorShifts({ sections, settings: { ...d.settings, crossRoomRows: false } }).size, 0);
 });
+
+test('cross-room rows: manager-on-duty shifts (a manager position, e.g. a Leadership block) are not copied onto other rows', () => {
+  const jobs = { j_bar: { id: 'j_bar', name: 'Bartender', department: 'Bar' }, j_mgr: { id: 'j_mgr', name: 'Manager', department: 'Leadership', defaultRole: 'manager' } };
+  const layout = { rooms: [{ room: 'Leadership', positions: [{ jobCodeId: 'j_mgr' }] }, { room: 'Restaurant', positions: [{ jobCodeId: 'j_bar' }] }, { room: 'Rabbit Hole', positions: [{ jobCodeId: 'j_bar' }] }] };
+  const settings = { areas: ['Leadership', 'Restaurant', 'Rabbit Hole'] };
+  const employees = [{ id: 'u_lead', name: 'Robin Hale', active: true, jobCodes: [{ jobCodeId: 'j_bar', areas: ['Restaurant', 'Rabbit Hole'], primaryRoom: 'Restaurant' }, { jobCodeId: 'j_mgr', areas: ['Leadership'] }] }];
+  const shifts = [
+    { id: 'm1', userId: 'u_lead', date: '2026-10-01', start: '10:00', end: '17:00', jobCodeId: 'j_mgr', area: 'Leadership' },
+    { id: 'b1', userId: 'u_lead', date: '2026-10-02', start: '16:00', end: null, jobCodeId: 'j_bar', area: 'Rabbit Hole' },
+  ];
+  const { sections } = buildSections({ layout, jobs, employees, shifts, settings });
+  const rest = sections.find((x) => x.room === 'Restaurant');
+  const m = mirrorShifts({ sections, settings });
+  assert.deepEqual((m.get(`${rest.key}|u_lead`) || []).map((x) => x.shift.id), ['b1'], 'the Rabbit Hole bar shift shows, the manager shift does not');
+});

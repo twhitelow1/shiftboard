@@ -19,6 +19,7 @@ import { cleanArea, sameArea, findArea, scheduleAreas, uniqueAreas, bannerColor 
 import { offSchedule } from './roles.js';
 import { weekStart } from './time.js';
 import { cleanCode } from './room-codes.js';
+import { isManagerJob } from './mod.js';
 
 export const LAYOUT_COL = 'layout';
 export const LAYOUT_ID = 'layout';
@@ -299,6 +300,7 @@ export function mirrorShifts({ sections = [], pool = sections, settings = {} }) 
   if (settings.crossRoomRows === false) return out;
   const byUser = new Map();
   for (const sec of pool) {
+    if (isManagerJob(sec.job)) continue; // manager-on-duty shifts (Leadership) stay in their own block, never "4PM LEAD" on a bar row
     for (const r of sec.rows) for (const sh of r.shifts) {
       if (!byUser.has(sh.userId)) byUser.set(sh.userId, []);
       byUser.get(sh.userId).push({ shift: sh, room: sec.room });
