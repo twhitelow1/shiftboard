@@ -93,8 +93,8 @@ test('empty clears', () => {
   assert.deepEqual(p(null), { kind: 'clear' });
 });
 
-test('what can’t be read says so: an unknown word, a bad time, the same start and end', () => {
-  assert.deepEqual(p('4p XYZ'), { kind: 'error', code: 'word', word: 'XYZ' });
+test('what can’t be read says so: a word with no time, a bad time, the same start and end', () => {
+  assert.deepEqual(p('4p XYZ'), shift('16:00', null, { tag: 'XYZ', newTag: true }), 'an unknown trailing word is a new tag (test/cell-tags.test.js)');
   assert.deepEqual(p('banana'), { kind: 'error', code: 'word', word: 'BANANA' });
   assert.deepEqual(p('25'), { kind: 'error', code: 'time' });
   assert.deepEqual(p('4:75'), { kind: 'error', code: 'time' });

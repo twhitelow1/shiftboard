@@ -125,6 +125,7 @@ const METHOD_FEATURES = {
   'swaps.create': ['trades', 'tradeRequests'],
   'swaps.accept': ['trades', 'tradeRequests'],
   'forecast.covers': ['coversForStaff'],
+  'forecast.sheetCovers.list': ['coversForStaff'], // the sheet's Projected Covers row (restaurant covers only)
   'settings.laborRules': ['forecast'],
   'employees.save': ['team'],
   'employees.merge': ['team'],

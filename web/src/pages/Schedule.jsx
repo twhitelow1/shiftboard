@@ -80,6 +80,7 @@ export default function Schedule() {
   const [data, setData] = useState(null);
   const [daysOff, setDaysOff] = useState([]); // days off a manager marked (core/quick-shift.js): DAY OFF on the sheet and grid
   const [fc, setFc] = useState(null);
+  const [coverInfo, setCoverInfo] = useState(null); // the sheet's Projected Covers (restaurant only); managers: edited days, the forecast they replaced
   const [view, setViewState] = useState(initialView);
   const setView = (v) => { setViewState(v); try { localStorage.setItem(VIEW_KEY(), v); } catch { /* ignore */ } };
   const groupBy = view === 'emp' ? 'emp' : view === 'pos' ? 'pos' : 'job';
@@ -102,6 +103,7 @@ export default function Schedule() {
     call('shifts.list', { start: ws, end: addDays(ws, 6) }).then(setData).catch((e) => app.toast(e.message, 'bad'));
     call('schedule.dayOff.list', { start: ws, end: addDays(ws, 6) }).then(setDaysOff).catch(() => setDaysOff([]));
     call(isMgr ? 'forecast.summary' : 'forecast.covers', { weekStart: ws }).then(setFc).catch(() => setFc(null));
+    call('forecast.sheetCovers.list', { weekStart: ws }).then(setCoverInfo).catch(() => setCoverInfo(null));
     cx.reload();
   };
   useEffect(load, [ws, version]);
@@ -287,7 +289,12 @@ export default function Schedule() {
       {isMgr && <AiDraftBar ws={ws} onChange={load} />}
       {fc && isMgr && (
         <div className="row wrap small desktop-only no-print" style={{ marginBottom: 10, gap: 14 }}>
-          <span className="muted">{t('schedule.weekForecastLine', { covers: <b className="num">{num(fc.totals.covers)}</b>, sales: <b className="num">{money(fc.totals.sales)}</b> })}</span>
+          {/* Restaurant covers (what the sheet's Projected Covers row shows), with event guests apart; sales and labor include events. */}
+          <span className="muted">{(() => {
+            const rest = (fc.days || []).reduce((n, d) => n + (Number(d.covers) || 0), 0);
+            const guests = Math.max(0, (fc.totals.covers || 0) - rest);
+            return t(guests ? 'schedule.weekForecastRestaurantGuests' : 'schedule.weekForecastRestaurant', { covers: <b className="num">{num(rest)}</b>, guests: <b className="num">{num(guests)}</b>, sales: <b className="num">{money(fc.totals.sales)}</b> });
+          })()}</span>
           <span className="muted">{t('schedule.scheduledLine', { hours: <b className="num">{fc.totals.hours}</b>, cost: <b className="num">{money(fc.totals.cost)}</b> })}</span>
           <span className={`badge ${fc.totals.laborPct > fc.targetLaborPct ? 'bad' : 'ok'}`}>{t('schedule.labor')}{' '}{fc.totals.laborPct ?? '—'}{t('schedule.targetTargetlaborpct', { targetLaborPct: fc.targetLaborPct })}</span>
           {drafts > 0 && <span className="badge warn">{t('schedule.countDraftShiftsNotVisible', { count: drafts })}</span>}
@@ -303,7 +310,7 @@ export default function Schedule() {
           )}
           <TradeHint shifts={shifts} />
           {/* Like the house PDF. Print always uses this layout. */}
-          <ScheduleSheet className={view === 'sheet' ? 'sheet-print' : 'sheet-print print-only'} sections={sheetSections} pool={allSections} days={days} data={data} fc={fc} ws={ws} programming={prog.byDate}
+          <ScheduleSheet className={view === 'sheet' ? 'sheet-print' : 'sheet-print print-only'} sections={sheetSections} pool={allSections} days={days} data={data} fc={fc} coverInfo={coverInfo} ws={ws} programming={prog.byDate}
             onAdd={addAt} onOpen={openDialog} onSaved={load} daysOff={daysOff} onUndoDayOff={isMgr ? undoDayOff : undefined} onEditSection={isMgr ? (sec) => setEditSection(allSections.find((x) => x.key === sec.key) || sec) : undefined}
             onArrange={isMgr ? setArrange : undefined} paste={view === 'sheet' ? paste : null} conflicts={isMgr ? cx : null} onPerson={isMgr ? setPersonId : undefined}
             zoomable={view === 'sheet'} />

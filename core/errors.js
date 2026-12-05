@@ -211,6 +211,7 @@ export const ERRORS_ES = {
   'Pick a day': 'Elige un día',
   'Pick a different day': 'Elige otro día',
   'Pick a week': 'Elige una semana',
+  'Enter a number of covers': 'Escribe un número de cubiertos', // the sheet's Projected Covers row (forecast.override coversOnly)
   // Copy & paste a shift (core/shift-paste.js)
   'Copy a shift first': 'Primero copia un turno',
   'Pick a cell to paste into': 'Elige una celda donde pegar',

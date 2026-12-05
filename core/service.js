@@ -444,13 +444,14 @@ export function createService(store, opts = {}) {
     return { ...r, shift, targetShift: target, warnings };
   }
 
-  function computeForecastWeek(ws) {
+  // noOverrides: the automatic forecast, as if no manager had set a day (the sheet's "was N" tooltip).
+  function computeForecastWeek(ws, { noOverrides = false } = {}) {
     const st = settings();
     const days = range(ws, 7);
     const salesByDate = {};
     for (const r of store.list('sales', (r) => r.date >= addDays(ws, -7 * 17) && r.date < ws)) salesByDate[r.date] = r;
     const overrides = {};
-    for (const o of store.list('forecastOverrides', (o) => o.date >= ws && o.date <= addDays(ws, 6))) overrides[o.date] = o;
+    if (!noOverrides) for (const o of store.list('forecastOverrides', (o) => o.date >= ws && o.date <= addDays(ws, 6))) overrides[o.date] = o;
     const shifts = store.list('shifts', (s) => s.date >= ws && s.date <= addDays(ws, 6));
     const events = store.list('events', (e) => e.date >= ws && e.date <= addDays(ws, 6) && e.status !== 'cancelled');
     const actuals = {};
@@ -867,6 +868,27 @@ export function createService(store, opts = {}) {
       // How each section looked on the imported sheet: its heading, label and the order of names.
       const rosters = store.list('rosters').map(({ id, area, jobCodeId, label, banner, userIds }) => ({ id, area, jobCodeId, label, banner, userIds }));
       return { shifts: shifts.map((s) => ({ ...s, hours: +hoursOf(s, st).toFixed(2), pending: pendingByShift[s.id] || null })), timeOff, events, warnings, notes, rosters };
+    },
+    // The tags shifts carry, 13 weeks back to 13 weeks ahead (managers): typing on the sheet and the shift dialog's
+    // chips know them besides settings.tags, since imported schedules use tags never saved in Settings. Read only.
+    // Case-insensitive, each in its most used spelling, most used first, at most 100. → { tags: [string] }
+    'shifts.tags.list': (actor) => {
+      needMgr(actor);
+      const from = addDays(today(), -91), to = addDays(today(), 91);
+      const byKey = new Map(); // folded → { n, spellings: Map(spelling → n) }
+      for (const s of store.list('shifts', (x) => typeof x.tag === 'string' && x.tag.trim() && x.date >= from && x.date <= to)) {
+        const tag = s.tag.replace(/\s+/g, ' ').trim().slice(0, 40);
+        if (!/[\p{L}\d]/u.test(tag)) continue; // a stray mark from an import ("*") isn't a tag
+        const k = tag.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        const e = byKey.get(k) || { n: 0, spellings: new Map() };
+        e.n++;
+        e.spellings.set(tag, (e.spellings.get(tag) || 0) + 1);
+        byKey.set(k, e);
+      }
+      const best = (m) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+      const tags = [...byKey.values()].map((e) => ({ tag: best(e.spellings), n: e.n }))
+        .sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag)).slice(0, 100).map((e) => e.tag);
+      return { tags };
     },
     // A note for one day (kind 'day') or for the week starting on `date` (kind 'week'). Empty text removes it.
     'notes.save': (actor, { kind, date, text }) => {
@@ -1455,6 +1477,19 @@ export function createService(store, opts = {}) {
       const f = computeForecastWeek(ws);
       return { days: f.days.map((d) => ({ date: d.date, covers: d.covers, totalCovers: d.totalCovers, sales: d.totalSales, laborPct: d.laborPct, laborCost: d.laborCost, hours: d.hours, closed: d.closed })), totals: f.totals, targetLaborPct: f.targetLaborPct };
     },
+    // The sheet's (and the PDF's) Projected Covers row: the restaurant's own covers, event guests NOT added (they're
+    // in the events row). Everyone who sees projected covers (like forecast.covers). Managers also get which days were
+    // typed in (forecast.override) and the automatic forecast they replaced, for the "edited" mark and its tooltip.
+    // Read only. → { days: [{ date, covers, closed, eventGuests?, override?, forecastCovers? }] }
+    'forecast.sheetCovers.list': (actor, { weekStart: ws } = {}) => {
+      needAuth(actor);
+      needWeek(ws);
+      const now = computeForecastWeek(ws);
+      if (!isMgr(actor)) return { days: now.days.map((d) => ({ date: d.date, covers: d.covers, closed: !!d.closed })) };
+      const auto = computeForecastWeek(ws, { noOverrides: true });
+      const set = new Set(store.list('forecastOverrides', (o) => o.date >= ws && o.date <= addDays(ws, 6)).map((o) => o.date));
+      return { days: now.days.map((d, i) => ({ date: d.date, covers: d.covers, closed: !!d.closed, eventGuests: d.eventGuests, override: set.has(d.date), forecastCovers: auto.days[i].covers })) };
+    },
     // Projected covers only (no sales or labor), for everyone: the house sheet shows them to all staff.
     'forecast.covers': (actor, { weekStart: ws } = {}) => {
       needAuth(actor);
@@ -1462,9 +1497,18 @@ export function createService(store, opts = {}) {
       const f = computeForecastWeek(ws);
       return { days: f.days.map((d) => ({ date: d.date, totalCovers: d.totalCovers, closed: d.closed })) };
     },
-    'forecast.override': (actor, { date, covers, sales, clear }) => {
+    // coversOnly (the sheet's Projected Covers row): covers alone, sales then follow at the usual average check
+    // (core/forecast.js 'projected', like the schedule import). Without it, exactly as before.
+    'forecast.override': (actor, { date, covers, sales, clear, coversOnly }) => {
       needMgr(actor);
       if (clear) { store.remove('forecastOverrides', date); return { ok: true }; }
+      if (coversOnly) {
+        if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, 'Pick a day');
+        const n = Number(covers);
+        if (!Number.isFinite(n) || n < 0) fail(400, 'Enter a number of covers');
+        const one = { id: date, date, covers: Math.round(n), sales: null, source: 'sheet' };
+        return store.get('forecastOverrides', date) ? store.update('forecastOverrides', date, one) : store.insert('forecastOverrides', one);
+      }
       const doc = { id: date, date, covers: Number(covers) || 0, sales: Number(sales) || 0 };
       return store.get('forecastOverrides', date) ? store.update('forecastOverrides', date, doc) : store.insert('forecastOverrides', doc);
     },

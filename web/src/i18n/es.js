@@ -796,6 +796,8 @@ const catalog = {
     publishCount: 'Publicar ({count})',
     published: 'Publicado',
     weekForecastLine: 'Pronóstico de la semana: {covers} cubiertos · {sales} en ventas',
+    weekForecastRestaurant: 'Pronóstico de la semana: {covers} cubiertos del restaurante · {sales} en ventas',
+    weekForecastRestaurantGuests: 'Pronóstico de la semana: {covers} cubiertos del restaurante + {guests} invitados de eventos · {sales} en ventas',
     scheduledLine: 'En el horario: {hours} h · {cost}',
     copiedShifts: { one: 'Se copió {count} turno como borrador a {week}', other: 'Se copiaron {count} turnos como borradores a {week}' },
     skippedInactive: ' · {count} omitidos (personas inactivas)',

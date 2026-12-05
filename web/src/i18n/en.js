@@ -797,6 +797,8 @@ const catalog = {
     publishCount: 'Publish ({count})',
     published: 'Published',
     weekForecastLine: 'Week forecast: {covers} covers · {sales} sales',
+    weekForecastRestaurant: 'Week forecast: {covers} restaurant covers · {sales} sales',
+    weekForecastRestaurantGuests: 'Week forecast: {covers} restaurant covers + {guests} event guests · {sales} sales',
     scheduledLine: 'Scheduled: {hours} hrs · {cost}',
     copiedShifts: { one: 'Copied {count} shift as a draft into {week}', other: 'Copied {count} shifts as drafts into {week}' },
     skippedInactive: ' · {count} skipped (inactive people)',
