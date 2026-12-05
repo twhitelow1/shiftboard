@@ -11,6 +11,8 @@
 //   manualSections, manualPages, manualAcks ('<pageId>:<userId>')
 //   modOverrides    the manager on duty chosen by hand for a day (id = the date)
 //   trainingConfig  'main': leaderboard visibility, call-out line, who sees recipes by default, section order
+//   flashcardProgress  one per person (id = their user id): { userId, items: { [menuItemId]: { status, at, from } }, updatedAt }
+//                   status 'mastered' ("I know it") or 'practice' ("Need practice", or missed in a quiz: from 'quiz')
 //
 // Who sees what on a menu item
 //   basics (name, section, description, price, photos, key ingredients, allergens, dietary tags, 86'd): everyone
@@ -46,7 +48,9 @@ const ALLERGEN_WORDS = {
 // Standard dietary tags (stored in English; the app shows them in the viewer's language).
 export const DIETARY_TAGS = ['vegetarian', 'vegan', 'gluten-free', 'dairy-free', 'spicy'];
 export const DEFAULT_CATEGORIES = ['Starters', 'Mains', 'Sides', 'Desserts', 'Cocktails', 'Beer', 'Wine', 'Non-alcoholic'];
-export const QUESTION_TYPES = ['photo', 'allergen', 'ingredient', 'category', 'custom'];
+export const QUESTION_TYPES = ['photo', 'allergen', 'ingredient', 'category', 'price', 'description', 'custom'];
+/** Flashcard marks a person can give an item (training.flashcards.*). */
+export const FLASH_STATUSES = ['mastered', 'practice'];
 export const FIELD_GROUPS = ['selling', 'recipe', 'prep'];
 export const PHOTO_MAX_BYTES = 500 * 1024; // after the browser resizes it (about 1200px JPEG/WebP)
 export const PHOTOS_PER_ITEM = 8;
@@ -60,6 +64,8 @@ export const TEXT = {
     qNoAllergen: (n) => `True or false: ${n} has none of the 9 major allergens.`,
     qIngredient: (n) => `Which of these is in ${n}?`,
     qCategory: (n) => `Which part of the menu is ${n} on?`,
+    qPrice: (n) => `What is the price of ${n}?`,
+    qDescription: (n) => `Which description matches ${n}?`,
     true: 'True', false: 'False',
     dietary: { vegetarian: 'Vegetarian', vegan: 'Vegan', 'gluten-free': 'Gluten-free', 'dairy-free': 'Dairy-free', spicy: 'Spicy' },
     categories: {},
@@ -73,6 +79,8 @@ export const TEXT = {
     qNoAllergen: (n) => `Verdadero o falso: ${n} no tiene ninguno de los 9 alérgenos principales.`,
     qIngredient: (n) => `¿Cuál de estos lleva ${n}?`,
     qCategory: (n) => `¿En qué parte del menú está ${n}?`,
+    qPrice: (n) => `¿Cuál es el precio de ${n}?`,
+    qDescription: (n) => `¿Qué descripción corresponde a ${n}?`,
     true: 'Verdadero', false: 'Falso',
     dietary: { vegetarian: 'Vegetariano', vegan: 'Vegano', 'gluten-free': 'Sin gluten', 'dairy-free': 'Sin lácteos', spicy: 'Picante' },
     categories: { starters: 'Entradas', appetizers: 'Entradas', mains: 'Platos fuertes', entrees: 'Platos fuertes', sides: 'Guarniciones', desserts: 'Postres', cocktails: 'Cocteles', beer: 'Cerveza', wine: 'Vino', nonalcoholic: 'Sin alcohol', other: 'Otros', drinks: 'Bebidas', salads: 'Ensaladas', soups: 'Sopas' },
@@ -106,7 +114,19 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const has = (s) => typeof s === 'string' && s.trim() !== '';
 const MAJOR_BY_ID = Object.fromEntries(MAJOR_ALLERGENS.map((a) => [a.id, a]));
 
-export const allergenLabel = (a, lang = 'en') => { const m = MAJOR_BY_ID[a]; return m ? (lang === 'es' ? m.es : m.label) : cap(a); };
+/** A menu price as people read it, in either language: $12 or $12.50. */
+export const priceText = (n) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '' : `$${Number(n) % 1 ? Number(n).toFixed(2) : Number(n)}`);
+
+/**
+ * The review deck: the items someone marked "Need practice" (or missed in a quiz), in menu order, leaving out
+ * what's 86'd and, when given, other menu sections. items: menu items; progress: what training.flashcards.get returns.
+ */
+export function reviewDeck(items, progress, { category = '' } = {}) {
+  const want = new Set(progress?.practice || []);
+  return (items || []).filter((it) => want.has(it.id) && !it.eightySixed && (!category || same(it.category, category)));
+}
+
+export const allergenLabel =(a, lang = 'en') => { const m = MAJOR_BY_ID[a]; return m ? (lang === 'es' ? m.es : m.label) : cap(a); };
 export const dietaryLabel = (tag, lang = 'en') => TEXT[lang].dietary[tag] || TEXT.en.dietary[tag] || cap(tag);
 /** A menu section's name in a language: the restaurant's own Spanish name, a built-in one, or as written. */
 export const categoryLabel = (c, lang = 'en', own = {}) => {
@@ -367,6 +387,13 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const types = new Set(quiz.types?.length ? quiz.types : QUESTION_TYPES);
     const nameIn = (it) => (lang === 'es' && has(it.es?.name) ? it.es.name : it.name);
     const catIn = (c) => categoryLabel(c, lang, cfg.categoryEs);
+    // An item's description as a quiz answer: its own name (in either language) blanked out so it doesn't give
+    // the answer away, and kept to about two lines.
+    const descIn = (it) => {
+      let d = text(lang === 'es' && has(it.es?.description) ? it.es.description : it.description, 2000);
+      for (const n of [it.name, it.es?.name]) if (has(n)) d = d.replace(new RegExp(n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '___');
+      return d.length > 180 ? `${d.slice(0, 180).replace(/\s+\S*$/, '')}…` : d;
+    };
     const cats = categoriesOf(menu, cfg);
     const ingredients = new Map(menu.map((i) => [i.id, visibleIngredients(actor, i, cfg, lang)]));
     const allergenPool = uniq([...MAJOR_ALLERGENS.map((a) => a.id), ...menu.flatMap((i) => i.allergens || [])]);
@@ -401,6 +428,30 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       if (types.has('category') && it.category) {
         const wrong = shuffle(cats.filter((c) => !same(c, it.category))).slice(0, 3);
         if (wrong.length) add(it.id, { ...base, type: 'category', prompt: T.qCategory(name), choices: [it.category, ...wrong].map(catIn) });
+      }
+      if (types.has('price') && it.price != null && Number(it.price) > 0) {
+        const right = priceText(it.price);
+        // Other items' prices (the same section's first), then nearby prices when the menu has too few.
+        const others = shuffle(menu.filter((o) => o.id !== it.id && o.price != null && Number(o.price) > 0));
+        const near = [2, -2, 4, -3, 5, 3, -1, 6, -4, 8].map((d) => Number(it.price) + d).filter((p) => p > 0);
+        const wrong = [];
+        for (const p of [...others.filter((o) => same(o.category, it.category)), ...others.filter((o) => !same(o.category, it.category))].map((o) => o.price).concat(near)) {
+          const s = priceText(p);
+          if (wrong.length < 3 && s !== right && !wrong.includes(s)) wrong.push(s);
+        }
+        add(it.id, { ...base, type: 'price', prompt: T.qPrice(name), choices: [right, ...wrong] });
+      }
+      if (types.has('description')) {
+        const right = descIn(it);
+        if (right) {
+          const others = shuffle(menu.filter((o) => o.id !== it.id));
+          const wrong = [];
+          for (const o of [...others.filter((x) => same(x.category, it.category)), ...others.filter((x) => !same(x.category, it.category))]) {
+            const d = descIn(o);
+            if (d && wrong.length < 3 && !same(d, right) && !wrong.some((w) => same(w, d))) wrong.push(d);
+          }
+          if (wrong.length) add(it.id, { ...base, type: 'description', prompt: T.qDescription(name), choices: [right, ...wrong] });
+        }
       }
     }
     if (types.has('custom')) {
@@ -568,8 +619,44 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     };
   }
 
+  // ---------- flashcard progress ----------
+  /** Someone's flashcard marks, quiz score and the menu they cover. Marks for deleted items are left out. */
+  function flashView(userId) {
+    const marks = store.get('flashcardProgress', userId)?.items || {};
+    const menu = store.list('menuItems').sort(byOrder);
+    const withStatus = (s) => menu.filter((i) => marks[i.id]?.status === s).map((i) => i.id);
+    const st = statsOf(submitted((t) => t.userId === userId));
+    return {
+      userId,
+      mastered: withStatus('mastered'),
+      practice: withStatus('practice'),
+      marks: Object.fromEntries(menu.filter((i) => marks[i.id]).map((i) => [i.id, { status: marks[i.id].status, at: marks[i.id].at, from: marks[i.id].from || 'card' }])),
+      total: menu.filter((i) => !i.eightySixed).length,
+      quizPct: st.answered ? pct(st.correct, st.answered) : null, // every quiz answer they've handed in
+      quizAnswered: st.answered,
+    };
+  }
+  /** Change someone's marks: changes is [[itemId, status | null]]; null takes the mark off. */
+  function setMarks(userId, changes, from) {
+    if (!changes.length) return;
+    const cur = store.get('flashcardProgress', userId);
+    const items = { ...(cur?.items || {}) };
+    const at = now().toISOString();
+    for (const [id, status] of changes) {
+      if (status) items[id] = { status, at, from }; else delete items[id];
+    }
+    const doc = { userId, items, updatedAt: at };
+    if (cur) store.update('flashcardProgress', userId, doc); else store.insert('flashcardProgress', { id: userId, ...doc });
+  }
+  /** A handed-in quiz: every menu item it asked about and got wrong goes on the needs-practice list. */
+  function practiceMissed(att) {
+    const live = new Set(store.list('menuItems').map((i) => i.id));
+    const missed = [...new Set(att.questions.filter((q) => q.itemId && live.has(q.itemId) && q.answerId !== q.correctId).map((q) => q.itemId))];
+    setMarks(att.userId, missed.map((id) => [id, 'practice']), 'quiz');
+  }
+
   // ---------- manual ----------
-  const ackId = (pageId, userId) => `${pageId}:${userId}`;
+  const ackId =(pageId, userId) => `${pageId}:${userId}`;
   const ackCurrent = (page, ack) => !!ack && (ack.version || 0) >= (page.ackVersion || 1);
   const readers = () => activeUsers().filter((u) => u.onSchedule !== false || atLeast(u, 'manager'));
   function pageView(actor, p, { body = true } = {}) {
@@ -724,6 +811,30 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       const pages = store.list('manualPages').sort(byOrder).filter((p) => !ackCurrent(p, store.get('manualAcks', ackId(p.id, actor.id))))
         .map((p) => ({ id: p.id, title: localize(p, lang).title }));
       return { quizzes, pages, stats: statsOf(mine) };
+    },
+    // ----- flashcards: each person's "I know it" / "Need practice" marks (managers may look at anyone's) -----
+    'training.flashcards.get': (actor, { userId } = {}) => {
+      needAuth(actor);
+      const id = userId || actor.id;
+      if (id !== actor.id && !isMgr(actor)) fail(403, 'Managers only');
+      if (!store.get('users', id)) fail(404, 'Person not found');
+      return flashView(id);
+    },
+    // status: 'mastered' ("I know it"), 'practice' ("Need practice") or 'clear'. Only your own cards.
+    'training.flashcards.mark': (actor, { itemId, status } = {}) => {
+      needAuth(actor);
+      if (!FLASH_STATUSES.includes(status) && status !== 'clear') fail(400, 'Pick “I know it” or “Need practice”');
+      if (!store.get('menuItems', itemId)) fail(404, 'Menu item not found');
+      setMarks(actor.id, [[itemId, status === 'clear' ? null : status]], 'card');
+      return flashView(actor.id);
+    },
+    // Start over: take every mark off, or only one list's (status 'mastered' or 'practice').
+    'training.flashcards.reset': (actor, { status } = {}) => {
+      needAuth(actor);
+      if (status && !FLASH_STATUSES.includes(status)) fail(400, 'Pick “I know it” or “Need practice”');
+      const marks = store.get('flashcardProgress', actor.id)?.items || {};
+      setMarks(actor.id, Object.keys(marks).filter((id) => !status || marks[id].status === status).map((id) => [id, null]), 'card');
+      return flashView(actor.id);
     },
 
     // ----- menu study guide -----
@@ -955,6 +1066,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       const p = pct(score, total);
       const passed = att.passingScore == null ? true : p >= att.passingScore;
       const out = store.update('quizAttempts', att.id, { questions, score, total, pct: p, passed, submittedAt: now().toISOString() });
+      practiceMissed(out); // what they missed goes on their flashcards' needs-practice list
       return attemptView(out);
     },
     'quiz.attempts.list': (actor, { userId } = {}) => {

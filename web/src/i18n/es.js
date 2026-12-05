@@ -30,6 +30,7 @@ import conflicts from './es-conflicts.js'; // blocked days on the schedule and t
 import aiDraft, { roles as aiDraftRoles, scheduleLog as aiDraftLog } from './es-aidraft.js'; // Draft with AI: the week's pars, rules, previews, the schedule's banner
 import inventory, { roles as inventoryRoles, claude as inventoryClaude } from './es-inventory.js'; // Inventory control (an add-on)
 import learning, { roles as learningRoles } from './es-learning.js'; // Learning: sign-offs, onboarding, points, AI quizzes, the policy builder
+import flashcards from './es-flashcards.js'; // Menu training → Study: flashcards, review, guest practice, allergens
 const catalog = {
   lang: {
     change: 'Cambiar idioma',
@@ -2352,6 +2353,7 @@ const catalog = {
   ...staffReviews,
   ...inventory,
   ...learning,
+  ...flashcards,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows

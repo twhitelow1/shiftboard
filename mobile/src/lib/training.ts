@@ -54,5 +54,11 @@ export const dietaryFallback = (tag: string) => cap(tag);
 /** Lower case, no accents: for searching the menu in either language. */
 export const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+/** The review deck (core/training.js reviewDeck): items marked "Need practice" or missed in a quiz, in menu order, not 86'd. */
+export function reviewDeck<T extends { id: string; category: string; eightySixed: boolean }>(items: T[], progress: { practice: string[] } | null, category = ''): T[] {
+  const want = new Set(progress?.practice || []);
+  return items.filter((it) => want.has(it.id) && !it.eightySixed && (!category || same(it.category, category)));
+}
+
 /** $12 or $12.50 (menu prices are in dollars). */
 export const money = (n: number | null | undefined) => (n == null ? '' : `$${n % 1 ? n.toFixed(2) : n}`);

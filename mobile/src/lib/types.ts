@@ -277,6 +277,12 @@ export interface ModManager {
   state: 'now' | 'later' | 'earlier' | 'planned';
   inCharge: boolean;
 }
+/** training.flashcards.get / .mark / .reset: one person's flashcard marks and quiz score. */
+export interface FlashProgress {
+  userId: string; mastered: string[]; practice: string[];
+  marks: Record<string, { status: 'mastered' | 'practice'; at?: string; from: 'card' | 'quiz' }>;
+  total: number; quizPct: number | null; quizAnswered: number;
+}
 export interface TrainingSummary {
   quizzes: { id: string; title: string; dueDate: string | null; overdue: boolean }[];
   pages: { id: string; title: string }[];

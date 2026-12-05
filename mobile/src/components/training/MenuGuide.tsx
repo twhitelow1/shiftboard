@@ -47,6 +47,7 @@ export function MenuGuide() {
         <Button icon="filter" kind={active ? 'primary' : 'secondary'} title={active ? t('menu.filtersN', { count: active }) : t('menu.filters')}
           onPress={() => setFilters(!filters)} style={{ flexGrow: 1 }} />
         <Button icon="cards" title={t('menu.flashcards')} onPress={() => router.push('/study')} style={{ flexGrow: 1 }} />
+        <Button icon="alert" title={t('study.modeAllergenList')} onPress={() => router.push({ pathname: '/study', params: { mode: 'allergens' } })} style={{ flexGrow: 1 }} />
       </Row>
       {filters ? (
         <Card style={{ gap: 10 }}>

@@ -1,5 +1,6 @@
-// Menu study guide: browse by section, search, filter out allergens, a swipeable photo gallery, study
-// flashcards, and (managers) the item editor with photo upload. UI words are in training-strings.js.
+// Menu study guide: browse by section, search, filter out allergens, a swipeable photo gallery, and (managers)
+// the item editor with photo upload. UI words are in training-strings.js. Study (flashcards, review, guest
+// practice, the allergen list) is pages/TrainingStudy.jsx, which shares useMenu.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, Icon, Modal, Field, Empty, useAction } from '../ui.jsx';
 import { IS_DEMO } from '../api.js';
@@ -13,7 +14,7 @@ const money = (n) => (n == null || n === '' ? '' : `$${Number(n) % 1 ? Number(n)
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** The menu as the viewer reads it: names, sections and allergens in their language. */
-function useMenu() {
+export function useMenu() {
   const { call, version } = useApp();
   const lang = useLang();
   const [data, setData] = useState(null);
@@ -64,6 +65,7 @@ export function MenuGuide() {
         <label className="tr-search"><TIcon name="search" /><input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.searchMenu} aria-label={t.searchMenu} /></label>
         <button className={`btn ${activeFilters ? 'primary' : ''}`} onClick={() => setFilters(!filters)} aria-expanded={filters}><TIcon name="filter" />{t.filters}{activeFilters ? ` (${activeFilters})` : ''}</button>
         <a className="btn" href="#/training/study"><TIcon name="cards" />{t.study}</a>
+        <a className="btn" href="#/training/study/allergens"><Icon name="alert" />{tx('flashcards.mode_allergens')}</a>
         {isMgr && <SmartImportButton target="menu" className="btn" />}
         {isMgr && <button className="btn primary" onClick={() => setEditing({})}><Icon name="plus" />{t.addItem}</button>}
       </div>
@@ -201,96 +203,6 @@ function Lightbox({ photos, name, start, onClose }) {
     <div className="tr-lightbox" role="dialog" aria-modal="true" aria-label={name}>
       <button type="button" className="tr-lightbox-close" onClick={onClose} aria-label={t.close}><Icon name="x" /></button>
       <Gallery photos={photos} name={name} full start={start} onTap={onClose} />
-    </div>
-  );
-}
-
-// ---------- study mode ----------
-export function StudyMode() {
-  const t = useT();
-  const lang = useLang();
-  const [menu] = useMenu();
-  const [mode, setMode] = useState('photo');
-  const [cat, setCat] = useState('');
-  const [seed, setSeed] = useState(0);
-  const [i, setI] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const touch = useRef(null);
-  const deck = useMemo(() => {
-    if (!menu) return [];
-    let cards = menu.items.filter((it) => !it.eightySixed && (!cat || it.category === cat) && (mode !== 'photo' || it.photos.length));
-    if (seed) cards = cards.map((c) => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
-    return cards;
-  }, [menu, mode, cat, seed]);
-  useEffect(() => { setI(0); setFlipped(false); }, [mode, cat, seed]);
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.target.closest?.('input, select, textarea')) return;
-      if (e.key === 'ArrowRight') move(1);
-      else if (e.key === 'ArrowLeft') move(-1);
-      else if (e.key === ' ') { e.preventDefault(); setFlipped((f) => !f); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-  if (!menu) return <div className="empty">{t.loading}</div>;
-  const card = deck[Math.min(i, deck.length - 1)];
-  function move(d) { setFlipped(false); setI((x) => Math.max(0, Math.min(deck.length - 1, x + d))); }
-  const onTouchStart = (e) => { touch.current = e.touches[0].clientX; };
-  const onTouchEnd = (e) => {
-    const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX);
-    if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1);
-  };
-
-  return (
-    <div className="tr-study">
-      <div className="row wrap" style={{ gap: 8, marginBottom: 10 }}>
-        <a className="btn sm ghost" href="#/training/menu"><Icon name="left" />{t.backToMenu}</a>
-        <span className="spacer" />
-        <button className="btn sm" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t.shuffle}</button>
-      </div>
-      <div className="seg tr-seg-wrap" style={{ marginBottom: 8 }}>
-        {[['photo', t.studyPhoto], ['allergens', t.studyAllergens], ['ingredients', t.studyIngredients]].map(([k, l]) => <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}
-      </div>
-      <div className="tr-cats">
-        <button className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat('')}>{t.all}</button>
-        {menu.categories.map((c) => <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(cat === c ? '' : c)}>{menu.cat(c)}</button>)}
-      </div>
-      {!card ? <div className="card"><Empty icon="star" title={mode === 'photo' ? t.noPhotosToStudy : t.noItemsYet} /></div> : <>
-        <div className={`tr-flash ${flipped ? 'flipped' : ''}`} onClick={() => setFlipped(!flipped)} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}
-          role="button" tabIndex={0} aria-label={flipped ? t.showQuestion : t.showAnswer}>
-          {!flipped ? (
-            <div className="tr-flash-face">
-              {mode === 'photo' ? <Photo id={card.photos[0].id} alt="" className="tr-flash-photo" /> : <>
-                <div className="tr-flash-big">{card.name}</div>
-                <div className="muted">{menu.cat(card.category)}</div>
-                <div className="tr-flash-q">{mode === 'allergens' ? t.qAllergens : t.qIngredients}</div>
-              </>}
-              <div className="tr-flash-hint">{t.tapToFlip}</div>
-            </div>
-          ) : (
-            <div className="tr-flash-face back">
-              {mode === 'photo' && <><div className="tr-flash-big">{card.name}</div><div className="muted">{menu.cat(card.category)}</div>{card.description && <div className="small tr-flash-desc">{card.description}</div>}</>}
-              {mode === 'allergens' && <>
-                <div className="tr-flash-title">{card.name}</div>
-                {card.allergens.length ? <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}>{card.allergens.map((a) => <span key={a} className="badge bad tr-big-badge">{menu.allergenName(a)}</span>)}</div>
-                  : <div className="tr-flash-big small-big">{t.noMajorAllergens}</div>}
-                {card.dietary.length > 0 && <div className="small muted">{card.dietary.map((d) => dietaryLabel(d, lang)).join(' · ')}</div>}
-              </>}
-              {mode === 'ingredients' && <>
-                <div className="tr-flash-title">{card.name}</div>
-                <div className="tr-flash-list">{card.keyIngredients.length ? card.keyIngredients.join(', ') : t.noIngredientsListed}</div>
-              </>}
-            </div>
-          )}
-        </div>
-        <div className="tr-flash-nav">
-          <button className="btn" onClick={() => move(-1)} disabled={i === 0}><Icon name="left" />{t.previous}</button>
-          <span className="small muted num">{Math.min(i, deck.length - 1) + 1} / {deck.length}</span>
-          <button className="btn primary" onClick={() => move(1)} disabled={i >= deck.length - 1}>{t.next}<Icon name="right" /></button>
-        </div>
-        <div className="help" style={{ textAlign: 'center' }}>{t.swipeHelp}</div>
-      </>}
     </div>
   );
 }

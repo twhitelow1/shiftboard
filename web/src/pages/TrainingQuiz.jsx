@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp, Icon, Modal, Field, Empty, useAction } from '../ui.jsx';
 import { localize, localizeItem, categoryLabel, QUESTION_TYPES } from '../../../core/training.js';
 import { Photo, TIcon, Chips, LangTabs, useT, useLang, fmtDay, pct } from './TrainingShared.jsx';
+import { tx } from '../i18n/index.js';
 
 export function QuizList() {
   const { call, version, isMgr, jobs, today } = useApp();
@@ -211,6 +212,7 @@ function QuizResult({ att }) {
         {mine && <div className="row wrap" style={{ justifyContent: 'center', gap: 8, marginTop: 8 }}>
           <button className="btn" disabled={busy} onClick={again}>{t.tryAgain}</button>
           <a className="btn" href="#/training/menu">{t.studyMenu}</a>
+          {att.score < att.total && <a className="btn primary" href="#/training/study/review">{tx('flashcards.reviewMissed')}</a>}
         </div>}
       </div>
       <div className="section-title" style={{ marginTop: 16 }}><h2>{t.review}</h2></div>

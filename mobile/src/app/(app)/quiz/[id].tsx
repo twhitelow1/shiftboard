@@ -156,6 +156,9 @@ function Result({ att }: { att: Attempt }) {
         <Row style={{ flexWrap: 'wrap' }}>
           <Button icon="quiz" title={t('quiz.tryAgain')} busy={busy} onPress={again} style={{ flexGrow: 1 }} />
           <Button icon="book" title={t('quiz.studyMenu')} onPress={() => router.replace({ pathname: '/training', params: { tab: 'menu' } })} style={{ flexGrow: 1 }} />
+          {(att.score ?? 0) < att.total ? (
+            <Button kind="primary" icon="cards" title={t('study.reviewMissed')} onPress={() => router.push({ pathname: '/study', params: { mode: 'review' } })} style={{ flexGrow: 1 }} />
+          ) : null}
         </Row>
       ) : null}
       <SectionTitle title={t('quiz.review')} />

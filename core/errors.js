@@ -348,6 +348,7 @@ export const ERRORS_ES = {
   'This quiz was already handed in': 'Este cuestionario ya se entregó',
   'You already answered this one': 'Ya contestaste esta pregunta',
   'Pick one of the answers': 'Elige una de las respuestas',
+  'Pick “I know it” or “Need practice”': 'Elige “Me lo sé” o “Necesito practicar”',
   'Question not found': 'No encontramos esa pregunta',
   'Write the question': 'Escribe la pregunta',
   'Add at least two answers': 'Agrega al menos dos respuestas',
