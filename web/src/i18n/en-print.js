@@ -33,7 +33,7 @@ export default {
     title: 'Publish {week}',
     drafts: { one: '{count} draft shift goes out.', other: '{count} draft shifts go out.' },
     notify: 'Notify staff',
-    notifyHelp: 'People on the schedule get a notification in the app, and by email, phone or text if they turned those on.',
+    notifyHelp: 'Everyone on the schedule and every manager gets a notification, even without a shift this week: in the app, and by email, phone or text if they turned those on.',
     silentHelp: 'Publishes without telling anyone. People see the new schedule the next time they open ShiftBoard.',
     attach: 'Email the schedule as a PDF attachment',
     attachHelp: 'Attached to the publish email for staff who get notification emails. Remembered for next time.',

@@ -32,7 +32,7 @@ export default {
     title: 'Publicar {week}',
     drafts: { one: 'Se publica {count} turno en borrador.', other: 'Se publican {count} turnos en borrador.' },
     notify: 'Avisar al personal',
-    notifyHelp: 'Quienes están en el horario reciben una notificación en la app, y por correo, teléfono o mensaje de texto si los activaron.',
+    notifyHelp: 'Todas las personas del horario y todos los gerentes reciben una notificación, aunque no tengan turno esta semana: en la app, y por correo, teléfono o mensaje de texto si los activaron.',
     silentHelp: 'Se publica sin avisarle a nadie. El personal ve el horario nuevo la próxima vez que abra ShiftBoard.',
     attach: 'Mandar el horario en PDF adjunto al correo',
     attachHelp: 'Va adjunto al correo de la publicación para quienes reciben notificaciones por correo. Se recuerda para la próxima vez.',
