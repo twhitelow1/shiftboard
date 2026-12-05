@@ -22,6 +22,7 @@ import { useProgrammingDays, ParRow, CoveragePanel, DayProgramming } from './Pro
 import SkillMixPanel from './SkillMix.jsx'; // skill-mix rules vs ratings, with suggestions (managers with ratingsView)
 import AiDraftBar from './AiDraftBar.jsx'; // Draft with AI: the button and this week's AI draft banner (all in AiDraftBar.jsx)
 import { IS_DEMO } from '../api.js';
+import { readShowHours, writeShowHours } from '../week-count.js'; // the Sheet's "Show hours", per person on this device
 import { useT, dowShort, fmtTime, monthShort, prettyDate, num , getLang } from '../i18n/index.js';
 
 export function useWeek() {
@@ -76,6 +77,9 @@ export default function Schedule() {
   const toggleOutTimes = async () => { try { await call('settings.update', { startTimesOnly: !settings.startTimesOnly }); app.refresh(); } catch (e) { app.toast(e.message, 'bad'); } };
   // Shifts in other rooms on a person's main row (settings.crossRoomRows, on unless turned off; core/layout.js mirrorShifts).
   const toggleCrossRoom = async () => { try { await call('settings.update', { crossRoomRows: settings.crossRoomRows === false }); app.refresh(); } catch (e) { app.toast(e.message, 'bad'); } };
+  // The Sheet's weekly count next to each name also shows estimated hours ("4 · 28h"): each person's choice, on this device.
+  const [showHours, setShowHoursState] = useState(() => readShowHours(me?.id));
+  const setShowHours = (on) => { setShowHoursState(on); writeShowHours(me?.id, on); };
   const [ws, setWs] = useWeek();
   const [data, setData] = useState(null);
   const [daysOff, setDaysOff] = useState([]); // days off a manager marked (core/quick-shift.js): DAY OFF on the sheet and grid
@@ -240,6 +244,10 @@ export default function Schedule() {
     );
   };
 
+  const hoursToggle = (
+    <label className="check small" title={t('weekCount.showHoursTitle')}><input type="checkbox" checked={showHours} onChange={(e) => setShowHours(e.target.checked)} />{t('weekCount.showHours')}</label>
+  );
+
   return (
     <div>
       <div className="toolbar">
@@ -279,9 +287,11 @@ export default function Schedule() {
           <button className="btn sm ghost" onClick={() => setClearOpen(true)} title={t('schedule.deleteThisWeeksShiftsAnd')}><Icon name="trash" />{t('schedule.clearWeek')}</button>
           {app.isAdmin && <label className="check small" title={t('settings.showOutTimes')}><input type="checkbox" checked={!settings.startTimesOnly} onChange={toggleOutTimes} />{t('schedule.outTimes')}</label>}
           {app.isAdmin && view === 'sheet' && <label className="check small desktop-only" title={t('sheetEdit.crossRoomSetting')}><input type="checkbox" checked={settings.crossRoomRows !== false} onChange={toggleCrossRoom} />{t('sheetEdit.crossRoomToggle')}</label>}
+          {view === 'sheet' && hoursToggle}
           {!IS_DEMO && <button className="btn sm ghost desktop-only" onClick={exportCsv}><Icon name="download" />{t('schedule.csv')}</button>}
           {!IS_DEMO && <button className="btn sm ghost desktop-only" onClick={() => window.print()}><Icon name="print" />{t('schedule.print')}</button>}
         </div>}
+        {!isMgr && view === 'sheet' && hoursToggle}
         <button className="btn sm ghost" onClick={() => setPdfOpen(true)} title={t('schedulePdf.buttonTitle')}><Icon name="download" />{t('schedulePdf.button')}</button>
       </div>
 
@@ -313,7 +323,7 @@ export default function Schedule() {
           <ScheduleSheet className={view === 'sheet' ? 'sheet-print' : 'sheet-print print-only'} sections={sheetSections} pool={allSections} days={days} data={data} fc={fc} coverInfo={coverInfo} ws={ws} programming={prog.byDate}
             onAdd={addAt} onOpen={openDialog} onSaved={load} daysOff={daysOff} onUndoDayOff={isMgr ? undoDayOff : undefined} onEditSection={isMgr ? (sec) => setEditSection(allSections.find((x) => x.key === sec.key) || sec) : undefined}
             onArrange={isMgr ? setArrange : undefined} paste={view === 'sheet' ? paste : null} conflicts={isMgr ? cx : null} onPerson={isMgr ? setPersonId : undefined}
-            zoomable={view === 'sheet'} />
+            zoomable={view === 'sheet'} showHours={showHours} />
 
           {/* Desktop grid */}
           {view !== 'sheet' && view !== 'day' && <div className="sched-wrap desktop-only no-print">
