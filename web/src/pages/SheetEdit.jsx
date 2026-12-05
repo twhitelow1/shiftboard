@@ -8,14 +8,22 @@
 // The selection is ShiftPaste.jsx's (one model for copy/paste and typing). Keys on a selected cell:
 //   any letter or digit   start typing (replaces the cell)        F2, double-click   edit the cell's text
 //   Enter / Shift+Enter   (typing) save and go down / up           Tab / Shift+Tab    save and go right / left
-//   Esc                   (typing) cancel                          arrows             move (ShiftPaste.jsx)
+//   Esc                   (typing) close the list, then cancel     arrows             move (ShiftPaste.jsx)
 //   Delete, Backspace     clear the selected cells (Undo for 15 s) Alt+Enter, Ctrl+Enter, "⋯"   the full shift dialog
 // Phones keep opening the dialog (ScheduleSheet.jsx decides).
-import React, { useEffect, useRef, useState } from 'react';
+//
+// Tags: the ones in Settings and the ones shifts already carry (known-tags.js). A word that's neither a room nor a
+// known tag ("3:30p TRAIN") is saved as a new tag after saying so; admins are offered to add it to Settings.
+// While typing, a list beside the cell shows what can be typed (CellHelp below, core/cell-help.js): room codes, tags
+// and the time formats. It opens by itself after a time and a space, or with the cell's "?" (remembered per person).
+// The cell keeps the focus: up/down pick, Tab (or a click) inserts, Enter saves, Esc closes the list then cancels.
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, Modal, Icon, useAction } from '../ui.jsx';
 import { useT } from '../i18n/index.js';
-import { parseCellEntry, cellText } from '../../../core/cell-entry.js';
+import { parseCellEntry, cellText, knownTags } from '../../../core/cell-entry.js';
+import { helpItems, lastWord, filterHelp, insertHelp, autoShowHelp, readHelpPref, writeHelpPref, placeHelp } from '../../../core/cell-help.js';
+import { useKnownTags, rememberTag } from '../known-tags.js';
 import { roomCodes } from '../../../core/room-codes.js';
 import { roomOfShift, holdsIn, entryInRoom, areaForRoom, shiftChoices } from '../../../core/layout.js';
 import { sameArea } from '../../../core/areas.js';
@@ -53,19 +61,22 @@ export function useRoomCodes() {
  * onAdd(date, jobCodeId, userId, area) open the shift dialog (advanced: notes, Move, Day off…).
  * Each cell registers info: { userId, date, job, room, area, own: [shifts], mirrors: [{ shift, room }], dayOff }.
  */
-export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
+export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd, weekShifts = [] }) {
   const t = useT();
-  const { call, toast, settings, jobs, employees, layout, people } = useApp();
+  const { call, toast, settings, jobs, employees, layout, people, isAdmin, refresh, me } = useApp();
   const [run] = useAction();
   const conflict = useConflictConfirm();
   const rc = useRoomCodes();
   const [edit, setEdit] = useState(null); // { row, col, text, info, error }
   const [ask, setAsk] = useState(null); // { text, resolve }: "will get position"
   const [undo, setUndo] = useState(null); // { label, items: [{ kind: 'shift', shift } | { kind: 'dayOff', userId, date, set }] }
+  const [offer, setOffer] = useState(null); // a new tag just saved: add it to Settings → Shift tags? (admins)
   const live = useRef({});
   live.current = { edit, enabled, paste };
 
-  const parse = (text) => parseCellEntry(text, { rooms: rc.list, tags: settings.tags || [] });
+  // settings.tags ∪ the tags shifts carry (the server's recent and upcoming ones, and this week's on screen).
+  const tags = useKnownTags(enabled ? weekShifts : []);
+  const parse = (text) => parseCellEntry(text, { rooms: rc.list, tags });
   const existingOf = (info) => info?.own?.[0] || info?.mirrors?.[0]?.shift || null;
   const textOf = (info) => {
     const s = existingOf(info);
@@ -79,7 +90,8 @@ export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
     if (p.kind === 'clear') return { text: t('sheetEdit.clears') };
     if (p.kind === 'off') return { text: t('quickShift.cell') };
     if (p.kind === 'error') return { bad: true, text: p.code === 'word' ? t('sheetEdit.unknownWord', { word: p.word }) : p.code === 'same' ? t('sheetEdit.sameTimes') : t('sheetEdit.badTime') };
-    return { text: [`${clock(p.start)} – ${p.end ? clock(p.end) : t('sheetEdit.close')}${p.overnight ? ` ${t('sheetEdit.nextDay')}` : ''}`, p.room && (rc.of(p.room) || p.room), p.tag].filter(Boolean).join(' · ') };
+    const text = [`${clock(p.start)} – ${p.end ? clock(p.end) : t('sheetEdit.close')}${p.overnight ? ` ${t('sheetEdit.nextDay')}` : ''}`, p.room && (rc.of(p.room) || p.room), p.tag].filter(Boolean).join(' · ');
+    return p.newTag ? { text, note: t('sheetEdit.newTag', { word: p.tag.toUpperCase() }) } : { text };
   };
 
   const begin = (cell, text) => { if (cell?.target && cell.info) setEdit({ row: cell.row, col: cell.col, text, info: cell.info, error: false }); };
@@ -143,6 +155,14 @@ export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
     onSaved?.();
   };
   useEffect(() => { if (!undo) return undefined; const id = setTimeout(() => setUndo(null), 15000); return () => clearTimeout(id); }, [undo]);
+  useEffect(() => { if (!offer) return undefined; const id = setTimeout(() => setOffer(null), 20000); return () => clearTimeout(id); }, [offer]);
+  const addOffered = async () => {
+    const tag = offer;
+    setOffer(null);
+    if (!tag) return;
+    const ok = await run(() => call('settings.update', { tags: knownTags(settings.tags || [], [tag]) }), t('sheetEdit.tagAdded', { tag }));
+    if (ok) refresh?.();
+  };
 
   /** Save what was typed into one cell. */
   const apply = async (info, p) => {
@@ -179,6 +199,8 @@ export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
     const r = await run(() => conflict.save((x) => call(method, { ...body, ...x })));
     if (!r && clearOff) await call('schedule.dayOff.set', { userId: info.userId, date: info.date, removeShifts: false }).catch(() => {});
     if (r) {
+      if (p.tag) rememberTag(p.tag);
+      if (p.newTag && isAdmin) setOffer(p.tag);
       if (r.warnings?.length) toast(t('shiftDialog.savedHeadsUpValue', { value: r.warnings[0] }), 'bad');
       else toast(existing ? (method === 'shifts.move' ? t('quickShift.moved') : t('shiftDialog.shiftUpdated')) : t('shiftDialog.shiftAdded'));
       onSaved?.();
@@ -230,6 +252,7 @@ export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
     const p = parse(edit.text);
     const h = edit.text.trim() ? hint(p) : (existingOf(edit.info) || edit.info.dayOff ? hint(p) : null);
     return <CellInput key={`${row}|${col}`} value={edit.text} hint={h} error={edit.error && p.kind === 'error'}
+      userId={me?.id} rooms={rc.list} tags={tags}
       onChange={(text) => setEdit((x) => (x ? { ...x, text, error: false } : x))}
       onKey={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.altKey || e.ctrlKey || e.metaKey) { const ed = live.current.edit; setEdit(null); advanced({ info: ed.info }); return; } commit(e.shiftKey ? [-1, 0] : [1, 0]); }
@@ -253,6 +276,12 @@ export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
           <button type="button" className="btn sm" onClick={doUndo}>{t('shiftPaste.undo')}</button>
           <button type="button" className="btn icon sm ghost" onClick={() => setUndo(null)} aria-label={t('shiftPaste.dismiss')}><Icon name="x" size={14} /></button>
         </div>, document.body)}
+      {offer && !undo && createPortal(
+        <div className="paste-undo no-print" role="status">
+          <span>{t('sheetEdit.newTagSaved', { tag: offer.toUpperCase() })}</span>
+          <button type="button" className="btn sm" onClick={addOffered}>{t('sheetEdit.addTag')}</button>
+          <button type="button" className="btn icon sm ghost" onClick={() => setOffer(null)} aria-label={t('shiftPaste.dismiss')}><Icon name="x" size={14} /></button>
+        </div>, document.body)}
       {ask && createPortal(
         <Modal title={t('sheetEdit.givePositionTitle')} onClose={() => { ask.resolve(false); setAsk(null); }}
           footer={<><span className="spacer" /><button className="btn" onClick={() => { ask.resolve(false); setAsk(null); }}>{t('common.cancel')}</button>
@@ -266,8 +295,11 @@ export function useSheetEdit({ paste, enabled, onSaved, onOpen, onAdd }) {
   return { enabled, editing: !!edit, isEditing: (row, col) => !!edit && edit.row === row && edit.col === col, editor, begin, advanced, textOf, overlays, codeOf: rc.of };
 }
 
-function CellInput({ value, hint, error, onChange, onKey, onBlur }) {
+function CellInput({ value, hint, error, onChange, onKey, onBlur, userId, rooms = [], tags = [] }) {
   const ref = useRef(null);
+  const box = useRef(null);
+  const t = useT();
+  const listId = useId();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -275,12 +307,105 @@ function CellInput({ value, hint, error, onChange, onKey, onBlur }) {
     const n = el.value.length;
     el.setSelectionRange(n, n);
   }, []);
-  const t = useT();
+
+  // The list beside the cell: the person's "?" choice ('on' always, 'off' only when asked), opened by itself after
+  // a time and a space, closed with Esc for the rest of this edit.
+  const [pref, setPref] = useState(() => readHelpPref(userId));
+  const [shown, setShown] = useState(() => readHelpPref(userId) === 'on');
+  const [closed, setClosed] = useState(false);
+  const opts = { rooms, tags };
+  const auto = !shown && !closed && pref !== 'off' && autoShowHelp(value, opts);
+  useEffect(() => { if (auto) setShown(true); }, [auto]);
+  const open = (shown || auto) && !closed;
+  const all = helpItems(opts);
+  const word = lastWord(value);
+  const { items, match } = filterHelp(all, word);
+  const [hi, setHi] = useState(-1);
+  useEffect(() => { setHi(match ? 0 : -1); }, [word, match]);
+  const optId = (i) => `${listId}-o${i}`;
+  const active = open && hi >= 0 && hi < items.length ? optId(hi) : undefined;
+
+  const toggle = () => {
+    if (open) { setClosed(true); setPref('off'); writeHelpPref(userId, 'off'); }
+    else { setClosed(false); setShown(true); setPref('on'); writeHelpPref(userId, 'on'); }
+    ref.current?.focus();
+  };
+  const pick = (it) => { onChange(insertHelp(value, it.value)); ref.current?.focus(); };
+
+  const keys = (e) => {
+    if (open && items.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault(); e.stopPropagation();
+      const n = items.length;
+      setHi((i) => (e.key === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n - 1 : i - 1)));
+      return;
+    }
+    if (open && e.key === 'Tab' && !e.shiftKey && hi >= 0 && items[hi]) { e.preventDefault(); e.stopPropagation(); pick(items[hi]); return; }
+    if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setClosed(true); return; }
+    onKey(e);
+  };
+
   return (
-    <div className="cell-edit" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      <input ref={ref} className={`cell-edit-input ${error ? 'bad' : ''}`} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} onBlur={onBlur}
-        aria-label={t('sheetEdit.inputLabel')} aria-invalid={error || undefined} spellCheck={false} autoComplete="off" />
-      {hint && <div className={`cell-edit-hint ${hint.bad ? 'bad' : ''}`} role={hint.bad ? 'alert' : 'status'}>{hint.text}</div>}
+    <div ref={box} className="cell-edit" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+      <input ref={ref} className={`cell-edit-input ${error ? 'bad' : ''}`} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={keys} onBlur={onBlur}
+        aria-label={t('sheetEdit.inputLabel')} aria-invalid={error || undefined} spellCheck={false} autoComplete="off"
+        role="combobox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-autocomplete="list" aria-activedescendant={active} />
+      <button type="button" className={`cell-help-toggle no-print ${open ? 'on' : ''}`} tabIndex={-1} aria-pressed={open}
+        aria-label={open ? t('sheetEdit.helpHide') : t('sheetEdit.helpShow')} title={open ? t('sheetEdit.helpHide') : t('sheetEdit.helpShow')}
+        onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); toggle(); }}>?</button>
+      {/* With the list open, a new tag's note shows at the list's top instead (the hint would run under the list). */}
+      {hint && <div className={`cell-edit-hint ${hint.bad ? 'bad' : ''} ${hint.note && !open ? 'warn' : ''}`} role={hint.bad ? 'alert' : 'status'}>{hint.text}{hint.note && !open && <span className="cell-edit-note">{hint.note}</span>}</div>}
+      {open && <CellHelp anchor={box} id={listId} items={items} all={all} word={word} match={match} hi={hi} optId={optId} onPick={pick} onHover={setHi} note={hint?.note} />}
     </div>
   );
+}
+
+/**
+ * The list of what can be typed, beside the cell (a portal on the page, so the sheet's zoom never scales it; placed
+ * from the cell's box, core/cell-help.js placeHelp). It never takes the focus: a press on it is cancelled, a click
+ * inserts. A listbox: the input points at the picked option (aria-activedescendant).
+ */
+function CellHelp({ anchor, id, items, all, word, match, hi, optId, onPick, onHover, note }) {
+  const t = useT();
+  const ref = useRef(null);
+  const [pos, setPos] = useState(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const f = () => setTick((n) => n + 1);
+    window.addEventListener('scroll', f, true);
+    window.addEventListener('resize', f);
+    return () => { window.removeEventListener('scroll', f, true); window.removeEventListener('resize', f); };
+  }, []);
+  useLayoutEffect(() => {
+    const a = anchor.current, el = ref.current;
+    if (!a || !el) return;
+    const r = a.getBoundingClientRect();
+    const view = { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight };
+    const next = placeHelp(r, { width: el.offsetWidth || 240, height: el.scrollHeight }, view);
+    setPos((p) => (p && p.mode === next.mode && p.left === next.left && p.top === next.top && p.width === next.width && p.maxHeight === next.maxHeight ? p : next));
+  });
+  useEffect(() => { ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [hi, tick]);
+
+  const indexed = items.map((it, i) => [it, i]);
+  const roomsL = indexed.filter(([it]) => it.kind === 'room');
+  const tagsL = indexed.filter(([it]) => it.kind === 'tag');
+  const option = ([it, i]) => (
+    <div key={`${it.kind}:${it.value}`} id={optId(i)} role="option" aria-selected={i === hi} className={`cell-help-opt ${i === hi ? 'on' : ''}`}
+      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onMouseEnter={() => onHover(i)} onClick={(e) => { e.stopPropagation(); onPick(it); }}>
+      <b>{it.value}</b>{it.label && <span className="cell-help-name">{it.label}</span>}
+    </div>
+  );
+  const style = pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxHeight, ...(pos.width ? { width: pos.width } : {}) } : { left: -9999, top: 0, visibility: 'hidden' };
+  return createPortal(
+    <div ref={ref} className={`cell-help no-print ${pos?.mode === 'strip' ? 'strip' : ''}`} style={style}
+      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => e.stopPropagation()}>
+      {note && !match && <div className="cell-help-note" role="status">{note}</div>}
+      <div className="cell-help-fmt"><span className="cell-help-k">{t('sheetEdit.helpTimes')}</span> {t('sheetEdit.helpFormat')}</div>
+      <div id={id} role="listbox" aria-label={t('sheetEdit.helpList')} className="cell-help-list">
+        {roomsL.length > 0 && <div role="group" aria-label={t('sheetEdit.helpRooms')} className="cell-help-group"><div className="cell-help-h" aria-hidden="true">{t('sheetEdit.helpRooms')}</div>{roomsL.map(option)}</div>}
+        {tagsL.length > 0 && <div role="group" aria-label={t('sheetEdit.helpTags')} className="cell-help-group"><div className="cell-help-h" aria-hidden="true">{t('sheetEdit.helpTags')}</div>{tagsL.map(option)}</div>}
+      </div>
+      {word && !match && !note && <div className="cell-help-none">{t('sheetEdit.helpNoMatch', { word: word.toUpperCase() })}</div>}
+      {!all.length && <div className="cell-help-none">{t('sheetEdit.helpEmpty')}</div>}
+      <div className="cell-help-keys" aria-hidden="true">{t('sheetEdit.helpKeys')}</div>
+    </div>, document.body);
 }
