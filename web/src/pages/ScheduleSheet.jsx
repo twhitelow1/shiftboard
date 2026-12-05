@@ -8,7 +8,8 @@ import { useT, prettyDate, dowLong, dowShort } from '../i18n/index.js';
 import '../quick-shift.css';
 import { BlockedLabel, WindowNote, ConflictMark } from './ScheduleConflicts.jsx'; // blocked days (managers)
 import { useSheetEdit, usePhone } from './SheetEdit.jsx'; // typing in the cells like a spreadsheet (managers, not on phones)
-import { useSheetZoom, SheetZoomBar } from './SheetZoom.jsx'; // zoom on the grid (the Sheet view only)
+import { useSheetZoom, SheetZoomBar } from './SheetZoom.jsx';
+import { eventRowParts } from '../../../core/programming.js'; // the events row's order (REGULAR SERVICE first) and parts // zoom on the grid (the Sheet view only)
 import { sheetTableStyle } from '../sheet-zoom.js';
 
 // The schedule drawn like the house spreadsheet (and its PDF): a colored banner per area, a
@@ -36,14 +37,20 @@ export const plural = (n) => (/man$/i.test(n) ? n.replace(/man$/i, 'men') : /(s|
 const usDate = (d) => { const x = parseDate(d); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}/${x.getUTCFullYear()}`; };
 const shortDate = (d) => { const x = parseDate(d); return `${x.getUTCMonth() + 1}/${x.getUTCDate()}`; };
 
-export default function ScheduleSheet({ sections, pool = null, days, data, fc, ws, onAdd, onOpen, onSaved, onEditSection, onArrange, className = '', programming = null, daysOff = [], onUndoDayOff, paste = null, conflicts = null, onPerson, zoomable = false }) {
+export default function ScheduleSheet({ sections, pool = null, days, data, fc, coverInfo = null, ws, onAdd, onOpen, onSaved, onEditSection, onArrange, className = '', programming = null, daysOff = [], onUndoDayOff, paste = null, conflicts = null, onPerson, zoomable = false }) {
   const t = useT();
-  const { isMgr, me, settings, people, today } = useApp();
+  const { isMgr, me, settings, people, today, call, toast } = useApp();
   const [editNote, setEditNote] = useState(null); // { kind, date, text }
+  // Projected Covers, typed in the sheet (managers; coverInfo comes from forecast.sheetCovers.list): a day's number saves
+  // through the Forecast page's own override (forecast.override, covers only); an empty box goes back to the forecast.
+  const [cov, setCov] = useState(null); // { date, text }
+  const [runCov] = useAction();
+  const coverOf = (d) => coverInfo?.days?.find((x) => x.date === d) || null;
+  const canCovers = !!(isMgr && coverInfo?.days?.some((x) => 'override' in x));
   // Managers type in the cells (SheetEdit.jsx) on anything wider than a phone; phones keep the shift dialog.
   const phone = usePhone();
   const inline = !!(isMgr && paste && !phone);
-  const ed = useSheetEdit({ paste, enabled: inline, onSaved, onOpen, onAdd });
+  const ed = useSheetEdit({ paste, enabled: inline, onSaved, onOpen, onAdd, weekShifts: data.shifts });
   // Zoom (the Sheet view on screen; the print-only copy and the PDF never zoom). The wrap scrolls both ways so the
   // day header row and the names column stay pinned.
   const wrapRef = useRef(null);
@@ -64,7 +71,45 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, w
   const note = (kind, date) => data.notes?.find((n) => n.kind === kind && n.date === date)?.text || '';
   const timeOffOn = (userId, date) => data.timeOff?.find((t) => t.userId === userId && t.startDate <= date && t.endDate >= date);
   const workingElsewhere = (userId, date) => data.shifts.find((s) => s.userId === userId && s.date === date);
-  const covers = (d) => fc?.days?.find((x) => x.date === d)?.totalCovers;
+  // The restaurant's own covers (forecast.sheetCovers.list): event guests are in the events row, never added here.
+  const covers = (d) => coverOf(d)?.covers;
+  /** Save what was typed in a day's covers (move: +1 / -1 opens the next / previous open day after). */
+  const saveCovers = async (date, text, move = 0) => {
+    const info = coverOf(date);
+    const i = days.indexOf(date);
+    let next = null;
+    for (let j = i + move; move && j >= 0 && j < days.length; j += move) { if (!coverOf(days[j])?.closed) { next = days[j]; break; } }
+    setCov(next ? { date: next, text: String(covers(next) ?? '') } : null);
+    if (!info) return;
+    const raw = String(text).trim();
+    const shown = covers(date);
+    if (raw === String(shown ?? '') && !(raw === '' && info.override)) return; // unchanged
+    let ok;
+    if (raw === '') {
+      if (!info.override) return;
+      ok = await runCov(() => call('forecast.override', { date, clear: true }), t('sheetEdit.coversCleared'));
+    } else {
+      const n = Number(raw.replace(/[,\s]/g, ''));
+      if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) { toast(t('sheetEdit.coversBad'), 'bad'); return; }
+      ok = await runCov(() => call('forecast.override', { date, covers: n, coversOnly: true }), t('sheetEdit.coversSaved')); // restaurant covers
+    }
+    if (ok) onSaved?.(); // reloads the week: the sheet's row and the forecast / labor line above it
+  };
+  const coversCell = (d) => {
+    const info = coverOf(d);
+    const value = covers(d) ?? '';
+    if (!canCovers || !info || info.closed) return <td key={d}>{value}</td>;
+    if (cov?.date === d) {
+      return <td key={d} className="sh-cov-editing"><CoversInput key={d} value={cov.text} label={t('sheetEdit.coversInput', { date: prettyDate(d) })}
+        onChange={(text) => setCov((x) => (x ? { ...x, text } : x))} onDone={(how, text) => (how === 'cancel' ? setCov(null) : saveCovers(d, text, how === 'next' ? 1 : how === 'prev' ? -1 : 0))} /></td>;
+    }
+    const title = [info.override && t('sheetEdit.coversEdited', { forecast: info.forecastCovers }), t('sheetEdit.coversEditTitle')].filter(Boolean).join('\n');
+    return (
+      <td key={d} className={`can-add sh-cov ${info.override ? 'edited' : ''}`} title={title} onClick={() => setCov({ date: d, text: String(value) })}>
+        {value}{info.override && <span className="sh-cov-mark no-print" aria-label={t('sheetEdit.coversEditedShort')}>✎</span>}
+      </td>
+    );
+  };
 
   const { people: peopleById, jobs: jobsById } = useApp(); // light green: a shift outside their primary room (core/layout.js)
   // A plain function (not a component), so cells keep their focus and the paste selection across renders.
@@ -199,17 +244,18 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, w
                         return (
                           <td key={d} className={isMgr ? 'can-add' : ''} onClick={isMgr ? () => setEditNote({ kind: 'day', date: d, text }) : undefined}
                             title={isMgr ? t('scheduleSheet.clickToEditTheDay') : undefined}>
-                            {evs.map((e) => (
-                              <a key={e.id} className="sh-evt" href={`#/events/${e.id}`} onClick={(x) => x.stopPropagation()}>
-                                {[e.name, e.room, e.guestCount ? `${e.guestCount} PPL` : ''].filter(Boolean).join(' ')}
+                            {/* REGULAR SERVICE first (green), room programming, then the events (guest count in red); a manager's
+                                note replaces the automatic lines (core/programming.js eventRowParts, the PDF's too). */}
+                            {eventRowParts({ events: evs, note: text, day: programming?.[d] || null }).map((x, i) => (x.kind === 'event' ? (
+                              <a key={x.id || i} className="sh-evt" href={`#/events/${x.id}`} onClick={(ev) => ev.stopPropagation()}>
+                                {x.text}{x.ppl && <> · <span className="sh-ppl">{x.ppl}</span></>}
                               </a>
-                            ))}
-                            {text ? <div className="sh-daynote">{text}</div> : programming?.[d]?.autoNote ? <div className="sh-daynote auto">{programming[d].autoNote}</div> : null}{/* a manager's note wins over the programming's (core/programming.js) */}
+                            ) : <div key={`${x.kind}${i}`} className={`sh-daynote ${x.kind === 'note' ? '' : 'auto'} ${x.kind}`}>{x.text}</div>))}
                           </td>
                         );
                       })}
                     </tr>
-                    {fc && <tr className="sh-covers"><td>{t('scheduleSheet.projectedCovers')}</td>{days.map((d) => <td key={d}>{covers(d) ?? ''}</td>)}</tr>}
+                    {coverInfo && <tr className="sh-covers"><td>{t('scheduleSheet.projectedCovers')}</td>{days.map((d) => coversCell(d))}</tr>}
                   </>
                 )}
               </React.Fragment>
@@ -227,6 +273,24 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, w
       {editNote && <NoteDialog note={editNote} onClose={(changed) => { setEditNote(null); if (changed) onSaved?.(); }} />}
     </div>
     </>
+  );
+}
+
+/** A day's Projected Covers being typed: Enter saves, Tab / Shift+Tab save and go to the next / previous day, Esc cancels, clicking away saves. */
+function CoversInput({ value, label, onChange, onDone }) {
+  const ref = useRef(null);
+  const done = useRef(false);
+  React.useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
+  const finish = (how) => { if (done.current) return; done.current = true; onDone(how, ref.current?.value ?? value); };
+  return (
+    <input ref={ref} className="sh-cov-input" value={value} inputMode="numeric" autoComplete="off" spellCheck={false} aria-label={label}
+      onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish('save'); }
+        else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); finish(e.shiftKey ? 'prev' : 'next'); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish('cancel'); }
+      }}
+      onBlur={() => finish('save')} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} />
   );
 }
 

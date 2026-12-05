@@ -8,7 +8,10 @@
 //   10-5 · 10a-5p · 10-530p · 10 to 5 · 10 a 5 · 10 hasta 5          a start and an end
 //   4-cl · 4 cl · 4-close · 4 al cierre · 4 hasta el cierre           until close
 //   … RH · … Rabbit Hole            a trailing room code or room name: the shift is in that room
-//   … LIB · … BC                    a trailing tag from settings.tags (after or before the room)
+//   … LIB · … BC                    a trailing tag (after or before the room): settings.tags plus the tags shifts
+//                                   already carry (knownTags below; imported schedules use tags never saved in Settings)
+//   … TRAIN                         a trailing word that's none of those: a new tag (newTag: true), so the sheet can
+//                                   say "TRAIN isn't a saved tag" and still save it. Only a clearly broken time errors.
 //
 // Times without am/pm: 1–6 are PM, 7–11 are AM, 12 is noon, 13–23 and 0 are 24-hour. An end without am/pm is the
 // first one after the start ("10-5" ends at 5 PM, "4-10" at 10 PM, "6-2" at 2 AM). An end earlier than the start
@@ -17,8 +20,9 @@
 //
 // parseCellEntry(text, { rooms: [{ room, code }], tags: [] }) →
 //   { kind: 'clear' } | { kind: 'off' }
-//   { kind: 'shift', start: 'HH:MM', end: 'HH:MM' | null, room: string | null, tag: string | null, overnight }
+//   { kind: 'shift', start: 'HH:MM', end: 'HH:MM' | null, room: string | null, tag: string | null, overnight, newTag? }
 //   { kind: 'error', code: 'time' | 'word' | 'same', word? }
+// newTag: true only when the tag isn't one of `tags` (it's spelled as typed).
 
 const OFF = new Set(['off', 'x', 'day off', 'dayoff', 'off day', 'libre', 'dia libre', 'descanso', 'dia de descanso']);
 const CLOSE = new Set(['cl', 'close', 'closing', 'c', 'cierre', 'cerrar', 'cie']);
@@ -70,6 +74,31 @@ function matchRoom(phrase, rooms) {
 }
 const matchTag = (phrase, tags) => tags.find((tg) => fold(tg).trim() === fold(phrase).trim()) || null;
 
+/**
+ * The tags typing knows: every list merged (settings.tags first, then the tags shifts carry), case-insensitive and
+ * deduped, each kept in the first spelling seen. Blank and non-text entries, and marks with no letter or digit, are dropped.
+ */
+export function knownTags(...lists) {
+  const out = [];
+  const seen = new Set();
+  for (const list of lists) {
+    for (const v of Array.isArray(list) ? list : []) {
+      if (typeof v !== 'string') continue;
+      const tag = v.replace(/\s+/g, ' ').trim();
+      const k = fold(tag);
+      if (!tag || seen.has(k) || !/[\p{L}\d]/u.test(tag)) continue; // a stray mark ("*") isn't a tag
+      seen.add(k);
+      out.push(tag);
+    }
+  }
+  return out;
+}
+
+// Words that are never a new tag: they're part of a time or mean something else.
+const NOT_TAG = new Set([...MERIDIEM, 'to', 'til', 'till', 'until', 'hasta', 'el', 'al', 'y', 'and', 'off', 'x', 'libre', 'descanso']);
+const SEPARATOR = new Set(['to', 'til', 'till', 'until', 'hasta', 'al', 'el', '-']);
+const tagWord = (w) => /^[\p{L}][\p{L}'&/.+]*$/u.test(w) && !NOT_TAG.has(fold(w).replace(/\./g, '')) && !isCloseWord(w);
+
 /** Read a cell's text. See the rules at the top. */
 export function parseCellEntry(text, { rooms = [], tags = [] } = {}) {
   const raw = String(text ?? '').replace(/[–—]/g, '-').trim();
@@ -94,25 +123,66 @@ export function parseCellEntry(text, { rooms = [], tags = [] } = {}) {
     if (!hit) break;
   }
 
-  // The time: one or two parts, split on -, spaces, "to", "a", "hasta (el)", "al".
+  const t = readShiftTimes(toks);
+  if (t.kind !== 'error') return { kind: 'shift', ...t, room, tag };
+  if (t.code === 'same') return t;
+  return newTagEntry(toks, { room, tag, rooms, tags }) || t;
+}
+
+/** The times in the tokens left after the room and tag: { start, end, overnight } or an error. */
+function readShiftTimes(toks) {
+  // One or two parts, split on -, spaces, "to", "a", "hasta (el)", "al".
   let r = fold(toks.join(' '))
     .replace(/(\d)\s*([ap])\.?\s*m\b\.?/g, '$1$2m')
     .replace(/(\d)\s+([ap]m?)(?=\s|-|$)/g, '$1$2')
     .replace(/(\d[ap]?m?)(cl|close|closing|cierre)\b/g, '$1-$2');
   r = r.replace(/\b(to|til|till|until|hasta el|hasta|al|el)\b/g, '-').replace(/\s*-\s*/g, '-').replace(/\s+/g, '-');
   const parts = r.split('-').filter(Boolean);
-  if (!parts.length || parts.length > 2) return wordError(parts, rooms, tags);
+  if (!parts.length || parts.length > 2) return wordError(parts);
   const a = readTime(parts[0]);
-  if (!a) return wordError(parts, rooms, tags);
+  if (!a) return wordError(parts);
   const start = startMinutes(a);
   let end = null;
   if (parts.length === 2 && !isCloseWord(parts[1])) {
     const b = readTime(parts[1]);
-    if (!b) return wordError(parts, rooms, tags);
+    if (!b) return wordError(parts);
     end = endMinutes(b, start);
     if (end % 1440 === start) return { kind: 'error', code: 'same' };
   }
-  return { kind: 'shift', start: hhmm(start), end: end == null ? null : hhmm(end % 1440), room, tag, overnight: end != null && end % 1440 < start };
+  return { start: hhmm(start), end: end == null ? null : hhmm(end % 1440), overnight: end != null && end % 1440 < start };
+}
+
+/**
+ * "3:30p TRAIN" when TRAIN isn't a known tag: the longest start that reads as a time, then words only (no digits).
+ * A room (code or name) and a known tag among those words are taken out first; what's left is the new tag.
+ * null when it isn't that (no time first, a digit in the words, a word that can't be a tag, or two tags).
+ */
+function newTagEntry(toks, { room, tag, rooms, tags }) {
+  for (let k = toks.length - 1; k >= 1; k--) {
+    const rest = toks.slice(k);
+    if (rest.some((w) => /\d/.test(w)) || SEPARATOR.has(fold(toks[k - 1]))) continue; // "4 to TRAIN" isn't a time
+    const t = readShiftTimes(toks.slice(0, k));
+    if (t.kind === 'error' && t.code === 'same') return t; // "4p-4p TRAIN": the times are the problem
+    if (t.kind === 'error') continue;
+    const words = [...rest];
+    const take = (find) => {
+      for (let n = Math.min(4, words.length); n >= 1; n--) {
+        for (let i = 0; i + n <= words.length; i++) {
+          const hit = find(words.slice(i, i + n).join(' '));
+          if (hit) { words.splice(i, n); return hit; }
+        }
+      }
+      return null;
+    };
+    const rm = room || take((ph) => matchRoom(ph, rooms))?.room || null;
+    const tg = tag || take((ph) => matchTag(ph, tags));
+    if (!words.length) return { kind: 'shift', ...t, room: rm, tag: tg };
+    if (tg || words.length > 3 || !words.every(tagWord)) return null;
+    const phrase = words.join(' ');
+    if (phrase.length > 24) return null;
+    return { kind: 'shift', ...t, room: rm, tag: phrase, newTag: true };
+  }
+  return null;
 }
 
 /** What couldn't be read: the first word that's neither a time nor a close word, else the time itself. */

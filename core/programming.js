@@ -55,8 +55,8 @@ export const AUDIT = { saved: 'programming.saved', deleted: 'programming.deleted
 
 // The few words core writes (the apps translate everything else).
 const WORDS = {
-  en: { closed: 'CLOSED', guests: (n) => `${n} GUESTS` },
-  es: { closed: 'CERRADO', guests: (n) => `${n} INVITADOS` },
+  en: { closed: 'CLOSED', guests: (n) => `${n} GUESTS`, regular: 'REGULAR SERVICE' },
+  es: { closed: 'CERRADO', guests: (n) => `${n} INVITADOS`, regular: 'SERVICIO REGULAR' },
 };
 const W = (lang) => WORDS[lang === 'es' ? 'es' : 'en'];
 
@@ -256,19 +256,60 @@ export function dayProgramming({ date, items, events = [], settings = {}, roomNa
       out.push(row);
     }
   }
-  const noteLines = autoNoteLines({ closed, items: out, events: evs, lang, roomCount: roomNames.length });
-  return { date, closed, items: out, events: evs, noteLines, note: noteLines.join('\n') };
+  const noteParts = autoNoteParts({ closed, items: out, events: evs, lang, roomCount: roomNames.length });
+  const noteLines = noteParts.map((x) => x.text);
+  return { date, closed, items: out, events: evs, noteLines, noteParts, note: noteLines.join('\n') };
 }
 
-/** The day-notes row's automatic lines: each item that runs ("REGULAR SERVICE", "MOON RABBIT: IMMERSIVE DINNER 6PM"), or CLOSED. */
-export function autoNoteLines({ closed, items, events = [], lang = 'en', roomCount = 1 }) {
-  if (closed) return events.length ? [] : [W(lang).closed];
-  return items.filter((x) => x.status === 'on' || x.status === 'partial').map((x) => {
+/** The item that is the restaurant's regular service: marked `regular`, or named / noted "Regular service". */
+const REGULAR = /^(regular service|servicio regular)$/i;
+export const isRegularService = (x) => x?.regular === true || REGULAR.test(String(x?.dayNote || '').trim()) || REGULAR.test(String(x?.name || '').trim());
+
+/**
+ * The day-notes row's automatic lines (the sheet and the PDF): REGULAR SERVICE first, then each room item that runs
+ * ("MOON RABBIT: IMMERSIVE DINNER 6PM"), or CLOSED. Regular service: the venue's rooms double as event space, so an
+ * event in one room never stops it; every open day says REGULAR SERVICE (with no programming set up too) unless a
+ * FULL BUYOUT takes the venue that day (eventRooms(...).all), or the regular-service item was cancelled for that day.
+ * A full-buyout day has no automatic lines at all (the events row shows the buyout only); otherwise room programming
+ * an event replaces drops out as dayProgramming decides. Lines only: the items' statuses (pars, coverage) don't change.
+ */
+export function autoNoteLines(o) { return autoNoteParts(o).map((x) => x.text); }
+
+/** The same lines with what each is. → [{ kind: 'regular' | 'item' | 'closed', text }] (the sheet and the PDF color them). */
+export function autoNoteParts({ closed, items, events = [], lang = 'en', roomCount = 1 }) {
+  if (closed) return events.length ? [] : [{ kind: 'closed', text: W(lang).closed }];
+  if (events.some((e) => e.all)) return []; // a full buyout
+  const text = (x, start) => {
     if (x.dayNote) return x.dayNote.toUpperCase();
     const rooms = x.roomsLeft || x.rooms;
     const prefix = rooms.length && roomCount > 1 ? `${rooms.join(' & ')}: ` : '';
-    return `${prefix}${x.name} ${noteTime(x.partStart || x.start, lang)}`.toUpperCase();
-  });
+    return `${prefix}${x.name} ${noteTime(start, lang)}`.toUpperCase();
+  };
+  const reg = [], rest = [];
+  let regular = false; // a regular-service item runs (or was cancelled) that day
+  for (const x of items) {
+    if (isRegularService(x)) {
+      regular = true;
+      if (x.status !== 'cancelled' && !reg.length) reg.push({ kind: 'regular', text: text({ ...x, roomsLeft: null }, x.start) });
+    } else if (x.status === 'on' || x.status === 'partial') rest.push({ kind: 'item', text: text(x, x.partStart || x.start) });
+  }
+  if (!regular) reg.push({ kind: 'regular', text: W(lang).regular });
+  return [...reg, ...rest];
+}
+
+/**
+ * The schedule Sheet's events row for one day, and the PDF's (core/schedule-pdf.js), in order: REGULAR SERVICE (or
+ * CLOSED) first, then the room programming, then the day's events ("NAME · ROOM", with "110 PPL" apart: shown in red).
+ * A manager's own day note replaces the automatic lines (as before) and comes after the events.
+ *   events  the day's events (shifts.list's: { id, name, room, guestCount, status })   note  the manager's day note
+ *   day     programming.days.list's day ({ noteParts }, or only { autoNote })          people  the "PPL" word
+ * → [{ kind: 'regular' | 'closed' | 'item' | 'event' | 'note', text, ppl?, id? }]
+ */
+export function eventRowParts({ events = [], note = '', day = null, people = 'PPL' } = {}) {
+  const auto = note ? [] : (day?.noteParts || String(day?.autoNote || '').split('\n').filter(Boolean).map((text) => ({ kind: 'item', text })));
+  const evs = events.filter((e) => e.status !== 'cancelled').map((e) => ({ kind: 'event', id: e.id, text: [e.name, e.room].filter(Boolean).join(' · '),
+    ppl: e.guestCount ? `${e.guestCount} ${people}` : '' }));
+  return [...auto.filter((x) => x.kind !== 'item'), ...auto.filter((x) => x.kind === 'item'), ...evs, ...(note ? [{ kind: 'note', text: note }] : [])];
 }
 
 /** An event's line for the notes when it's shown on its own (the tools, the phone): "WEDDING · 110 GUESTS". */
@@ -403,7 +444,7 @@ export function programmingApi({ store, settings, fail, needAuth, needMgr, isMgr
       const d = dayProgramming({ date, items: all, events: evs, settings: st, roomNames: rooms, lang, today: today() });
       const coverage = pars ? dayCoverage({ day: d, shifts: shifts.filter((s) => s.date === date), jobs: js, settings: st, layoutRooms }) : null;
       const view = {
-        date, closed: d.closed, autoNote: d.note, manualNote: manual[date] || '', note: manual[date] || d.note,
+        date, closed: d.closed, autoNote: d.note, noteParts: d.noteParts, manualNote: manual[date] || '', note: manual[date] || d.note,
         items: d.items.map(({ window: _w, pars: p, exception, ...x }) => ({ ...x, ...(pars ? { pars: p } : {}),
           exception: exception ? (pars ? exception : (({ pars: _p, ...e }) => e)(exception)) : null,
           replacedBy: allowsEvents ? x.replacedBy : x.replacedBy.map(() => ({ id: null, name: '' })) })),

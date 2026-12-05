@@ -10,6 +10,7 @@ import { useConflictConfirm, TimeOffApproved, PendingRequest } from './ScheduleC
 import { useT, fmtTime, prettyDate, dowShort } from '../i18n/index.js';
 import { NOTE_COLORS, cleanNoteStyle } from '../../../core/cell-entry.js'; // a note's font color and bold
 import '../sheet-edit.css';
+import { useKnownTags, rememberTag } from '../known-tags.js'; // settings.tags ∪ the tags shifts already carry
 
 /**
  * Opens the right dialog for the viewer: managers edit other people's shifts; your own shift (any
@@ -66,6 +67,10 @@ export function copyChoices({ weekShifts, userId, date, jobCodeId, shiftId }) {
 function ShiftEditor({ shift, onClose, warnings, events, quick, weekShifts, daysOff, clip, onPaste, onCopy }) {
   const t = useT();
   const { employees, settings, jobs, call, toast, layout, people } = useApp();
+  // The tag chips: Settings → Shift tags, then the ones shifts already carry (imported schedules), at most 16 of those.
+  const knownTagList = useKnownTags([shift.tag, ...(weekShifts || [])]);
+  const savedTagCount = (settings.tags || []).length;
+  const tagChips = knownTagList.slice(0, savedTagCount + 16);
   const [f, setF] = useState(() => {
     // Where it starts: the shift's own room and position, else (a new shift with neither) the first room's first position.
     let jobCodeId = shift.jobCodeId && jobs[shift.jobCodeId] ? shift.jobCodeId : '';
@@ -152,6 +157,7 @@ function ShiftEditor({ shift, onClose, warnings, events, quick, weekShifts, days
     const r = await run(() => conflict.save((x) => call(moving ? 'shifts.move' : 'shifts.save', { ...payload, ...x })));
     if (!r && clearOff) await call('schedule.dayOff.set', { userId: dayOff.userId, date: dayOff.date, removeShifts: false }).catch(() => {});
     if (r) {
+      if (f.tag) rememberTag(f.tag);
       if (r.warnings?.length) toast(t('shiftDialog.savedHeadsUpValue', { value: r.warnings[0] }), 'bad');
       else toast(moving ? t('quickShift.moved') : shift.id ? t('shiftDialog.shiftUpdated') : t('shiftDialog.shiftAdded'));
       onClose(true);
@@ -192,7 +198,10 @@ function ShiftEditor({ shift, onClose, warnings, events, quick, weekShifts, days
     <Field label={t('shiftDialog.tagSection')} help={t('shiftDialog.showsOnTheScheduleNext')}>
       <input className="input" value={f.tag} onChange={set('tag')} placeholder={t('shiftDialog.optional')} />
       <div className="row wrap" style={{ marginTop: 4 }}>
-        {settings.tags.map((tg) => <button type="button" key={tg} className={`chip ${f.tag === tg ? 'on' : ''}`} onClick={() => setF((x) => ({ ...x, tag: x.tag === tg ? '' : tg }))}>{tg}</button>)}
+        {tagChips.map((tg) => {
+          const on = String(f.tag || '').trim().toLowerCase() === tg.toLowerCase();
+          return <button type="button" key={tg} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setF((x) => ({ ...x, tag: on ? '' : tg }))}>{tg}</button>;
+        })}
       </div>
     </Field>
   );

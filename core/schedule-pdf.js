@@ -25,6 +25,7 @@ import { isManagerJob, isModShift } from './mod.js';
 import { offSchedule } from './roles.js';
 
 import { PAPER, cleanPdfOptions } from './pdf-options.js';
+import { eventRowParts } from './programming.js'; // the events row's order and colors, like the Sheet
 export { PAPER, cleanPdfOptions };
 
 export const MIN_FONT = 7; // never smaller than this when printed: it splits pages instead
@@ -41,7 +42,9 @@ export const PDF_WORDS = {
 };
 const words = (lang) => PDF_WORDS[lang === 'es' ? 'es' : 'en'];
 
-const COLORS = { off: '#ffff00', reqOff: '#93c47d', mod: '#e83e8c', tag: '#d40000', grid: '#3f3f46', events: '#c00000', draft: '#b91c1c' };
+const COLORS = { off: '#ffff00', reqOff: '#93c47d', mod: '#e83e8c', tag: '#d40000', grid: '#3f3f46', events: '#c00000', draft: '#b91c1c',
+  service: '#00843d', people: '#ff0000' }; // service: REGULAR SERVICE, programming, CLOSED and notes (green, like the Sheet); people: an event's "110 PPL"
+
 
 // ---------- the week's rows ----------
 
@@ -107,14 +110,16 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
 
   // The day's events and notes (REGULAR SERVICE, THANKSGIVING DINNER…), and Projected Covers.
   // A manager's own note wins; otherwise the day's regular programming (programming.days.list: core/programming.js).
-  const dayNote = (d) => (week.notes || []).find((n) => n.kind === 'day' && n.date === d)?.text || programming?.days?.find((x) => x.date === d)?.autoNote || '';
-  const events = days.map((d) => [
-    ...(week.events || []).filter((e) => e.date === d && e.status !== 'cancelled')
-      .map((e) => [e.name, e.room, e.guestCount ? `${e.guestCount} ${W.people}` : ''].filter(Boolean).join(' ')),
-    dayNote(d),
-  ].filter(Boolean).join('\n'));
+  // The row's order and colors are the Sheet's (core/programming.js eventRowParts): REGULAR SERVICE (green) first, room
+  // programming, then the events with their guest count in red; a full-buyout day shows the buyout only.
+  const manualNote = (d) => (week.notes || []).find((n) => n.kind === 'day' && n.date === d)?.text || '';
+  const eventParts = days.map((d) => eventRowParts({ events: (week.events || []).filter((e) => e.date === d), note: manualNote(d),
+    day: programming?.days?.find((x) => x.date === d) || null, people: W.people }));
+  const events = eventParts.map((parts) => parts.map((x) => [x.text, x.ppl].filter(Boolean).join(' · ')).join('\n'));
+  // Projected Covers: the restaurant's own covers (forecast.sheetCovers.list `covers`), never with event guests added;
+  // an older answer (forecast.covers) has only totalCovers.
   const coverDays = covers?.days || [];
-  const coverCells = days.map((d) => { const c = coverDays.find((x) => x.date === d)?.totalCovers; return c == null ? '' : String(c); });
+  const coverCells = days.map((d) => { const x = coverDays.find((y) => y.date === d); const c = x ? (x.covers ?? x.totalCovers) : null; return c == null ? '' : String(c); });
 
   // Each room's sections, like the Sheet view: shown positions in order, everyone who holds the position
   // there (OFF on the days they don't work), anyone with a shift there, and open shifts. Manager positions
@@ -184,6 +189,7 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
     draft: shifts.some((s) => !s.published),
     mod: modRows,
     events,
+    eventParts,
     covers: coverDays.length ? coverCells : null,
     groups,
     weekNote,
@@ -277,7 +283,23 @@ export async function schedulePdf(model, opts = {}) {
     const dayW = (tableW - nameW) / 7;
     const rowH = f * 1.65;
     const eventsSize = f * 0.85;
-    const eventLines = model.events.map((t) => wrap(bold, safe(t).toUpperCase(), eventsSize, dayW - pad * 2).slice(0, 8));
+    // Each day's lines: [{ segs: [{ t, color }] }]; an event's "110 PPL" stays on its last line when it fits (in red).
+    const eventLines = (model.eventParts || model.events.map((t) => String(t || '').split('\n').filter(Boolean).map((text) => ({ kind: 'item', text })))).map((parts) => {
+      const out = [];
+      const avail = dayW - pad * 2;
+      for (const x of parts) {
+        const color = x.kind === 'event' ? COLORS.events : COLORS.service;
+        const lines = wrap(bold, safe(x.text).toUpperCase(), eventsSize, avail).map((t) => ({ segs: [{ t, color }] }));
+        if (x.ppl) {
+          const ppl = safe(` · ${x.ppl}`).toUpperCase();
+          const last = lines[lines.length - 1];
+          if (last && bold.widthOfTextAtSize(last.segs[0].t + ppl, eventsSize) <= avail) last.segs.push({ t: ppl, color: COLORS.people });
+          else lines.push({ segs: [{ t: safe(x.ppl).toUpperCase(), color: COLORS.people }] });
+        }
+        out.push(...lines);
+      }
+      return out.slice(0, 8);
+    });
     const eventsH = Math.max(rowH * 2, Math.max(0, ...eventLines.map((l) => l.length)) * eventsSize * 1.2 + pad * 2);
     const noteLines = wrap(regular, safe(model.weekNote), f, tableW - nameW - pad * 2).slice(0, 12);
     const notesH = Math.max(rowH, noteLines.length * f * 1.25 + pad * 2);
@@ -458,7 +480,12 @@ export async function schedulePdf(model, opts = {}) {
           const lines = r.lines[i];
           const lh = eventsSize * 1.2;
           let ly = y + r.h / 2 + (lines.length * lh) / 2 - eventsSize;
-          for (const line of lines) { centered(line, x, dayW, ly, eventsSize, bold, hex(COLORS.events)); ly -= lh; }
+          for (const line of lines) {
+            const w = line.segs.reduce((t, g) => t + bold.widthOfTextAtSize(g.t, eventsSize), 0);
+            let cx = x + (dayW - w) / 2;
+            for (const g of line.segs) { text(g.t, cx, ly, eventsSize, bold, hex(g.color)); cx += bold.widthOfTextAtSize(g.t, eventsSize); }
+            ly -= lh;
+          }
         });
       } else if (r.type === 'covers') {
         box(MARGIN, y, nameW, r.h);
@@ -516,7 +543,7 @@ export async function loadSheetModel(call, { weekStart, lang, rooms = [], publis
   const [boot, week, covers, programming] = await Promise.all([
     call('app.bootstrap', {}),
     call('shifts.list', { start: weekStart, end }),
-    Promise.resolve().then(() => call('forecast.covers', { weekStart })).catch(() => null),
+    Promise.resolve().then(() => call('forecast.sheetCovers.list', { weekStart })).catch(() => call('forecast.covers', { weekStart })).catch(() => null),
     Promise.resolve().then(() => call('programming.days.list', { start: weekStart, end, lang })).catch(() => null),
   ]);
   return sheetModel({ boot, week, covers, weekStart, lang, rooms, publishedOnly: publishedOnly || !isMgr, programming });

@@ -173,3 +173,25 @@ test('GET /api/schedule/pdf: signed in only; managers get the week as it stands,
     assert.ok(all.includes('LUNES') && all.includes('9/28/2026'));
   } finally { await A.close(); }
 });
+
+test('the PDF top rows: Projected Covers are the restaurant\'s own (no event guests); REGULAR SERVICE first, then room programming, then events', async () => {
+  const f = fixture();
+  const tue = addDays(WEEK, 1), sat = addDays(WEEK, 5);
+  // History so the forecast has covers, an event with 30 guests on Tuesday, a full buyout on Saturday.
+  for (let w = 1; w <= 8; w++) for (let i = 0; i < 7; i++) f.store.insert('sales', { id: `s${w}_${i}`, date: addDays(WEEK, i - 7 * w), covers: 80, sales: 4000 });
+  f.store.insert('events', { id: 'evt_t', name: 'Book club', date: tue, start: '18:00', end: '21:00', room: 'Garden Bar', guestCount: 30, status: 'confirmed', staffing: [] });
+  f.store.insert('events', { id: 'evt_s', name: 'Lark wedding', date: sat, start: '16:00', end: '23:30', room: 'Full Buyout', guestCount: 110, status: 'confirmed', staffing: [] });
+  f.store.insert('programming', { id: 'prg_dj', name: 'DJ night', rooms: ['Garden Bar'], days: [2, 6], start: '22:00', end: '', active: true, order: 1, pars: [] });
+  const model = await modelFor(f);
+  const sum = f.as('admin')('forecast.summary', { weekStart: WEEK });
+  const tueF = sum.days.find((d) => d.date === tue);
+  assert.equal(tueF.totalCovers, tueF.covers + 30);
+  assert.equal(model.covers[1], String(tueF.covers), 'the restaurant\'s covers, not with the 30 guests');
+  assert.deepEqual(model.eventParts[1].map((x) => [x.kind, x.text, x.ppl || '']), [
+    ['regular', 'REGULAR SERVICE', ''], ['item', 'GARDEN BAR: DJ NIGHT 10PM', ''], ['event', 'Book club · Garden Bar', '30 PPL']]);
+  assert.deepEqual(model.eventParts[5].map((x) => x.kind), ['event'], 'a full buyout: the buyout only');
+  assert.equal(model.events[5], 'Lark wedding · Full Buyout · 110 PPL');
+  assert.deepEqual(model.eventParts[3].map((x) => x.kind), ['note'], 'a manager\'s day note replaces the automatic lines');
+  const { all } = await textOf((await schedulePdf(model)).bytes);
+  assert.ok(all.includes('REGULAR SERVICE') && all.includes('110 PPL') && all.includes('LARK WEDDING'), all.slice(0, 600));
+});
