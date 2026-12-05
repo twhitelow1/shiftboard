@@ -37,7 +37,7 @@ export function localize<T extends { title?: string; body?: string; description?
 // Built-in Spanish names for common menu sections (core/training.js TEXT.es.categories).
 const CATEGORIES_ES: Record<string, string> = {
   starters: 'Entradas', appetizers: 'Entradas', mains: 'Platos fuertes', entrees: 'Platos fuertes', sides: 'Guarniciones', desserts: 'Postres',
-  cocktails: 'Cocteles', beer: 'Cerveza', wine: 'Vino', nonalcoholic: 'Sin alcohol', other: 'Otros', drinks: 'Bebidas', salads: 'Ensaladas', soups: 'Sopas',
+  cocktails: 'Cocteles', mocktails: 'Cocteles sin alcohol', beer: 'Cerveza', wine: 'Vino', nonalcoholic: 'Sin alcohol', other: 'Otros', drinks: 'Bebidas', salads: 'Ensaladas', soups: 'Sopas',
 };
 
 /** A menu section's name: the restaurant's own Spanish name, a built-in one, or as written. */

@@ -63,6 +63,8 @@ import { shiftPasteApi } from './shift-paste.js';
 import { scheduleConflicts } from './schedule-conflicts.js';
 import { schedulePlanApi } from './schedule-plan.js';
 import { learningApi } from './learning.js';
+import { decksApi } from './decks.js';
+import { recipeMenuApi } from './recipe-menu.js';
 
 export class AppError extends Error {
   constructor(status, message) {
@@ -518,6 +520,7 @@ export function createService(store, opts = {}) {
     view: (actor, u) => legalNameFor(actor, u, PUBLIC_USER(u)) });
 
   // ---------- API ----------
+  const training = trainingApi({ store, now, settings, notify, fail, random: opts.random, langOf: L, slog }); // helpers: core/decks.js, core/recipe-menu.js
   const api = {
     'app.bootstrap': (actor) => {
       needAuth(actor);
@@ -1899,7 +1902,7 @@ export function createService(store, opts = {}) {
     // ----- my profile (name, phone, photo) and consent (core/profile.js, core/consent.js) -----
     ...profileApi({ store, now, fail, needAuth, settings, langOf: L, request: opts.request, channels: opts.channels, legal: opts.legal }),
     // ----- training: menu study guide, quizzes, leaderboard, employee manual, manager on duty (core/training.js) -----
-    ...trainingApi({ store, now, settings, notify, fail, random: opts.random, langOf: L, slog }),
+    ...training,
     // ----- Settings → Email notifications: the automatic emails' words, per type (core/email-templates.js) -----
     ...emailTemplateApi({ store, settings, putSettings, needAdmin, fail }),
     // ----- 86 List: what's out or running low, per list; the bar separate (core/eighty-six.js) -----
@@ -1999,6 +2002,11 @@ export function createService(store, opts = {}) {
   // New RPCs only. server/learning-ai/ hands in what the AI answered as opts.learningInput.
   const learning = learningApi({ store, settings, fail, now, notify, api, langOf: L, learningInput: opts.learningInput || null });
   Object.assign(api, learning.methods);
+  // Flashcard decks (custom, from menu items, or drafted by the AI) and the ingredient decks: decks.* (core/decks.js).
+  // Recipes → Menu training: recipes.menuPreview / recipes.menuSync (core/recipe-menu.js). New RPCs only.
+  const decks = decksApi({ store, settings, fail, now, notify, langOf: L, helpers: training.helpers, learningInput: opts.learningInput || null });
+  Object.assign(api, decks.methods);
+  Object.assign(api, recipeMenuApi({ store, api, fail, now, isMgr, helpers: training.helpers }).methods);
   // Someone new on the team: onboarding checklists set to assign themselves (the answer is unchanged).
   const saveEmployee = api['employees.save'];
   api['employees.save'] = (actor, args) => {
@@ -2048,6 +2056,8 @@ export function createService(store, opts = {}) {
     schedulePlan: schedulePlan.planner,
     /** For server/learning-ai/: what an AI quiz or a policy chat turn sends the AI (never people). */
     learning: learning.planner,
+    /** For server/learning-ai/: what an AI flashcard deck sends the AI (never people). */
+    decks: decks.planner,
     /** For server/tripleseat-sync.js: apply Tripleseat events inside a write. */
     tripleseat,
     /** For server/opentable-sync.js: apply OpenTable reservations and reviews inside a write. */

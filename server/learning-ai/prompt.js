@@ -80,3 +80,41 @@ export function policyMessage(pkg) {
     `Admin's new message:\n${pkg.message}`,
   ].filter(Boolean).join('\n\n');
 }
+
+export const DECK_SYSTEM = `You write flashcards for restaurant staff (servers, bartenders, hosts, cooks) to study the menu on their phones.
+From the content you are given (menu items or recipes), write flashcards: a short front (a question or a name) and a short back (the answer).
+Rules:
+- Use ONLY facts in the content. Never invent ingredients, allergens, prices or steps.
+- Follow the manager's focus when there is one (for example ingredients, allergens, spirits, garnishes, what to tell a guest).
+- One fact or one short list per card. Fronts are at most one line; backs are at most three short lines.
+- Vary the cards: some "What's in X?", some "Which item has …?", some about allergens when the focus allows.
+- Write each card in English (the _en fields) and in neutral Latin American Spanish using "tú" (the _es fields). Keep dish and drink names as written.
+- "ref" is the ref of the content item the card is about (m1, r2...).
+- Also give the deck a short title in English and Spanish.
+Return ONLY the JSON.`;
+
+export const DECK_SCHEMA = {
+  type: 'object',
+  properties: {
+    title_en: STR,
+    title_es: STR,
+    cards: ARR({
+      type: 'object',
+      properties: { ref: STR, front_en: STR, back_en: STR, front_es: STR, back_es: STR },
+      required: ['ref', 'front_en', 'back_en', 'front_es', 'back_es'],
+      additionalProperties: false,
+    }),
+  },
+  required: ['title_en', 'title_es', 'cards'],
+  additionalProperties: false,
+};
+
+/** The user message for one deck: how many cards, the focus, and the content as JSON. */
+export function deckMessage(pkg) {
+  return [
+    `Write ${pkg.count} flashcards from these ${pkg.source === 'recipes' ? 'recipes' : 'menu items'}.`,
+    pkg.focus ? `The manager wants the cards to focus on: ${pkg.focus}` : '',
+    'Some words may show as [name], [email] or [phone]; never use those.',
+    `Content (JSON):\n${JSON.stringify(pkg.content)}`,
+  ].filter(Boolean).join('\n\n');
+}
