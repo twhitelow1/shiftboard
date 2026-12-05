@@ -30,4 +30,18 @@ export default {
     noteStyleHelp: 'Una nota con color o en negrita se ve en la celda del turno en la hoja y en el PDF.',
     color0: 'Rojo', color1: 'Naranja', color2: 'Ámbar', color3: 'Verde', color4: 'Verde azulado', color5: 'Azul', color6: 'Morado', color7: 'Rosa',
   },
+  sheetZoom: {
+    toolbar: 'Zoom del horario',
+    region: 'Hoja del horario. Ctrl o Cmd con más o menos cambia el zoom; 0 lo restablece.',
+    out: 'Alejar',
+    outTitle: 'Alejar (Ctrl o Cmd −)',
+    in: 'Acercar',
+    inTitle: 'Acercar (Ctrl o Cmd +)',
+    reset: 'Zoom {level}, volver a 100%',
+    resetTitle: 'Volver a 100% (Ctrl o Cmd 0)',
+    fit: 'Ajustar',
+    fitLabel: 'Ajustar la semana completa',
+    fitTitle: 'Ajustar la semana completa al ancho de la pantalla',
+    today: 'Hoy',
+  },
 };

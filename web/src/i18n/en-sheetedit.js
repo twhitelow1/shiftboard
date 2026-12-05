@@ -30,4 +30,18 @@ export default {
     noteStyleHelp: 'A colored or bold note shows in the shift’s cell on the sheet and in the PDF.',
     color0: 'Red', color1: 'Orange', color2: 'Amber', color3: 'Green', color4: 'Teal', color5: 'Blue', color6: 'Purple', color7: 'Pink',
   },
+  sheetZoom: {
+    toolbar: 'Zoom the schedule',
+    region: 'Schedule sheet. Ctrl or Cmd with plus or minus zooms, 0 resets.',
+    out: 'Zoom out',
+    outTitle: 'Zoom out (Ctrl or Cmd −)',
+    in: 'Zoom in',
+    inTitle: 'Zoom in (Ctrl or Cmd +)',
+    reset: 'Zoom {level}, reset to 100%',
+    resetTitle: 'Back to 100% (Ctrl or Cmd 0)',
+    fit: 'Fit',
+    fitLabel: 'Fit the whole week',
+    fitTitle: 'Fit the whole week across the screen',
+    today: 'Today',
+  },
 };

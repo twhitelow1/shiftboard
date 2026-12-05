@@ -10,7 +10,7 @@ export default {
     fromOpen: 'from an open shift · {date}',
     close: 'Close',
     clear: 'Clear copied shift',
-    hint: 'Hover an empty cell and click Paste, or select cells (click, Shift+click or drag) and press Ctrl+V.',
+    hint: 'Select cells (click, Shift+click or drag) and press Ctrl+V (Cmd+V on a Mac) to paste.',
     paste: 'Paste',
     pasteTitle: 'Paste the copied shift here (Ctrl+V)',
     pasteHere: 'Paste copied shift',
