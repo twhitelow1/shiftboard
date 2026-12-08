@@ -111,6 +111,7 @@ const NAMESPACE_FEATURE = {
   training: 'training', menu: 'training', quiz: 'training', leaderboard: 'training', manual: 'training', // mod.* (managers on duty) is for everyone
   quizDrafts: 'training', policies: 'training', signoffs: 'training', onboarding: 'training', points: 'training', // Learning (core/learning.js)
   decks: 'training', // flashcard decks (core/decks.js)
+  study: 'training', bars: 'training', // auto decks, spec cards and "Served at" (core/bar-training.js)
   tipPools: 'tips', tipEntries: 'tips', tips: 'tips', myTips: 'tips',
   eightySix: 'eightySix',
   forecast: 'forecast', sales: 'forecast', labor: 'forecast', clock: 'forecast', calibration: 'forecast',

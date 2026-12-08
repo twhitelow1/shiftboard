@@ -7,7 +7,8 @@
 //   Ingredients     front: the name; back: its ingredients (its linked recipe's, else its key ingredients: decks.ingredients).
 //   What's in it?   front: an ingredient (or two); back: the items that have it (pages/TrainingDecks.jsx WhatsInDeck).
 //   Allergens       the menu with every item's allergens and dietary notes, searchable.
-// Above the modes: the flashcard decks for me (core/decks.js; a deck opens at #/training/study/deck/<id>).
+// At the top: the bar chips (All bars, each bar; pages/TrainingAuto.jsx), which filter every mode and the auto decks.
+// Above the modes: the auto decks (Food, Cocktails, Mocktails, per bar) and the flashcard decks for me (core/decks.js; a deck opens at #/training/study/deck/<id>).
 // Marks are kept per person on the server (training.flashcards.*, core/training.js). Routes: #/training/study[/<mode>].
 // Words are in web/src/i18n/en-flashcards.js and es-flashcards.js.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import { dietaryLabel, priceText, reviewDeck } from '../../../core/training.js';
 import { Photo, TIcon, useLang, useT as useTrainingT } from './TrainingShared.jsx';
 import { useMenu } from './TrainingMenu.jsx';
 import { DeckShelf, WhatsInDeck } from './TrainingDecks.jsx';
+import { AutoDeckShelf, BarChips, useBars, useBarChoice, servedAtBar } from './TrainingAuto.jsx';
 
 export const STUDY_MODES = ['cards', 'review', 'guest', 'ingredients', 'whatsin', 'allergens'];
 export const FIELDS = ['description', 'selling', 'cues', 'ingredients', 'price', 'allergens', 'dietary', 'photo'];
@@ -36,7 +38,11 @@ const recall = (k, ok, dflt) => { try { const v = localStorage.getItem(`sb_study
 export function StudyHub({ mode: asked }) {
   const { call, toast } = useApp();
   const t = useI18nT();
-  const [menu] = useMenu();
+  const [allMenu] = useMenu();
+  const [bars] = useBars();
+  const [bar, setBar] = useBarChoice(bars?.bars);
+  // The bar filter: menu items served at that bar (nothing ticked: every bar).
+  const menu = useMemo(() => (allMenu && bar && bars ? { ...allMenu, items: allMenu.items.filter((it) => servedAtBar(bars.items[it.id] || [], bar)) } : allMenu), [allMenu, bar, bars]);
   const { loading } = useTrainingT();
   const mode = STUDY_MODES.includes(asked) ? asked : 'cards';
   const [progress, setProgress] = useState(null);
@@ -68,6 +74,8 @@ export function StudyHub({ mode: asked }) {
         <a className="btn sm ghost" href="#/training/menu"><Icon name="left" />{t('flashcards.backToMenu')}</a>
         <h2 className="st-title">{t('flashcards.title')}</h2>
       </div>
+      <BarChips bars={bars?.bars} bar={bar} onPick={setBar} />
+      <AutoDeckShelf bar={bar} />
       <DeckShelf />
       {mode !== 'allergens' && mode !== 'whatsin' && <ProgressCard progress={progress} onReset={reset} />}
       <div className="seg tr-seg-wrap st-modes" role="tablist">
@@ -81,9 +89,9 @@ export function StudyHub({ mode: asked }) {
         <button className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat('')}>{t('flashcards.allSections')}</button>
         {menu.categories.map((c) => <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(cat === c ? '' : c)}>{menu.cat(c)}</button>)}
       </div>
-      {mode === 'allergens' ? <AllergenList menu={menu} cat={cat} />
-        : mode === 'whatsin' ? <WhatsInDeck key={cat} ing={ing} setIng={setIng} menu={menu} cat={cat} />
-          : <Deck key={mode} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} ing={ing} />}
+      {mode === 'allergens' ? <AllergenList key={bar} menu={menu} cat={cat} />
+        : mode === 'whatsin' ? <WhatsInDeck key={`${cat}|${bar}`} ing={ing} setIng={setIng} menu={menu} cat={cat} />
+          : <Deck key={`${mode}|${bar}`} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} ing={ing} />}
       <p className="st-disclaimer">{t('flashcards.disclaimer')}</p>
     </div>
   );

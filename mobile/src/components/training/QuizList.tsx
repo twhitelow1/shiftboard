@@ -9,6 +9,7 @@ import { useAction, useRpc } from '@/lib/hooks';
 import { useApp } from '@/lib/session';
 import { localize } from '@/lib/training';
 import type { Attempt, AttemptSummary, QuizRow } from '@/lib/types';
+import { AutoQuizzes } from './BarTraining';
 
 const fmtPct = (v: number | null | undefined) => (v == null ? '—' : String(v));
 
@@ -58,6 +59,7 @@ export function QuizList() {
           </Card>
         );
       })}
+      <AutoQuizzes />
       {history.data?.length ? (
         <>
           <SectionTitle title={t('quiz.history')} />

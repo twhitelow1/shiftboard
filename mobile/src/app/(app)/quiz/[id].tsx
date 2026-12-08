@@ -13,6 +13,7 @@ import { useI18n } from '@/i18n';
 import { useAction, useErrorText } from '@/lib/hooks';
 import { useApp } from '@/lib/session';
 import type { Attempt, AttemptQuestion } from '@/lib/types';
+import { TypedAnswer } from '@/components/training/BarTraining';
 
 export default function QuizScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,14 +42,32 @@ function Take({ att, setAtt }: { att: Attempt; setAtt: (a: Attempt) => void }) {
   const toast = useToast();
   const errorText = useErrorText();
   const each = att.feedback === 'each';
-  const [picked, setPicked] = useState<Record<string, string>>(() => Object.fromEntries(att.questions.filter((q) => q.answerId).map((q) => [q.key, q.answerId!])));
+  type Given = string | Record<string, string>;
+  const [picked, setPicked] = useState<Record<string, Given>>(() => Object.fromEntries(att.questions.filter((q) => q.answerId).map((q) => [q.key, (q.input ? q.given ?? '' : q.answerId!) as Given])));
+  const filled = (v: Given | undefined) => (v && typeof v === 'object' ? Object.values(v).some((x) => String(x || '').trim()) : !!String(v || '').trim());
   const [i, setI] = useState(() => { const first = att.questions.findIndex((q) => !q.answerId); return first < 0 ? att.questions.length - 1 : first; });
   const [busy, setBusy] = useState(false);
   const q = att.questions[i];
-  const mine = each ? q.answerId : picked[q.key];
-  const answered = !!mine;
+  const mine = each ? q.answerId : (picked[q.key] as string | undefined);
+  const answered = q.input && !each ? filled(picked[q.key]) : !!mine;
   const last = i === att.questions.length - 1;
-  const doneCount = att.questions.filter((x) => (each ? x.answerId : picked[x.key])).length;
+  const doneCount = att.questions.filter((x) => (each ? x.answerId : x.input ? filled(picked[x.key]) : picked[x.key])).length;
+  // A typed answer (core/spec-quiz.js): checked on the server ("Check", or saved and graded when handed in).
+  const checkTyped = async () => {
+    const v = picked[q.key];
+    if (busy || !filled(v)) return;
+    const body = q.input === 'lines' ? { lines: v } : { text: v };
+    if (!each) { client.call('quiz.answer', { attemptId: att.id, key: q.key, ...body }).catch(() => {}); return; }
+    setBusy(true);
+    try {
+      const r = await client.call<{ correct: boolean; correctId: string; given: AttemptQuestion['given']; rightText: string; lineResults?: AttemptQuestion['lineResults'] }>('quiz.answer', { attemptId: att.id, key: q.key, ...body });
+      setAtt({ ...att, questions: att.questions.map((x) => (x.key === q.key ? { ...x, answerId: r.correct ? 'right' : 'wrong', correctId: r.correctId, correct: r.correct, given: r.given, rightText: r.rightText, lineResults: r.lineResults } : x)) });
+    } catch (e) {
+      toast(errorText(e), 'bad');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const choose = async (choiceId: string) => {
     if (busy || (each && q.answerId)) return;
@@ -95,6 +114,12 @@ function Take({ att, setAtt }: { att: Attempt; setAtt: (a: Attempt) => void }) {
       <Card style={{ gap: 12 }}>
         {q.photo ? <TrainingPhoto attemptId={att.id} qKey={q.key} style={styles.photo} label={t('quiz.photo')} /> : null}
         <Txt v="h2" style={{ lineHeight: 25 }}>{q.prompt}</Txt>
+        {q.input ? (
+          <View style={{ gap: 8 }}>
+            <TypedAnswer q={q} value={each && q.answerId ? q.given : picked[q.key]} onChange={(v) => setPicked({ ...picked, [q.key]: v })} disabled={busy || (each && !!q.answerId)} />
+            {each && !q.answerId ? <Button kind="primary" icon="check" title={t('bars.check')} busy={busy} disabled={!filled(picked[q.key])} onPress={checkTyped} /> : null}
+          </View>
+        ) : null}
         <View style={{ gap: 8 }} accessibilityRole="radiogroup">
           {q.choices.map((ch) => {
             const on = mine === ch.id;
@@ -116,13 +141,13 @@ function Take({ att, setAtt }: { att: Attempt; setAtt: (a: Attempt) => void }) {
         </View>
         {each && q.answerId ? (
           <Notice tone={q.correct ? 'ok' : 'bad'} icon={q.correct ? 'check' : 'x'}
-            text={[q.correct ? t('quiz.right') : t('quiz.notQuite'), !q.correct ? t('quiz.answerWas', { answer: q.choices.find((x) => x.id === q.correctId)?.text || '' }) : '', q.explain || ''].filter(Boolean).join(' ')} />
+            text={[q.correct ? t('quiz.right') : t('quiz.notQuite'), !q.correct && q.input !== 'lines' ? t('quiz.answerWas', { answer: q.input ? q.rightText || '' : q.choices.find((x) => x.id === q.correctId)?.text || '' }) : '', q.explain || ''].filter(Boolean).join(' ')} />
         ) : null}
       </Card>
       <Row>
         {!each ? <Button icon="left" title={t('common.back')} disabled={i === 0} onPress={() => setI(i - 1)} style={{ flex: 1 }} /> : null}
-        {!last ? <Button kind="primary" title={t('common.next')} disabled={each && !answered} onPress={() => setI(i + 1)} style={{ flex: 1 }} /> : null}
-        {last ? <Button kind="primary" icon="check" title={each ? t('quiz.seeScore') : t('quiz.handIn')} busy={busy} disabled={each && !answered} onPress={submit} style={{ flex: 1 }} /> : null}
+        {!last ? <Button kind="primary" title={t('common.next')} disabled={each && !answered} onPress={() => { if (!each && q.input) checkTyped(); setI(i + 1); }} style={{ flex: 1 }} /> : null}
+        {last ? <Button kind="primary" icon="check" title={each ? t('quiz.seeScore') : t('quiz.handIn')} busy={busy} disabled={each && !answered} onPress={() => { if (!each && q.input) checkTyped(); submit(); }} style={{ flex: 1 }} /> : null}
       </Row>
       {!each && last && doneCount < att.total ? <Txt v="small" tone="warn">{tn('quiz.unanswered', att.total - doneCount)}</Txt> : null}
     </Screen>
@@ -136,7 +161,8 @@ function Result({ att }: { att: Attempt }) {
   const [run, busy] = useAction();
   const mine = att.userId === me.id;
   const again = async () => {
-    const r = await run(() => client.call<Attempt>('quiz.start', { quizId: att.quizId }));
+    const a = att.auto; // an auto quiz starts again with the same options
+    const r = await run(() => (a ? client.call<Attempt>('quiz.auto.start', { id: a.id, mode: a.mode, section: a.section, blank: a.blank, extras: a.extras, fresh: true }) : client.call<Attempt>('quiz.start', { quizId: att.quizId })));
     if (r) router.replace({ pathname: '/quiz/[id]', params: { id: r.id } });
   };
   const text = (q: AttemptQuestion, id?: string | null) => q.choices.find((x) => x.id === id)?.text || '';
@@ -170,8 +196,17 @@ function Result({ att }: { att: Attempt }) {
           </Row>
           {q.photo ? <TrainingPhoto attemptId={att.id} qKey={q.key} style={styles.reviewPhoto} label={t('quiz.photo')} /> : null}
           <Txt bold>{q.prompt}</Txt>
-          {!q.correct ? <Txt v="small" tone="bad">{q.answerId ? t('quiz.yourAnswer', { answer: text(q, q.answerId) }) : t('quiz.noAnswer')}</Txt> : null}
-          <Txt v="small" tone="ok">{t('quiz.rightAnswer', { answer: text(q, q.correctId) })}</Txt>
+          {q.input === 'lines' ? <TypedAnswer q={q} value={q.given} onChange={() => {}} disabled /> : q.input ? (
+            <>
+              {!q.correct ? <Txt v="small" tone="bad">{typeof q.given === 'string' && q.given ? t('bars.yourAnswerWas', { answer: q.given }) : t('bars.nothingTyped')}</Txt> : null}
+              <Txt v="small" tone="ok">{t('bars.rightAnswerIs', { answer: q.rightText || '' })}</Txt>
+            </>
+          ) : (
+            <>
+              {!q.correct ? <Txt v="small" tone="bad">{q.answerId ? t('quiz.yourAnswer', { answer: text(q, q.answerId) }) : t('quiz.noAnswer')}</Txt> : null}
+              <Txt v="small" tone="ok">{t('quiz.rightAnswer', { answer: text(q, q.correctId) })}</Txt>
+            </>
+          )}
           {q.explain ? <Txt v="small" tone="muted">{q.explain}</Txt> : null}
         </Card>
       ))}

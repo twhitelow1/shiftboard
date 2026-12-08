@@ -32,6 +32,7 @@ import inventory, { roles as inventoryRoles, claude as inventoryClaude } from '.
 import learning, { roles as learningRoles } from './es-learning.js'; // Learning: sign-offs, onboarding, points, AI quizzes, the policy builder
 import flashcards from './es-flashcards.js'; // Menu training → Study: flashcards, review, guest practice, allergens
 import decks from './es-decks.js'; // bebidas en Capacitación del menú, mazos de ingredientes y de tarjetas, Crear con IA
+import bartraining, { smartImport as barImport } from './es-bartraining.js'; // bar training: Served at, auto decks, spec cards, auto quizzes
 const catalog = {
   lang: {
     change: 'Cambiar idioma',
@@ -2358,6 +2359,7 @@ const catalog = {
   ...learning,
   ...flashcards,
   ...decks,
+  ...bartraining,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows
@@ -2368,6 +2370,7 @@ Object.assign(catalog.claude, stockClaude); // the connector's consent lines for
 Object.assign(catalog.smartImport, stockImport); // Stock → Products → Import
 Object.assign(catalog.roles, recipesRoles);
 Object.assign(catalog.smartImport, recipesImport);
+Object.assign(catalog.smartImport, barImport); // the recipe sheet's row notes
 Object.assign(catalog.roles, availabilityRoles); // Roles & features: Edit staff availability, custom roles
 Object.assign(catalog.schedule, availabilitySchedule); // the light-green legend line
 Object.assign(catalog.smartImport, availabilityImport); // Time off → Availability → Import

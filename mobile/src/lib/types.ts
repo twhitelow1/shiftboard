@@ -244,11 +244,30 @@ export interface AttemptQuestion {
   key: string; type: string; prompt: string; photo: boolean; choices: { id: string; text: string }[]; answerId: string | null;
   /** Only once the answer can be shown (after answering in "each" mode, or after handing in). */
   correctId?: string; correct?: boolean; explain?: string; itemId?: string | null; itemName?: string;
+  /** A typed answer (core/spec-quiz.js): an amount, a name, or every line of a drink ('lines'). */
+  input?: 'amount' | 'text' | 'lines'; unit?: string;
+  lines?: { id: string; name: string; unit: string; note: string; blank: boolean; field: 'amount' | 'name'; amount: string }[];
+  given?: string | Record<string, string>; rightText?: string;
+  lineResults?: { id: string; field: string; given: string; right: string; correct: boolean }[];
 }
+/** Bar training (core/bar-training.js). */
+export interface BarsInfo { rooms: string[]; bars: string[]; recipes: Record<string, string[]>; items: Record<string, string[]>; canEditRecipes: boolean; canEditItems: boolean }
+export interface AutoDeckSummary { id: string; kind: 'food' | 'cocktails' | 'mocktails'; bar: string; title: string; cards: number; specs: number; known: number; practice: number; hidden: boolean }
+export interface AutoDeckList { bars: string[]; bar: string; decks: AutoDeckSummary[]; canHide: boolean }
+export interface SpecView {
+  source: 'recipe' | 'item'; lines: { id: string; amount: string; unit: string; name: string; note: string }[]; method: string[]; glass: string; garnish: string;
+}
+export interface AutoDeckCard { key: string; itemId: string | null; recipeId: string | null; name: string; section: string; servedAt: string[]; photoId: string | null; spec: SpecView | null; status: CardStatus | null }
+export interface AutoDeck { id: string; kind: string; bar: string; title: string; cards: AutoDeckCard[] }
+export interface AutoQuizRow { id: string; kind: 'menu' | 'spec'; bar: string; title: string; count: number; my: { attempts: number; best: number | null; openAttemptId: string | null } }
+export interface AutoQuizList { quizzes: AutoQuizRow[]; bars: string[]; canPublish: boolean }
+export interface AutoQuizOptions { id: string; kind: string; bar: string; mode: string; section: string; blank?: string; extras?: Record<string, boolean> }
 export interface Attempt {
   id: string; quizId: string; title: string; feedback: 'each' | 'end'; passingScore: number | null; userId: string;
   startedAt: string; submittedAt: string | null; total: number; score?: number; pct?: number; passed?: boolean;
   questions: AttemptQuestion[];
+  /** An auto quiz (core/bar-training.js): "Try again" starts it with these options. */
+  auto?: AutoQuizOptions;
 }
 export interface AttemptSummary { id: string; quizId: string; title: string; submittedAt: string; score: number; total: number; pct: number; passed: boolean }
 export interface BoardStats { attempts: number; best: number | null; avg: number | null; passed: number; mastered: number; answered: number; correct: number }
