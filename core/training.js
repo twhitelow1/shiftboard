@@ -30,6 +30,7 @@ import { isManagerJob, isModShift } from './mod.js';
 import { addDays, todayStr, daysBetween, shiftSpan, parseDate, MONTHS, DOW_SHORT } from './time.js';
 import { effectiveShift } from './forecast.js';
 import { roleAllows } from './role-features.js';
+import { SPEC_TYPES, SPEC_MODES, SPEC_BLANKS, specQuestions, gradeSpec } from './spec-quiz.js';
 
 export const LANGS = ['en', 'es'];
 /** A person's language: their own choice, else the restaurant's default (settings.language), else English. */
@@ -212,6 +213,8 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     return a;
   };
   const pick = (arr) => arr[Math.floor(random() * arr.length)];
+  // Where recipe questions get their drinks (core/bar-training.js specsFor, set by core/service.js): (actor, quiz, scope) → { specs, pool }.
+  let specSource = null;
   const jobMap = () => Object.fromEntries(store.list('jobCodes').map((j) => [j.id, j]));
   const activeUsers = () => store.list('users', (u) => u.active !== false);
   const nameOf = (id) => store.get('users', id)?.name || '';
@@ -540,6 +543,13 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       }
     }
 
+    // Recipe fill-in-the-blanks (core/spec-quiz.js): the quiz's drinks as this person may read their specs.
+    const specTypes = [...types].filter((t) => SPEC_TYPES.includes(t));
+    if (specTypes.length && specSource) {
+      const { specs, pool } = specSource(actor, quiz, scope);
+      for (const { group, q } of specQuestions(specs, { lang, mode: quiz.specScope?.mode || 'mixed', blank: quiz.specScope?.blank || 'amounts', types: specTypes, random, pool })) add(`spec:${group}`, q);
+    }
+
     // Round-robin over items so one quiz covers as many dishes as it can.
     const lanes = shuffle([...groups.values()].map(shuffle));
     const out = [];
@@ -552,6 +562,12 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const ids = 'abcdef';
     return shuffle(out).map((q, i) => {
       let choices, correctId;
+      if (q.input) { // a typed answer (an amount, a name, every amount of a drink): graded on the server, never sent before
+        return {
+          key: `q${i + 1}`, type: q.type, prompt: q.prompt, input: q.input, unit: q.unit || '', ...(q.lines ? { lines: q.lines } : {}), accept: q.accept || null,
+          rightText: q.rightText || '', choices: [], correctId: 'right', answerId: null, itemId: null, itemName: q.itemName || '', category: '', specKey: q.specKey,
+        };
+      }
       if (q.keep) {
         choices = q.keep.map((t, k) => ({ id: ids[k], text: t }));
         correctId = ids[q.keepCorrect];
@@ -564,6 +580,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
         key: `q${i + 1}`, type: q.type, prompt: q.prompt, choices, correctId, answerId: null,
         itemId: q.itemId || null, itemName: q.itemName || '', category: q.category || '',
         ...(q.photoId ? { photoId: q.photoId } : {}), ...(q.questionId ? { questionId: q.questionId } : {}), ...(q.explain ? { explain: q.explain } : {}),
+        ...(q.specKey ? { specKey: q.specKey } : {}),
       };
     });
   }
@@ -573,13 +590,18 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const done = !!att.submittedAt;
     return {
       id: att.id, quizId: att.quizId, title: att.title, feedback: att.feedback, passingScore: att.passingScore ?? null, lang: att.lang || 'en',
-      userId: att.userId, startedAt: att.startedAt, submittedAt: att.submittedAt || null, total: att.questions.length,
+      userId: att.userId, startedAt: att.startedAt, submittedAt: att.submittedAt || null, total: done ? att.total ?? att.questions.length : att.questions.length,
       ...(done ? { score: att.score, pct: att.pct, passed: att.passed } : {}),
+      ...(att.auto ? { auto: att.auto } : {}), // an auto quiz (core/bar-training.js): "Try again" starts it with quiz.auto.start
       questions: att.questions.map((q) => {
         const reveal = done || (att.feedback === 'each' && !!q.answerId);
         return {
           key: q.key, type: q.type, prompt: q.prompt, photo: !!q.photoId, choices: q.choices, answerId: q.answerId || null,
           ...(reveal ? { correctId: q.correctId, correct: !!q.answerId && q.answerId === q.correctId, explain: q.explain || '', itemId: q.itemId, itemName: q.itemName } : {}),
+          // Typed answers: what to type into (never the answer), then, once it can be shown, what they typed and the right one.
+          ...(q.input ? { input: q.input, unit: q.unit || '', ...(q.lines ? { lines: q.lines.map((l) => ({ id: l.id, name: l.blank && l.field === 'name' ? '' : l.name, unit: l.unit, note: l.note, blank: l.blank, field: l.field || 'amount', amount: l.blank && l.field !== 'name' ? '' : l.shown })) } : {}) } : {}),
+          ...(q.input && q.given != null ? { given: q.given } : {}),
+          ...(q.input && reveal ? { rightText: q.rightText || '', ...(q.lineResults ? { lineResults: q.lineResults } : {}) } : {}),
         };
       }),
     };
@@ -596,7 +618,10 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const jobs = jobMap();
     const items = new Set(store.list('menuItems').map((i) => i.id));
     const questions = new Set(store.list('quizQuestions').map((q) => q.id));
-    const types = list(a.types).filter((t) => QUESTION_TYPES.includes(t));
+    const types = list(a.types).filter((t) => QUESTION_TYPES.includes(t) || SPEC_TYPES.includes(t));
+    const sc = a.specScope && typeof a.specScope === 'object' ? a.specScope : cur?.specScope || {};
+    // Recipe fill-in-the-blank questions: which bar's drinks (all when none), which section, typed or multiple choice.
+    const specScope = types.some((t) => SPEC_TYPES.includes(t)) ? { bar: text(sc.bar, 60), section: text(sc.section, 40), mode: SPEC_MODES.includes(sc.mode) ? sc.mode : 'mixed', blank: SPEC_BLANKS.includes(sc.blank) ? sc.blank : 'amounts' } : null;
     const passing = a.passingScore === '' || a.passingScore == null ? null : Math.round(Number(a.passingScore));
     if (passing != null && !(passing >= 1 && passing <= 100)) fail(400, 'Passing score must be 1 to 100');
     const dueDate = a.dueDate ? String(a.dueDate) : null;
@@ -614,6 +639,7 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       dueDate,
       feedback: a.feedback === 'end' ? 'end' : 'each',
       active: a.active !== false,
+      ...(specScope || cur?.specScope ? { specScope } : {}),
     };
   }
 
@@ -725,6 +751,15 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     const live = new Set(store.list('menuItems').map((i) => i.id));
     const missed = [...new Set(att.questions.filter((q) => q.itemId && live.has(q.itemId) && q.answerId !== q.correctId).map((q) => q.itemId))];
     setMarks(att.userId, missed.map((id) => [id, 'practice']), 'quiz');
+    // A missed recipe question puts that drink's spec card on "Need practice" (core/bar-training.js, deckProgress 'specs:').
+    const specs = [...new Set(att.questions.filter((q) => q.specKey && q.answerId !== q.correctId).map((q) => q.specKey))];
+    if (specs.length) {
+      const cur = store.get('deckProgress', att.userId);
+      const at = now().toISOString();
+      const items = { ...(cur?.items || {}) };
+      for (const k of specs) items[`specs:${k}`] = { status: 'practice', at, from: 'quiz' };
+      if (cur) store.update('deckProgress', att.userId, { items, updatedAt: at }); else store.insert('deckProgress', { id: att.userId, userId: att.userId, items, updatedAt: at });
+    }
   }
 
   // ---------- manual ----------
@@ -1109,12 +1144,25 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
       });
       return attemptView(att);
     },
-    'quiz.answer': (actor, { attemptId, key: qKey, choiceId }) => {
+    'quiz.answer': (actor, { attemptId, key: qKey, choiceId, text: typed, lines }) => {
       needAuth(actor);
       const att = ownAttempt(actor, attemptId, { open: true });
       const i = att.questions.findIndex((q) => q.key === qKey);
       if (i < 0) fail(404, 'Question not found');
       const q = att.questions[i];
+      if (q.input) { // a typed answer: kept as typed and graded on the server (now, or when handed in for "at the end")
+        if (att.feedback === 'each' && q.answerId) fail(409, 'You already answered this one');
+        const given = q.input === 'lines' ? (lines && typeof lines === 'object' ? lines : {}) : typed;
+        if (q.input !== 'lines' && !String(given ?? '').trim()) fail(400, 'Type an answer');
+        const g = gradeSpec(q, given);
+        if (att.feedback !== 'each') {
+          store.update('quizAttempts', att.id, { questions: att.questions.map((x, k) => (k === i ? { ...x, given: g.given, answerId: 'given' } : x)) });
+          return { key: q.key, saved: true };
+        }
+        const graded = { ...q, given: g.given, answerId: g.ok ? 'right' : 'wrong', ...(g.lineResults ? { lineResults: g.lineResults } : {}) };
+        store.update('quizAttempts', att.id, { questions: att.questions.map((x, k) => (k === i ? graded : x)) });
+        return { key: q.key, correct: g.ok, correctId: q.correctId, explain: '', itemName: q.itemName, given: g.given, rightText: q.rightText || '', ...(g.lineResults ? { lineResults: g.lineResults } : {}) };
+      }
       if (!q.choices.some((c) => c.id === choiceId)) fail(400, 'Pick one of the answers');
       if (att.feedback === 'each' && q.answerId) fail(409, 'You already answered this one');
       const questions = att.questions.map((x, k) => (k === i ? { ...x, answerId: choiceId } : x));
@@ -1126,15 +1174,27 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     'quiz.submit': (actor, { attemptId, answers = {} }) => {
       needAuth(actor);
       const att = ownAttempt(actor, attemptId, { open: true });
-      let score = 0;
+      let score = 0, total = 0;
       const questions = att.questions.map((q) => {
+        if (q.input) { // typed: graded now unless it already was ("after each question"); a full spec scores a point per amount
+          const given = answers && typeof answers === 'object' && answers[q.key] != null ? answers[q.key] : q.given;
+          let out = q;
+          if (!(att.feedback === 'each' && q.answerId)) {
+            const any = given != null && (typeof given === 'object' ? Object.values(given).some((v) => String(v ?? '').trim()) : String(given).trim());
+            const g = any ? gradeSpec(q, given) : null;
+            out = g ? { ...q, given: g.given, answerId: g.ok ? 'right' : 'wrong', ...(g.lineResults ? { lineResults: g.lineResults } : {}) } : { ...q, answerId: null };
+          }
+          if (q.input === 'lines') { total += (q.lines || []).filter((l) => l.blank).length; score += (out.lineResults || []).filter((x) => x.correct).length; }
+          else { total++; if (out.answerId && out.answerId === out.correctId) score++; }
+          return out;
+        }
+        total++;
         let answerId = q.answerId || null;
         const given = answers && typeof answers === 'object' ? answers[q.key] : null;
         if (given && q.choices.some((c) => c.id === given) && (att.feedback !== 'each' || !answerId)) answerId = given;
         if (answerId && answerId === q.correctId) score++;
         return { ...q, answerId };
       });
-      const total = questions.length;
       const p = pct(score, total);
       const passed = att.passingScore == null ? true : p >= att.passingScore;
       const out = store.update('quizAttempts', att.id, { questions, score, total, pct: p, passed, submittedAt: now().toISOString() });
@@ -1330,7 +1390,18 @@ export function trainingApi({ store, now, settings, notify, fail, random = Math.
     },
   };
   // For core/decks.js and core/recipe-menu.js (not RPCs: kept off the method list).
-  Object.defineProperty(api, 'helpers', { enumerable: false, value: { itemIngredients, linkedRecipe, mayReadRecipes, isDrink, config, categoriesOf, canSee, userLang, byOrder } });
+  /** A try at a quiz that isn't stored (an auto quiz, core/bar-training.js): the same attempts, grading and results. */
+  function startVirtual(actor, quiz, auto) {
+    const questions = generate(actor, quiz);
+    if (!questions.length) fail(400, 'This quiz has no questions yet. A manager needs to add menu items (or questions) first.');
+    const att = store.insert('quizAttempts', {
+      id: uid('qat'), quizId: quiz.id, userId: actor.id, title: quiz.title, lang: userLang(actor), feedback: quiz.feedback || 'each', passingScore: quiz.passingScore ?? null,
+      startedAt: now().toISOString(), submittedAt: null, questions, auto,
+    });
+    return attemptView(att);
+  }
+  Object.defineProperty(api, 'helpers', { enumerable: false, value: { itemIngredients, linkedRecipe, mayReadRecipes, isDrink, config, categoriesOf, canSee, userLang, byOrder,
+    startVirtual, setSpecSource: (fn) => { specSource = fn; } } });
   return api;
 }
 

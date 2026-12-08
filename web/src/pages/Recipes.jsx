@@ -1,7 +1,8 @@
 // Recipes (core/recipes.js): food and beverage recipes, the batch version of every cocktail, and the editor.
 // Routes: #/recipes (the list: Beverage | Food, search) · #/recipes/<id> (a recipe, its batch panel) · #/recipes/new · #/recipes/study (fill-in-the-blank drills, pages/RecipeStudy.jsx).
 // Everyone with Recipes reads; people with "Add and edit recipes" (managers and up by default) get New, Edit, Delete and
-// Import (the smart import's wizard, target 'recipes'). The server checks again. The batch is worked out here with the
+// Import (the smart import's wizard, target 'recipes'), and "Served at": the bars a recipe is poured at (pages/TrainingAuto.jsx,
+// bars.*), on the editor, the recipe page, and Select → "Served at…" on the list for many at once. The server checks again. The batch is worked out here with the
 // same code the server uses (core/recipe-batch.js), so changing the size is instant.
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Modal, Field, Empty } from '../ui.jsx';
@@ -10,6 +11,7 @@ import { Photo } from './TrainingShared.jsx';
 import { computeBatch, batchDefault, readLine, ouncesRecipe, UNITS, BATCH_LITERS, fmtLiters } from '../../../core/recipe-batch.js';
 import { priceText, parsePrices, BEVERAGE_SECTIONS, FOOD_SECTIONS } from '../../../core/recipe-import.js';
 import { RecipeMenuSync } from './RecipeMenuSync.jsx';
+import { useBars, ServedAtChips, BarBadges, Group } from './TrainingAuto.jsx';
 import '../recipes.css';
 
 const SmartImportDialog = lazy(() => import('./SmartImport.jsx'));
@@ -41,6 +43,11 @@ function RecipeList() {
   const [kind, setKind] = useState(() => { try { return localStorage.getItem('sb.recipes.kind') || 'beverage'; } catch { return 'beverage'; } });
   const [q, setQ] = useState('');
   const [importing, setImporting] = useState(false);
+  const [bars, reloadBars] = useBars();
+  const [picking, setPicking] = useState(false); // Select mode: tick recipes, then "Served at…"
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulk, setBulk] = useState(false);
+  const togglePick = (id) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   useEffect(() => { call('recipes.list').then(setData).catch((e) => toast(translateError(e.message), 'bad')); }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickKind = (k) => { setKind(k); try { localStorage.setItem('sb.recipes.kind', k); } catch { /* private mode */ } };
   const shown = useMemo(() => (data?.recipes || []).filter((r) => r.kind === kind && (!q || norm(r.name).includes(norm(q)))), [data, kind, q]);
@@ -63,6 +70,7 @@ function RecipeList() {
             <button className="btn primary sm" onClick={() => go('new')}><Icon name="plus" />{t('recipes.newRecipe')}</button>
             <button className="btn sm" onClick={() => setImporting(true)}><Icon name="upload" />{t('smartImport.importRecipes')}</button>
             {isMgr && kind === 'beverage' && <button className="btn sm" onClick={() => setSending(true)}><Icon name="book" />{t('decks.syncBulk')}</button>}
+            {bars?.rooms?.length > 0 && <button className={`btn sm ${picking ? 'primary' : ''}`} onClick={() => { setPicking(!picking); setPicked(new Set()); }}><Icon name="check" />{picking ? t('bars.selectDone') : t('bars.select')}</button>}
           </div>
         )}
       </div>
@@ -72,25 +80,60 @@ function RecipeList() {
         </div>
         <input className="input rcp-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('recipes.search')} aria-label={t('recipes.search')} />
       </div>
+      {picking && (
+        <div className="card card-pad row wrap bt-pickbar" style={{ gap: 8, alignItems: 'center', marginBottom: 10 }}>
+          <b>{t('bars.selected', { count: picked.size })}</b>
+          <button className="btn sm ghost" onClick={() => setPicked(new Set(shown.map((r) => r.id)))}>{t('bars.selectAll')}</button>
+          <span className="spacer" />
+          <button className="btn sm primary" disabled={!picked.size} onClick={() => setBulk(true)}><Icon name="glass" />{t('bars.servedAtBulk')}</button>
+        </div>
+      )}
       {!data ? <div className="help">…</div> : !shown.length ? <Empty icon="book" title={q ? t('recipes.noneFound') : t('recipes.none')} /> : groups.map(([section, list]) => (
         <section key={section} className="rcp-group">
           <h3 className="rcp-group-title">{sectionLabel(t, section)}</h3>
           <div className="rcp-grid">
             {list.map((r) => (
-              <button key={r.id} type="button" className="card rcp-card" onClick={() => go(r.id)}>
+              <button key={r.id} type="button" className={`card rcp-card ${picking && picked.has(r.id) ? 'bt-picked' : ''}`} aria-pressed={picking ? picked.has(r.id) : undefined} onClick={() => (picking ? togglePick(r.id) : go(r.id))}>
                 <span className="rcp-card-top">
                   <b className="rcp-card-name">{r.mark ? <span className="rcp-mark">{r.mark}</span> : null}{r.name}</b>
                   {r.prices.length > 0 && <span className="rcp-price">{priceText(r.prices)}</span>}
                 </span>
                 <span className="tiny faint">{[t('recipes.nIngredients', { count: r.ingredients }), r.glass].filter(Boolean).join(' · ')}</span>
+                {picking && <span className={`bt-tick ${picked.has(r.id) ? 'on' : ''}`} aria-hidden="true"><Icon name="check" size={12} /></span>}
+                <BarBadges list={bars?.recipes?.[r.id]} />
               </button>
             ))}
           </div>
         </section>
       ))}
       {sending && <RecipeMenuSync onClose={() => setSending(false)} onDone={() => refresh()} />}
+      {bulk && <BulkServedAt ids={[...picked]} rooms={bars?.rooms || []} onClose={(n) => { setBulk(false); if (n) { toast(t('bars.bulkDone', { count: n })); reloadBars(); setPicking(false); setPicked(new Set()); } }} />}
       {importing && <Suspense fallback={null}><SmartImportDialog target="recipes" onClose={() => setImporting(false)} /></Suspense>}
     </div>
+  );
+}
+
+/** Served at… for the ticked recipes: only these bars, add them, or take them off. */
+function BulkServedAt({ ids, rooms, onClose }) {
+  const t = useT();
+  const { call, toast } = useApp();
+  const [value, setValue] = useState([]);
+  const [mode, setMode] = useState('set');
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    setBusy(true);
+    try { await call('bars.assign', { recipeIds: ids, rooms: value, mode }); onClose(ids.length); } catch (e) { toast(translateError(e.message), 'bad'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={t('bars.bulkTitle', { count: ids.length })} onClose={() => onClose(0)}
+      footer={<><span className="spacer" /><button className="btn" onClick={() => onClose(0)}>{t('recipes.cancel')}</button><button className="btn primary" disabled={busy || (mode !== 'set' && !value.length)} onClick={apply}><Icon name="check" />{t('bars.bulkApply')}</button></>}>
+      <Group label={t('bars.bulkHow')}>
+        <div className="seg" role="radiogroup">
+          {['set', 'add', 'remove'].map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(`bars.bulk${m[0].toUpperCase()}${m.slice(1)}`)}</button>)}
+        </div>
+      </Group>
+      <Group label={t('bars.servedAt')}><ServedAtChips rooms={rooms} value={value} onChange={setValue} /></Group>
+    </Modal>
   );
 }
 
@@ -103,6 +146,7 @@ function RecipePage({ id }) {
   const [sending, setSending] = useState(false); // Add to / Update in Menu training
   const [editing, setEditing] = useState(!id);
   const [err, setErr] = useState('');
+  const [bars, reloadBars] = useBars();
   useEffect(() => {
     if (!id) return;
     call('recipes.get', { id }).then(setR).catch((e) => setErr(translateError(e.message)));
@@ -125,6 +169,7 @@ function RecipePage({ id }) {
                 <span className="badge">{sectionLabel(t, r.section)}</span>
                 {r.prices.length > 0 && <span className="badge brand">{priceText(r.prices)}</span>}
                 {r.yield && <span className="badge">{t('recipes.yield')}: {r.yield}</span>}
+                <BarBadges list={bars?.recipes?.[r.id]} />
               </div>
             </div>
             {r.canEdit && (
@@ -146,7 +191,7 @@ function RecipePage({ id }) {
         </>
       )}
       {sending && r && <RecipeMenuSync recipeIds={[r.id]} onClose={() => setSending(false)} onDone={() => { refresh(); call('recipes.get', { id: r.id }).then(setR).catch(() => {}); }} />}
-      {editing && <RecipeEditor recipe={r || null} onClose={() => { setEditing(false); if (!r) go(''); }} onSaved={(saved) => { setEditing(false); setR(saved); toast(t('recipes.saved')); refresh(); if (!id) go(saved.id); }} />}
+      {editing && <RecipeEditor recipe={r || null} rooms={bars?.rooms || []} servedAt={(r && bars?.recipes?.[r.id]) || []} onBarsSaved={reloadBars} onClose={() => { setEditing(false); if (!r) go(''); }} onSaved={(saved) => { setEditing(false); setR(saved); toast(t('recipes.saved')); refresh(); if (!id) go(saved.id); }} />}
     </div>
   );
 }
@@ -250,7 +295,7 @@ function BatchPanel({ r }) {
 
 const blankIng = () => ({ id: `new_${Math.random().toString(36).slice(2, 9)}`, amount: '', unit: 'oz', name: '', note: '', recipeId: null, productId: null, batch: null });
 
-function RecipeEditor({ recipe, onClose, onSaved }) {
+function RecipeEditor({ recipe, rooms = [], servedAt = [], onBarsSaved, onClose, onSaved }) {
   const t = useT();
   const { call, toast } = useApp();
   const [links, setLinks] = useState(null);
@@ -262,6 +307,7 @@ function RecipeEditor({ recipe, onClose, onSaved }) {
     ingredients: recipe?.ingredients?.length ? recipe.ingredients.map(({ id, amount, unit, name, note, recipeId, productId, batch }) => ({ id, amount, unit, name, note, recipeId, productId, batch })) : [blankIng(), blankIng()],
   }));
   const [open, setOpen] = useState(null); // the ingredient whose links are showing
+  const [served, setServed] = useState(servedAt);
   useEffect(() => { call('recipes.links').then(setLinks).catch(() => setLinks({ menuItems: [], products: [], recipes: [], units: UNITS })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }));
   const setIng = (i, patch) => setD((x) => ({ ...x, ingredients: x.ingredients.map((g, n) => (n === i ? { ...g, ...patch } : g)) }));
@@ -278,6 +324,8 @@ function RecipeEditor({ recipe, onClose, onSaved }) {
         notes: d.notes, yield: d.yield, menuItemId: d.menuItemId || null, method: d.method.split('\n'),
         ingredients: d.ingredients.filter((g) => g.name.trim()).map((g) => ({ ...g, id: String(g.id).startsWith('new_') ? undefined : g.id })),
       });
+      // "Served at" is its own RPC (bars.assign keeps the linked menu item in step); only when it changed.
+      if (rooms.length && JSON.stringify(served) !== JSON.stringify(servedAt)) { await call('bars.assign', { recipeIds: [out.id], rooms: served, mode: 'set' }); onBarsSaved?.(); }
       onSaved(out);
     } catch (e) { toast(translateError(e.message), 'bad'); } finally { setBusy(false); }
   };
@@ -356,6 +404,7 @@ function RecipeEditor({ recipe, onClose, onSaved }) {
           <Field label={t('recipes.glass')}><input className="input" value={d.glass} onChange={(e) => set('glass', e.target.value)} maxLength={80} /></Field>
           <Field label={t('recipes.garnish')}><input className="input" value={d.garnish} onChange={(e) => set('garnish', e.target.value)} maxLength={120} /></Field>
         </div>
+        {rooms.length > 0 && <Group label={t('bars.servedAt')}><ServedAtChips rooms={rooms} value={served} onChange={setServed} /></Group>}
         <Field label={t('recipes.notes')}><textarea className="input" rows={2} value={d.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
         <div className="rcp-form-row">
           <Field label={t('recipes.yield')}><input className="input" value={d.yield} onChange={(e) => set('yield', e.target.value)} maxLength={60} /></Field>

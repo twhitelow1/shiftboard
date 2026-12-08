@@ -187,7 +187,7 @@ export function WhatsInDeck({ ing, setIng, menu, cat }) {
   const t = useT();
   const { call, toast } = useApp();
   if (!ing) return <div className="empty">…</div>;
-  const inCat = (id) => !cat || menu.items.find((x) => x.id === id)?.category === cat;
+  const inCat = (id) => { const it = menu.items.find((x) => x.id === id); return !!it && (!cat || it.category === cat); }; // menu: as the bar filter leaves it
   const cards = ing.whatsIn.filter((c) => c.items.some((x) => inCat(x.id))).map((c) => ({
     key: c.key, status: ing.marks[c.key] || null,
     front: <><div className="st-ask">{t('flashcards.whichHave', { count: c.ingredients.length })}</div><div className="st-name">{c.ingredients.join(' + ')}</div></>,

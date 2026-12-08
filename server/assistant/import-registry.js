@@ -184,7 +184,7 @@ function smartTarget(id) {
       return { done: true, source: 'simple', payload: { records: simple.slice(0, MAX_ROWS) }, notes: [x.ai?.available ? null : x.aiNote].filter(Boolean) };
     },
     async preview(payload, x) {
-      const p = await x.ctx.read(`${id}.importPreview`, { records: payload.records || [], options: h.options, decisions: {} });
+      const p = await x.ctx.read(`${id}.importPreview`, { records: payload.records || [], options: { ...h.options, ...(payload.options || {}) }, decisions: {} });
       const c = p.counts;
       const recs = payload.records || [];
       const groups = id === 'menu' ? new Set(recs.map((r) => String(r.values?.category || '').trim().toLowerCase()).filter(Boolean)).size
@@ -205,7 +205,7 @@ function smartTarget(id) {
       };
     },
     async apply(payload, x) {
-      const out = await x.write(`${id}.importApply`, { records: payload.records || [], options: h.options, decisions: {}, exclude: [], fileName: x.fileName, source: 'assistant', via: 'assistant' });
+      const out = await x.write(`${id}.importApply`, { records: payload.records || [], options: { ...h.options, ...(payload.options || {}) }, decisions: {}, exclude: [], fileName: x.fileName, source: 'assistant', via: 'assistant' });
       return {
         line: L(x.lang, `Imported: ${out.created} new, ${out.updated} updated, ${out.unchanged} unchanged${out.failed?.length ? `, ${out.failed.length} failed` : ''}.`,
           `Importado: ${out.created} nuevos, ${out.updated} actualizados, ${out.unchanged} sin cambios${out.failed?.length ? `, ${out.failed.length} con error` : ''}.`),
@@ -225,7 +225,7 @@ const recipeLines = (doc) => (Array.isArray(doc.paragraphs) && doc.paragraphs.le
   const smart = smartTarget('recipes');
   registerImportTarget({
     ...smart, order: 15, label: { en: 'Recipes', es: 'Recetas' }, phrase: { en: 'recipes', es: 'recetas' },
-    about: 'food or drink recipes: cocktail specs with amounts (2 oz gin, .75 oz lemon), method, glass, garnish; house syrups and kitchen preps',
+    about: 'food or drink recipes: cocktail specs with amounts (2 oz gin, .75 oz lemon), method, glass, garnish; house syrups and kitchen preps. Also a bar\'s printed recipe sheet, often two boxed columns: a drink name, lines like "1.5 oz …", ".75 oz …", "Shake and strain", "Glass: …", "Garnish: …", sometimes with handwriting in the margins',
     allowed: (user, has) => has('training') && has('recipes') && has('recipesEdit'),
     detect(doc, { hint = '' } = {}) {
       const table = smart.detect({ ...doc, text: '' }, {}); // a real recipe table (Name, Ingredients, Method…)
@@ -233,20 +233,37 @@ const recipeLines = (doc) => (Array.isArray(doc.paragraphs) && doc.paragraphs.le
       const measured = recipes.filter((r) => r.ingredients.filter((i) => i.amount).length >= 2).length;
       let score = Math.max(table >= 50 ? table : 0, measured >= 2 ? Math.min(96, 62 + measured * 6) : measured === 1 ? 55 : 0);
       if (score && score < 90) score = Math.min(90, score + Math.min(10, wordHits(String(doc.text || '').slice(0, 6000), RECIPE_WORDS) * 2));
+      // The printed sheet's labels, drink after drink ("Glass: Rocks", "Garnish: …"): a recipe sheet without saying so.
+      const labels = (String(doc.text || '').match(/^\s*(?:glass|garnish)\s*:/gim) || []).length + (String(doc.text || '').match(/\s{3,}(?:glass|garnish)\s*:/gi) || []).length;
+      if (labels >= 4 && measured >= 1) score = Math.max(score, 88);
       const named = wordHits(`${hint} ${doc.name.replace(/[_.-]+/g, ' ')}`, ['recipe', 'recipes', 'specs', 'cocktail', 'cocktails', 'drinks', 'receta', 'recetas', 'cocteles', 'batch']);
       // A photo or PDF has no text to read here: a hint ("import these recipes") is enough to route it, else the classifier decides.
       if (named) score += score ? 10 : (doc.image || doc.pdf) ? 75 : 30;
       return Math.max(0, Math.min(100, score));
     },
     async parse(doc, x, { part = 0 } = {}) {
-      const read = readRecipeDoc(recipeLines(doc).join('\n'));
-      if (!read.records.length && doc.sheets?.length) { const t = await smart.parse({ ...doc, text: '' }, { ...x, ai: null }, { part }); if (t.payload.records.length) return t; }
-      if (read.records.length) return { done: true, source: 'file', payload: { records: read.records, ignored: read.ignored.length } };
-      // A photo or scan of a recipe sheet (or a document the reader can't parse): read it with AI.
-      if (x.ai?.available && (String(doc.text || '').trim() || doc.image || doc.pdf)) { const r = await readRecordsWithAi('recipes', doc, x, { part }); if (r) return r; }
-      return { done: true, source: 'simple', payload: { records: [] }, notes: [x.ai?.available ? null : x.aiNote].filter(Boolean) };
+      const out = await readRecipes(doc, x, { part });
+      // "Import these for the Garden Bar": the sheet's bar ("Served at"), when the message names one of the rooms.
+      let rooms = [];
+      try { rooms = (await x.ctx.read('bars.get', {})).rooms || []; } catch { /* no bars: nothing to pick */ }
+      const said = String(x.hint || '').toLowerCase();
+      const bar = rooms.filter((r) => r && said.includes(r.toLowerCase())).sort((a, b) => b.length - a.length)[0];
+      if (bar && out.payload) out.payload.options = { ...(out.payload.options || {}), servedAt: [bar] };
+      return out;
     },
   });
+}
+/** A recipe document or photo → records (the sheet's own reader, else the table reader, else AI). */
+async function readRecipes(doc, x, { part = 0 } = {}) {
+  const smart = smartTarget('recipes');
+  const read = readRecipeDoc(recipeLines(doc).join('\n'));
+  if (!read.records.length && doc.sheets?.length) { const t = await smart.parse({ ...doc, text: '' }, { ...x, ai: null }, { part }); if (t.payload.records.length) return t; }
+  // Margin notes on a printed sheet (bottle counts, prep tallies) aren't imported: say so on the card.
+  const margin = read.ignored.filter((n) => n.why !== 'outside').map((n) => n.text);
+  if (read.records.length) return { done: true, source: 'file', payload: { records: read.records, ignored: read.ignored.length }, ...(margin.length ? { notes: [L(x.lang, `Notes found, not imported: ${margin.join('; ')}`, `Notas encontradas, no se importaron: ${margin.join('; ')}`)] } : {}) };
+  // A photo or scan of a recipe sheet (or a document the reader can't parse): read it with AI.
+  if (x.ai?.available && (String(doc.text || '').trim() || doc.image || doc.pdf)) { const r = await readRecordsWithAi('recipes', doc, x, { part }); if (r) return r; }
+  return { done: true, source: 'simple', payload: { records: [] }, notes: [x.ai?.available ? null : x.aiNote].filter(Boolean) };
 }
 
 // ---------------------------------------------------------------- BEOs (Events & BEOs)

@@ -5,7 +5,9 @@ import React, { useEffect, useState } from 'react';
 import { useApp, Icon, Modal, Field, Empty, useAction } from '../ui.jsx';
 import { localize, localizeItem, categoryLabel, QUESTION_TYPES } from '../../../core/training.js';
 import { Photo, TIcon, Chips, LangTabs, useT, useLang, fmtDay, pct } from './TrainingShared.jsx';
-import { tx } from '../i18n/index.js';
+import { tx, useT as useI18nT, translateError } from '../i18n/index.js';
+import { SPEC_TYPES } from '../../../core/spec-quiz.js';
+import { AutoQuizzes, TypedAnswer, SpecOptions, useBars, Group } from './TrainingAuto.jsx';
 
 export function QuizList() {
   const { call, version, isMgr, jobs, today } = useApp();
@@ -71,6 +73,8 @@ export function QuizList() {
         ))}
       </div>
 
+      <AutoQuizzes onPublish={isMgr ? (prefill) => setEditing(prefill) : null} />
+
       {history?.length > 0 && (
         <div className="section">
           <div className="section-title"><h2>{t.myResults}</h2></div>
@@ -98,6 +102,7 @@ export function QuizList() {
 export function QuizTake({ attemptId }) {
   const { call, refresh } = useApp();
   const t = useT();
+  const ti = useI18nT();
   const [att, setAtt] = useState(null);
   const [err, setErr] = useState('');
   const [i, setI] = useState(0);
@@ -106,7 +111,7 @@ export function QuizTake({ attemptId }) {
   useEffect(() => {
     call('quiz.attempt.get', { id: attemptId }).then((a) => {
       setAtt(a);
-      setPicked(Object.fromEntries(a.questions.filter((q) => q.answerId).map((q) => [q.key, q.answerId])));
+      setPicked(Object.fromEntries(a.questions.filter((q) => q.answerId).map((q) => [q.key, q.input ? q.given ?? '' : q.answerId])));
       const first = a.questions.findIndex((q) => !q.answerId);
       setI(first < 0 ? a.questions.length - 1 : first);
     }).catch((e) => setErr(e.message));
@@ -117,9 +122,25 @@ export function QuizTake({ attemptId }) {
 
   const q = att.questions[i];
   const each = att.feedback === 'each';
-  const answered = each ? !!q.answerId : !!picked[q.key];
+  const filled = (v) => (v && typeof v === 'object' ? Object.values(v).some((x) => String(x || '').trim()) : !!String(v || '').trim());
+  const answered = each ? !!q.answerId : q.input ? filled(picked[q.key]) : !!picked[q.key];
   const last = i === att.questions.length - 1;
-  const doneCount = att.questions.filter((x) => (each ? x.answerId : picked[x.key])).length;
+  const doneCount = att.questions.filter((x) => (each ? x.answerId : x.input ? filled(picked[x.key]) : picked[x.key])).length;
+  // A typed answer (core/spec-quiz.js): kept here while typing, checked on the server ("Check", or when handed in).
+  const typeIt = (v) => {
+    setPicked({ ...picked, [q.key]: v });
+  };
+  const checkTyped = async () => {
+    const v = picked[q.key];
+    if (busy || !filled(v)) return;
+    const body = q.input === 'lines' ? { lines: v } : { text: v };
+    if (!each) { call('quiz.answer', { attemptId: att.id, key: q.key, ...body }).catch(() => {}); return; }
+    setBusy(true);
+    try {
+      const r = await call('quiz.answer', { attemptId: att.id, key: q.key, ...body });
+      setAtt({ ...att, questions: att.questions.map((x) => (x.key === q.key ? { ...x, answerId: r.correct ? 'right' : 'wrong', correctId: r.correctId, correct: r.correct, given: r.given, rightText: r.rightText, lineResults: r.lineResults } : x)) });
+    } catch (e) { setErr(translateError(e.message)); } finally { setBusy(false); }
+  };
 
   const choose = async (choiceId) => {
     if (busy || (each && q.answerId)) return;
@@ -159,7 +180,13 @@ export function QuizTake({ attemptId }) {
       <div className="card tr-q">
         {q.photo && <Photo attemptId={att.id} qKey={q.key} alt="" className="tr-q-photo" />}
         <div className="tr-q-prompt">{q.prompt}</div>
-        <div className="tr-choices">
+        {q.input ? (
+          <form className="bt-answer" onSubmit={(e) => { e.preventDefault(); checkTyped(); }}>
+            <TypedAnswer q={q} value={each && q.answerId ? q.given : picked[q.key]} onChange={typeIt} disabled={busy || (each && !!q.answerId)} />
+            {each && !q.answerId && <button type="submit" className="btn primary" disabled={busy || !filled(picked[q.key])}><Icon name="check" />{ti('bars.check')}</button>}
+          </form>
+        ) : null}
+        {!q.input && <div className="tr-choices">
           {q.choices.map((c) => {
             const mine = (each ? q.answerId : picked[q.key]) === c.id;
             const state = each && q.answerId ? (c.id === q.correctId ? 'right' : mine ? 'wrong' : 'dim') : mine ? 'picked' : '';
@@ -170,11 +197,11 @@ export function QuizTake({ attemptId }) {
               </button>
             );
           })}
-        </div>
+        </div>}
         {each && q.answerId && (
           <div className={`alert ${q.correct ? 'ok' : 'bad'}`}>
             <Icon name={q.correct ? 'check' : 'x'} size={16} />
-            <span><b>{q.correct ? t.right : t.notQuite}</b>{!q.correct && <> {t.answerWas(q.choices.find((c) => c.id === q.correctId)?.text)}</>}{q.explain ? <> {q.explain}</> : null}</span>
+            <span><b>{q.correct ? t.right : t.notQuite}</b>{!q.correct && <> {q.input ? (q.input === 'lines' ? '' : t.answerWas(q.rightText)) : t.answerWas(q.choices.find((c) => c.id === q.correctId)?.text)}</>}{q.explain ? <> {q.explain}</> : null}</span>
           </div>
         )}
       </div>
@@ -182,8 +209,8 @@ export function QuizTake({ attemptId }) {
       <div className="tr-take-nav">
         {!each && <button className="btn" disabled={i === 0} onClick={() => go(i - 1)}><Icon name="left" />{t.back}</button>}
         <span className="spacer" />
-        {!last && <button className="btn primary" disabled={each && !answered} onClick={() => go(i + 1)}>{t.next}<Icon name="right" /></button>}
-        {last && <button className="btn primary" disabled={busy || (each && !answered)} onClick={submit}><Icon name="check" />{each ? t.seeScore : t.handIn}</button>}
+        {!last && <button className="btn primary" disabled={each && !answered} onClick={() => { if (!each && q.input) checkTyped(); go(i + 1); }}>{t.next}<Icon name="right" /></button>}
+        {last && <button className="btn primary" disabled={busy || (each && !answered)} onClick={() => { if (!each && q.input) checkTyped(); submit(); }}><Icon name="check" />{each ? t.seeScore : t.handIn}</button>}
       </div>
       {!each && last && doneCount < att.total && <div className="help" style={{ textAlign: 'right' }}>{t.unanswered(att.total - doneCount)}</div>}
       {err && <div className="alert bad">{err}</div>}
@@ -196,8 +223,11 @@ function QuizResult({ att }) {
   const t = useT();
   const lang = useLang();
   const [run, busy] = useAction();
+  const ti = useI18nT();
   const again = async () => {
-    const r = await run(() => call('quiz.start', { quizId: att.quizId }));
+    // An auto quiz (core/bar-training.js) starts again with the same options.
+    const a = att.auto;
+    const r = await run(() => (a ? call('quiz.auto.start', { id: a.id, mode: a.mode, section: a.section, blank: a.blank, extras: a.extras, fresh: true }) : call('quiz.start', { quizId: att.quizId })));
     if (r) location.hash = `#/training/quiz/${r.id}`;
   };
   const mine = att.userId === me.id;
@@ -225,8 +255,13 @@ function QuizResult({ att }) {
                 <div className="small faint">{k + 1}.</div>
                 {q.photo && <Photo attemptId={att.id} qKey={q.key} alt="" className="tr-review-photo" />}
                 <div style={{ fontWeight: 600 }}>{q.prompt}</div>
-                {!q.correct && <div className="small tr-wrong-text">{q.answerId ? t.yourAnswer(q.choices.find((c) => c.id === q.answerId)?.text) : t.noAnswer}</div>}
-                <div className="small tr-right-text">{t.rightAnswer(q.choices.find((c) => c.id === q.correctId)?.text)}</div>
+                {q.input === 'lines' ? <TypedAnswer q={q} value={q.given} onChange={() => {}} disabled /> : q.input ? <>
+                  {!q.correct && <div className="small tr-wrong-text">{q.given ? ti('bars.yourAnswerWas', { answer: q.given }) : ti('bars.nothingTyped')}</div>}
+                  <div className="small tr-right-text">{ti('bars.rightAnswerIs', { answer: q.rightText })}</div>
+                </> : <>
+                  {!q.correct && <div className="small tr-wrong-text">{q.answerId ? t.yourAnswer(q.choices.find((c) => c.id === q.answerId)?.text) : t.noAnswer}</div>}
+                  <div className="small tr-right-text">{t.rightAnswer(q.choices.find((c) => c.id === q.correctId)?.text)}</div>
+                </>}
                 {q.explain && <div className="small muted">{q.explain}</div>}
               </div>
             </div>
@@ -248,11 +283,24 @@ function QuizEditor({ quiz, onClose }) {
   const [f, setF] = useState(() => ({
     id: quiz.id, title: quiz.title || '', description: quiz.description || '', es: { title: quiz.es?.title || '', description: quiz.es?.description || '' },
     categories: quiz.categories || [], itemIds: quiz.itemIds || [], questionIds: quiz.questionIds || [], types: quiz.types || [...QUESTION_TYPES],
+    specScope: { bar: '', section: '', mode: 'mixed', blank: 'amounts', ...(quiz.specScope || {}) },
     count: quiz.count ?? 10, passingScore: quiz.passingScore ?? 80, jobCodeIds: quiz.jobCodeIds || [], dueDate: quiz.dueDate || '', feedback: quiz.feedback || 'each', active: quiz.active !== false,
   }));
   const [run, busy] = useAction();
   const [sure, setSure] = useState(false);
+  const ti = useI18nT();
+  const [bars] = useBars();
   useEffect(() => { call('menu.list').then(setMenu); call('quiz.questions.list').then(setCustom); }, []);
+  const menuTypes = f.types.filter((x) => !SPEC_TYPES.includes(x));
+  const specOn = f.types.some((x) => SPEC_TYPES.includes(x));
+  const specExtras = { glass: f.types.includes('specGlass'), garnish: f.types.includes('specGarnish'), method: f.types.includes('specMethod') };
+  const setSpec = (patch) => setF((x) => {
+    const scope = { ...x.specScope, ...patch };
+    const ex = patch.extras || { glass: x.types.includes('specGlass'), garnish: x.types.includes('specGarnish'), method: x.types.includes('specMethod') };
+    const spec = ['specAmount', 'specIngredient', ...Object.entries(ex).filter(([, v]) => v).map(([k]) => `spec${k[0].toUpperCase()}${k.slice(1)}`)];
+    delete scope.extras;
+    return { ...x, specScope: scope, types: [...x.types.filter((y) => !SPEC_TYPES.includes(y)), ...spec] };
+  });
   const side = edLang === 'es' ? f.es : f;
   const setSide = (patch) => setF((x) => (edLang === 'es' ? { ...x, es: { ...x.es, ...patch } } : { ...x, ...patch }));
   const save = async () => {
@@ -283,8 +331,24 @@ function QuizEditor({ quiz, onClose }) {
         {menu ? <Chips options={items} value={f.itemIds} onChange={(v) => setF({ ...f, itemIds: v })} /> : null}
       </Field>
       <Field label={t.questionTypes}>
-        <Chips options={QUESTION_TYPES.map((k) => ({ id: k, label: t.qType[k] }))} value={f.types} onChange={(v) => setF({ ...f, types: v })} />
+        <Chips options={QUESTION_TYPES.map((k) => ({ id: k, label: t.qType[k] }))} value={menuTypes} onChange={(v) => setF({ ...f, types: [...v, ...f.types.filter((x) => SPEC_TYPES.includes(x))] })} />
       </Field>
+      <Group label={ti('bars.recipeQuestions')} help={ti('bars.recipeQuestionsHelp')}>
+        <label className="check"><input type="checkbox" checked={specOn} onChange={(e) => setF((x) => ({ ...x, types: e.target.checked ? [...x.types.filter((y) => !SPEC_TYPES.includes(y)), ...SPEC_TYPES] : x.types.filter((y) => !SPEC_TYPES.includes(y)) }))} />{ti('bars.recipeQuestions')}</label>
+        {specOn && (
+          <div className="bt-ed-spec">
+            {bars?.bars?.length > 0 && (
+              <Field label={ti('bars.whichBar')}>
+                <select className="input" value={f.specScope.bar} onChange={(e) => setSpec({ bar: e.target.value })}>
+                  <option value="">{ti('bars.allBars')}</option>
+                  {bars.bars.map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
+              </Field>
+            )}
+            <SpecOptions o={{ ...f.specScope, extras: specExtras }} set={setSpec} sections={['Cocktails', 'Mocktails']} />
+          </div>
+        )}
+      </Group>
       {general.length > 0 && (
         <Field label={t.includeQuestions} help={t.includeQuestionsHelp}>
           <Chips options={general.map((q) => ({ id: q.id, label: localize(q, lang).text }))} value={f.questionIds} onChange={(v) => setF({ ...f, questionIds: v })} />

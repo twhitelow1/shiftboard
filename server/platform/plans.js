@@ -130,6 +130,7 @@ const NAMESPACE_FEATURE = {
   recipes: 'training', // Recipes (core/recipes.js) come with Menu training
   quizDrafts: 'training', policies: 'training', signoffs: 'training', onboarding: 'training', points: 'training', // Learning (core/learning.js)
   decks: 'training', // flashcard decks (core/decks.js)
+  study: 'training', bars: 'training', // auto decks, spec cards and "Served at" (core/bar-training.js)
   tipPools: 'tips', tipEntries: 'tips', tips: 'tips', myTips: 'tips',
   eightySix: 'eightySix',
   events: 'events',
