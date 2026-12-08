@@ -153,7 +153,8 @@ test('publish with the PDF: attached to the publish email for people with email 
     assert.ok(r.notified >= 4, 'everyone on the schedule and every manager hears in the app');
     await A.settled();
     const mails = A.resend.emails().filter((m) => m.attachments);
-    assert.deepEqual(mails.map((m) => m.to[0]).sort(), ['avery@testbistro.co', 'casey@testbistro.co'], 'Blair didn’t agree to notification emails');
+    // Staff on the schedule and the managers (#50) who agreed to emails; Blair didn't agree to notification emails.
+    assert.deepEqual(mails.map((m) => m.to[0]).sort(), ['avery@testbistro.co', 'casey@testbistro.co', 'owner@testbistro.co'], 'Blair didn’t agree to notification emails');
     for (const m of mails) {
       assert.equal(m.attachments.length, 1);
       assert.match(m.attachments[0].filename, new RegExp(`^schedule-${week}\\.pdf$`));
