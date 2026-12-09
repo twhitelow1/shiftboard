@@ -11,7 +11,7 @@
 // Above the modes: the auto decks (Food, Cocktails, Mocktails, per bar) and the flashcard decks for me (core/decks.js; a deck opens at #/training/study/deck/<id>).
 // Marks are kept per person on the server (training.flashcards.*, core/training.js). Routes: #/training/study[/<mode>].
 // Words are in web/src/i18n/en-flashcards.js and es-flashcards.js.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Empty } from '../ui.jsx';
 import { useT as useI18nT, translateError } from '../i18n/index.js';
 import { dietaryLabel, priceText, reviewDeck } from '../../../core/training.js';
@@ -19,6 +19,7 @@ import { Photo, TIcon, useLang, useT as useTrainingT } from './TrainingShared.js
 import { useMenu } from './TrainingMenu.jsx';
 import { DeckShelf, WhatsInDeck } from './TrainingDecks.jsx';
 import { AutoDeckShelf, BarChips, useBars, useBarChoice, servedAtBar } from './TrainingAuto.jsx';
+import { CardStage } from './CardMode.jsx';
 
 export const STUDY_MODES = ['cards', 'review', 'guest', 'ingredients', 'whatsin', 'allergens'];
 export const FIELDS = ['description', 'selling', 'cues', 'ingredients', 'price', 'allergens', 'dietary', 'photo'];
@@ -123,7 +124,6 @@ export function Deck({ mode, menu, cat, field, setField, progress, onMark, ing, 
   const [seed, setSeed] = useState(0);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
-  const touch = useRef(null);
   const useField = lockField || (mode === 'cards' ? field : mode === 'ingredients' ? 'ingredients' : 'all');
   const lines = (it) => ing?.byItem?.get(it.id)?.lines || [];
   // A random order per shuffle, kept while marks change (a card leaving the review deck doesn't reshuffle it).
@@ -144,14 +144,6 @@ export function Deck({ mode, menu, cat, field, setField, progress, onMark, ing, 
     // In review, "I know it" takes the card out of the deck, so the next one moves into its place.
     if (mode === 'review' && status === 'mastered') setOpen(false); else step(1);
   }
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.target.closest?.('input, select, textarea, button, a')) return;
-      if (e.key === ' ') { e.preventDefault(); setOpen((o) => !o); } else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   const picker = mode === 'cards' && !lockField && (
     <label className="st-picker">
@@ -170,51 +162,37 @@ export function Deck({ mode, menu, cat, field, setField, progress, onMark, ing, 
     if (useField === 'ingredients' && !ing) return <div className="empty">…</div>;
     return <>{toolbar}<div className="card"><Empty icon="star" title={useField === 'photo' ? t('flashcards.noPhotos') : useField === 'ingredients' ? t('flashcards.noIngredients') : t('flashcards.noItems')} /></div></>;
   }
-  if (!card) {
-    return (
-      <>{toolbar}
-        <div className="card card-pad st-done">
-          <Icon name="check" size={28} />
-          <div className="st-done-text">{t('flashcards.deckDone', { count: deck.length || i })}</div>
-          <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
-            <button className="btn primary" onClick={() => { setI(0); setOpen(false); }}>{t('flashcards.startAgain')}</button>
-            <button className="btn" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t('flashcards.shuffle')}</button>
-          </div>
-        </div>
-      </>
-    );
-  }
-  const status = progress?.marks?.[card.id];
+  const doneCard = (
+    <div className="card card-pad st-done">
+      <Icon name="check" size={28} />
+      <div className="st-done-text">{t('flashcards.deckDone', { count: deck.length || i })}</div>
+      <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+        <button className="btn primary" onClick={() => { setI(0); setOpen(false); }}>{t('flashcards.startAgain')}</button>
+        <button className="btn" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t('flashcards.shuffle')}</button>
+      </div>
+    </div>
+  );
+  const status = card && progress?.marks?.[card.id];
+  const shown = card && {
+    key: card.id,
+    top: <>
+      <span className="st-section">{menu.cat(card.category)}</span>
+      {status && <span className={`badge ${status.status === 'mastered' ? 'ok' : 'warn'}`}>{status.status === 'mastered' ? t('flashcards.mastered') : status.from === 'quiz' ? t('flashcards.missedInQuiz') : t('flashcards.needsPractice')}</span>}
+    </>,
+    front: mode === 'guest' ? <>
+      <div className="st-ask">{t('flashcards.guestAsks')}</div>
+      <div className="st-name">{t('flashcards.guestQuestion', { item: card.name })}</div>
+    </> : useField === 'photo' ? <>
+      <Photo id={card.photos[0].id} alt="" className="st-photo" />
+      {!open && <div className="st-ask">{t('flashcards.whichItem')}</div>}
+    </> : <div className="st-name">{card.name}</div>,
+    back: useField === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={useField} ing={ing} />,
+  };
   return (
     <>
       {toolbar}
-      <div className={`st-card ${open ? 'open' : ''}`}
-        onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
-        onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }}>
-        <div className="st-card-top">
-          <span className="st-section">{menu.cat(card.category)}</span>
-          {status && <span className={`badge ${status.status === 'mastered' ? 'ok' : 'warn'}`}>{status.status === 'mastered' ? t('flashcards.mastered') : status.from === 'quiz' ? t('flashcards.missedInQuiz') : t('flashcards.needsPractice')}</span>}
-          <span className="spacer" />
-          <span className="small muted num">{t('flashcards.position', { n: i + 1, total: deck.length })}</span>
-        </div>
-        <div className="st-front">
-          {mode === 'guest' ? <>
-            <div className="st-ask">{t('flashcards.guestAsks')}</div>
-            <div className="st-name">{t('flashcards.guestQuestion', { item: card.name })}</div>
-          </> : useField === 'photo' ? <>
-            <Photo id={card.photos[0].id} alt="" className="st-photo" />
-            {!open && <div className="st-ask">{t('flashcards.whichItem')}</div>}
-          </> : <div className="st-name">{card.name}</div>}
-        </div>
-        {open && <div className="st-back" aria-live="polite">{useField === 'all' ? <FullDetail it={card} menu={menu} /> : <Back it={card} menu={menu} field={useField} ing={ing} />}</div>}
-        <button className={`btn ${open ? '' : 'primary'} st-reveal`} onClick={() => setOpen(!open)} aria-expanded={open}>{open ? t('flashcards.hide') : t('flashcards.reveal')}</button>
-      </div>
-      <div className="st-actions">
-        <button className="btn st-practice" onClick={() => answer('practice')}>{t('flashcards.needPractice')}</button>
-        <button className="btn st-know" onClick={() => answer('mastered')}>{t('flashcards.knowIt')}</button>
-        <button className="btn ghost st-skip" onClick={() => answer(null)}>{t('flashcards.skip')}<Icon name="right" size={14} /></button>
-      </div>
-      <div className="help st-help">{t('flashcards.keysHelp')}</div>
+      <CardStage card={shown} done={doneCard} n={i + 1} total={deck.length} open={open} onFlip={setOpen}
+        onNext={() => step(1)} onPrev={() => step(-1)} onKnow={() => answer('mastered')} onPractice={() => answer('practice')} onSkip={() => answer(null)} />
     </>
   );
 }

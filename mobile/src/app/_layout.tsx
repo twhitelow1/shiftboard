@@ -1,6 +1,7 @@
 // The app's root: language, session and toasts, the theme in the restaurant's colors, and the
 // top-level stack. Signed-out screens live in (auth), signed-in screens in (app).
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef } from 'react';
@@ -17,6 +18,8 @@ import { SessionProvider, useSession } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 installErrorHandlers(); // crashes go to DubLow Digital (src/lib/errors.ts)
+// Upright everywhere; while a deck is open the phone may turn sideways for Card mode (components/training/CardPlayer.tsx).
+if (Platform.OS !== 'web') ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
 
 // A crash anywhere shows "Something went wrong" with Reload and Report this, not a blank screen.
 export { CrashScreen as ErrorBoundary };

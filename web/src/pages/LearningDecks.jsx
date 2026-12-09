@@ -4,7 +4,8 @@
 //                  or of menu items (sections and/or items, the field the back shows); positions, due date, publish
 //   CreateWithAi   the one place for "Create with AI → Quiz | Flashcards | Both": a quiz goes through the AI quiz
 //                  generator (quizDrafts.generate), flashcards through decks.generate; both open as drafts to edit
-// Words: web/src/i18n/en-decks.js (and learning.* for the pickers the quiz generator already had).
+// Words: web/src/i18n/en-decks.js (and learning.* for the pickers the quiz generator already had). A published deck has
+// "Study it as cards" (#/training/study/deck/<id>, with Card mode: pages/CardMode.jsx).
 import React, { useEffect, useState } from 'react';
 import { useApp, Icon, Empty, Modal, Field, useAction } from '../ui.jsx';
 import { useT, stampDay, prettyDate } from '../i18n/index.js';
@@ -185,6 +186,7 @@ export function DeckEditor({ id }) {
           {d.status === 'published' ? <span className="badge ok">{t('decks.published')}</span> : <span className="badge warn">{t('decks.draft')}</span>}
           {d.source === 'ai' && <span className="small muted"><Icon name="sparkle" size={12} /> {t('decks.madeWithAi')} · {t('decks.reviewBefore')}</span>}
           {d.stats?.assigned > 0 && <span className="small muted">{t('decks.stats', d.stats)}</span>}
+          {d.status === 'published' && !isNew && <a className="btn sm ghost" style={{ marginLeft: 'auto' }} href={`#/training/study/deck/${id}`}><Icon name="eye" size={14} />{t('cardMode.studyDeck')}</a>}
         </div>
         <div className="row wrap" style={{ gap: 10 }}>
           <Field label={t('decks.name')}><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={80} /></Field>
