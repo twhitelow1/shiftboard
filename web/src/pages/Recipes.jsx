@@ -64,6 +64,7 @@ function RecipeList() {
           <h2>{t('recipes.title')}</h2>
           <div className="help">{t('recipes.intro')}</div>
         </div>
+        {kind === 'beverage' && <a className="btn sm" href="#/training/study/auto/cocktails"><Icon name="cards" />{t('recipes.flashcards')}</a>}
         {kind === 'beverage' && <a className="btn sm" href="#/recipes/study"><Icon name="book" />{t('recipes.study.open')}</a>}
         {data?.canEdit && (
           <div className="rcp-head-btns">
