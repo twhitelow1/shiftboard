@@ -7,7 +7,9 @@ import { localize, localizeItem, categoryLabel, QUESTION_TYPES } from '../../../
 import { Photo, TIcon, Chips, LangTabs, useT, useLang, fmtDay, pct } from './TrainingShared.jsx';
 import { tx, useT as useI18nT, translateError } from '../i18n/index.js';
 import { SPEC_TYPES } from '../../../core/spec-quiz.js';
-import { AutoQuizzes, TypedAnswer, SpecOptions, useBars, Group } from './TrainingAuto.jsx';
+import { AutoQuizzes, SpecOptions, useBars, Group } from './TrainingAuto.jsx';
+import { TypedField, LinesStepper, LinesReview, DeskLines, Choices, RetryMissed, MissedDeck, usePhone, useQuizFocus, useSuggestionPool } from './QuizPhone.jsx';
+import { missedQuestions, retryableQuestions } from '../../../core/study-phone.js';
 
 export function QuizList() {
   const { call, version, isMgr, jobs, today } = useApp();
@@ -108,6 +110,9 @@ export function QuizTake({ attemptId }) {
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState({}); // "end" mode: answers chosen here, saved as you go
   const [busy, setBusy] = useState(false);
+  const phone = usePhone();
+  const pool = useSuggestionPool(att?.questions, att?.lang);
+  useQuizFocus(!!att && !att.submittedAt);
   useEffect(() => {
     call('quiz.attempt.get', { id: attemptId }).then((a) => {
       setAtt(a);
@@ -118,7 +123,7 @@ export function QuizTake({ attemptId }) {
   }, [attemptId]);
   if (err) return <div className="card"><Empty icon="alert" title={err}><a href="#/training/quizzes">{t.backToQuizzes}</a></Empty></div>;
   if (!att) return <div className="empty">{t.loading}</div>;
-  if (att.submittedAt) return <QuizResult att={att} />;
+  if (att.submittedAt) return <QuizResult att={att} pool={pool} />;
 
   const q = att.questions[i];
   const each = att.feedback === 'each';
@@ -177,33 +182,35 @@ export function QuizTake({ attemptId }) {
       </div>
       <div className="progress tr-progress"><div style={{ width: `${(doneCount / att.total) * 100}%` }} /></div>
 
-      <div className="card tr-q">
-        {q.photo && <Photo attemptId={att.id} qKey={q.key} alt="" className="tr-q-photo" />}
-        <div className="tr-q-prompt">{q.prompt}</div>
-        {q.input ? (
-          <form className="bt-answer" onSubmit={(e) => { e.preventDefault(); checkTyped(); }}>
-            <TypedAnswer q={q} value={each && q.answerId ? q.given : picked[q.key]} onChange={typeIt} disabled={busy || (each && !!q.answerId)} />
-            {each && !q.answerId && <button type="submit" className="btn primary" disabled={busy || !filled(picked[q.key])}><Icon name="check" />{ti('bars.check')}</button>}
-          </form>
-        ) : null}
-        {!q.input && <div className="tr-choices">
-          {q.choices.map((c) => {
-            const mine = (each ? q.answerId : picked[q.key]) === c.id;
-            const state = each && q.answerId ? (c.id === q.correctId ? 'right' : mine ? 'wrong' : 'dim') : mine ? 'picked' : '';
-            return (
-              <button key={c.id} type="button" className={`tr-choice ${state}`} disabled={busy || (each && !!q.answerId)} onClick={() => choose(c.id)} aria-pressed={mine}>
-                <span className="tr-choice-mark">{state === 'right' ? <Icon name="check" size={16} /> : state === 'wrong' ? <Icon name="x" size={16} /> : c.id.toUpperCase()}</span>
-                <span>{c.text}</span>
-              </button>
-            );
-          })}
-        </div>}
-        {each && q.answerId && (
-          <div className={`alert ${q.correct ? 'ok' : 'bad'}`}>
-            <Icon name={q.correct ? 'check' : 'x'} size={16} />
-            <span><b>{q.correct ? t.right : t.notQuite}</b>{!q.correct && <> {q.input ? (q.input === 'lines' ? '' : t.answerWas(q.rightText)) : t.answerWas(q.choices.find((c) => c.id === q.correctId)?.text)}</>}{q.explain ? <> {q.explain}</> : null}</span>
+      <div className="card tr-q qz-two">
+        <div className="qz-ask">
+          {q.photo && <Photo attemptId={att.id} qKey={q.key} alt="" className="tr-q-photo" />}
+          <div className="tr-q-prompt">{q.prompt}</div>
+        </div>
+        <div className="qz-answers">
+          {q.input === 'lines' ? (
+            each && q.answerId ? <LinesReview q={q} results={q.lineResults} given={q.given} />
+              : <form className="bt-answer" onSubmit={(e) => { e.preventDefault(); checkTyped(); }}>
+                {phone ? <LinesStepper key={q.key} q={q} value={picked[q.key]} onChange={typeIt} disabled={busy} pool={pool} onDone={() => (each ? checkTyped() : null)} />
+                  : <DeskLines q={q} value={picked[q.key]} onChange={typeIt} disabled={busy} />}
+                {each && <button type="submit" className="btn primary" disabled={busy || !filled(picked[q.key])}><Icon name="check" />{ti('bars.check')}</button>}
+              </form>
+          ) : q.input ? (
+            <form className="bt-answer" onSubmit={(e) => { e.preventDefault(); checkTyped(); }}>
+              <TypedField key={q.key} kind={q.input === 'amount' ? 'amount' : 'name'} type={q.type} unit={q.unit} value={each && q.answerId ? q.given : picked[q.key]} onChange={typeIt}
+                disabled={busy || (each && !!q.answerId)} pool={pool} />
+              {each && !q.answerId && <button type="submit" className="btn primary" disabled={busy || !filled(picked[q.key])}><Icon name="check" />{ti('bars.check')}</button>}
+            </form>
+          ) : <Choices q={q} picked={each ? q.answerId : picked[q.key]} correctId={q.correctId} reveal={each && !!q.answerId} disabled={busy} onPick={choose} />}
+          <div aria-live="polite">
+            {each && q.answerId && (
+              <div className={`alert ${q.correct ? 'ok' : 'bad'}`}>
+                <Icon name={q.correct ? 'check' : 'x'} size={16} />
+                <span><b>{q.correct ? t.right : t.notQuite}</b>{!q.correct && <> {q.input ? (q.input === 'lines' ? '' : t.answerWas(q.rightText)) : t.answerWas(q.choices.find((c) => c.id === q.correctId)?.text)}</>}{q.explain ? <> {q.explain}</> : null}</span>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       <div className="tr-take-nav">
@@ -218,12 +225,14 @@ export function QuizTake({ attemptId }) {
   );
 }
 
-function QuizResult({ att }) {
+function QuizResult({ att, pool }) {
   const { call, me, people } = useApp();
   const t = useT();
   const lang = useLang();
   const [run, busy] = useAction();
   const ti = useI18nT();
+  const [retry, setRetry] = useState(false);
+  const [cards, setCards] = useState(false);
   const again = async () => {
     // An auto quiz (core/bar-training.js) starts again with the same options.
     const a = att.auto;
@@ -231,18 +240,25 @@ function QuizResult({ att }) {
     if (r) location.hash = `#/training/quiz/${r.id}`;
   };
   const mine = att.userId === me.id;
+  const missed = missedQuestions(att);
+  const canRetry = retryableQuestions(att).length > 0;
+  const studyCards = cards && <MissedDeck att={att} onClose={() => setCards(false)} />;
+  if (retry) return <>{studyCards}<RetryMissed att={att} pool={pool} onBack={() => setRetry(false)} onStudy={() => setCards(true)} /></>;
   return (
     <div className="tr-take">
+      {studyCards}
       <div className="row" style={{ marginBottom: 10 }}><a className="btn sm ghost" href="#/training/quizzes"><Icon name="left" />{t.backToQuizzes}</a></div>
       <div className={`card tr-score ${att.passed ? 'pass' : 'fail'}`}>
         <div className="tr-kicker">{att.title}{!mine && people[att.userId] ? ` · ${people[att.userId].name}` : ''}</div>
         <div className="tr-score-big num">{att.pct}%</div>
         <div>{t.nRight(att.score, att.total)}{att.passingScore != null && <> · {att.passed ? <b>{t.youPassed}</b> : t.needed(att.passingScore)}</>}</div>
         <div className="small" style={{ opacity: 0.8 }}>{fmtDay(att.submittedAt, lang)}</div>
-        {mine && <div className="row wrap" style={{ justifyContent: 'center', gap: 8, marginTop: 8 }}>
+        {mine && <div className="qz-results-actions">
+          {canRetry && <button className="btn primary" onClick={() => { setRetry(true); window.scrollTo(0, 0); }}><Icon name="rotateRight" />{ti('quizPhone.retryMissed')}</button>}
+          {missed.length > 0 && <button className="btn" onClick={() => setCards(true)}><TIcon name="cards" />{ti('quizPhone.studyThese')}</button>}
           <button className="btn" disabled={busy} onClick={again}>{t.tryAgain}</button>
           <a className="btn" href="#/training/menu">{t.studyMenu}</a>
-          {att.score < att.total && <a className="btn primary" href="#/training/study/review">{tx('flashcards.reviewMissed')}</a>}
+          {att.score < att.total && <a className="btn" href="#/training/study/review">{tx('flashcards.reviewMissed')}</a>}
         </div>}
       </div>
       <div className="section-title" style={{ marginTop: 16 }}><h2>{t.review}</h2></div>
@@ -255,7 +271,7 @@ function QuizResult({ att }) {
                 <div className="small faint">{k + 1}.</div>
                 {q.photo && <Photo attemptId={att.id} qKey={q.key} alt="" className="tr-review-photo" />}
                 <div style={{ fontWeight: 600 }}>{q.prompt}</div>
-                {q.input === 'lines' ? <TypedAnswer q={q} value={q.given} onChange={() => {}} disabled /> : q.input ? <>
+                {q.input === 'lines' ? <LinesReview q={q} results={q.lineResults} given={q.given} /> : q.input ? <>
                   {!q.correct && <div className="small tr-wrong-text">{q.given ? ti('bars.yourAnswerWas', { answer: q.given }) : ti('bars.nothingTyped')}</div>}
                   <div className="small tr-right-text">{ti('bars.rightAnswerIs', { answer: q.rightText })}</div>
                 </> : <>

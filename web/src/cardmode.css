@@ -1,0 +1,171 @@
+/* Card mode and phone-friendly quizzes (pages/CardMode.jsx, TrainingQuiz.jsx). Colors come from styles.css tokens, so
+   light and dark both work. */
+.cm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The card in the page: tap anywhere on it to flip. */
+.cm-card { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.cm-card .st-back { user-select: text; -webkit-user-select: text; animation: none; }
+.cm-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cm-face { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.cm-flip { animation: cm-flip .22s ease-out; }
+@keyframes cm-flip { from { transform: perspective(900px) rotateY(75deg); opacity: .3; } }
+.cm-open { margin-right: -6px; }
+.cm-phone-help { display: none; text-align: center; margin-top: 8px; }
+.cm-flash { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 18px; border-radius: 999px; font-weight: 800; font-size: 18px; color: #fff; pointer-events: none; animation: cm-pop .7s ease-out forwards; box-shadow: var(--shadow-lg); white-space: nowrap; z-index: 2; }
+.cm-flash.know { background: var(--ok); }
+.cm-flash.practice { background: var(--warn); }
+@keyframes cm-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; } }
+.cm-anim-next { animation: cm-in-right .2s ease-out; }
+.cm-anim-prev { animation: cm-in-left .2s ease-out; }
+.cm-anim-know { animation: cm-in-up .25s ease-out; }
+.cm-anim-practice { animation: cm-in-down .25s ease-out; }
+@keyframes cm-in-right { from { transform: translateX(40px); opacity: .2; } }
+@keyframes cm-in-left { from { transform: translateX(-40px); opacity: .2; } }
+@keyframes cm-in-up { from { transform: translateY(40px); opacity: .2; } }
+@keyframes cm-in-down { from { transform: translateY(-40px); opacity: .2; } }
+
+/* Phones: one big card, minimal chrome. */
+@media (max-width: 640px) {
+  .tr-study .st-card.cm-card { min-height: 52vh; min-height: 52dvh; }
+  .tr-study .st-card.cm-card .st-name { font-size: 28px; }
+  .tr-study .st-card.cm-card .st-photo { max-height: 28vh; max-height: 28dvh; width: auto; max-width: 100%; }
+  .tr-study .dk-head { padding: 10px 12px; gap: 4px; }
+  .tr-study .dk-head .st-title { font-size: 18px; }
+  .cm-phone-help { display: block; }
+}
+
+/* Card mode: the card alone over the whole screen. */
+html.sb-cardmode, html.sb-cardmode body { overflow: hidden; overscroll-behavior: none; }
+.cm-overlay {
+  position: fixed; inset: 0; z-index: 1000; background: var(--bg); color: var(--text); display: flex; flex-direction: column;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  touch-action: none;
+}
+.cm-corner { position: absolute; top: max(6px, env(safe-area-inset-top)); z-index: 3; display: flex; gap: 6px; align-items: center; }
+.cm-left { left: max(10px, env(safe-area-inset-left)); font-size: 12px; font-weight: 700; color: var(--text-3); background: color-mix(in srgb, var(--surface) 85%, transparent); padding: 3px 8px; border-radius: 999px; }
+.cm-right { right: max(6px, env(safe-area-inset-right)); }
+.cm-mini { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text-2); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.cm-mini:hover { color: var(--text); border-color: var(--border-strong); }
+.cm-stage { flex: 1; min-height: 0; display: flex; padding-top: 36px; }
+.cm-overlay .st-card.cm-card { flex: 1; margin: 0; min-height: 0; border-radius: 20px; padding: 18px 20px; justify-content: center; }
+.cm-overlay .st-card.cm-card { touch-action: none; }
+.cm-overlay .cm-body { overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; font-size: 22px; }
+.cm-overlay .cm-body.cm-scrolls { touch-action: pan-y; }
+.cm-overlay .cm-face { justify-content: center; }
+.cm-overlay .st-front { flex: 0 1 auto; }
+.cm-overlay .st-front:only-child { flex: 1; }
+.cm-overlay .st-name { font-size: 1.4em; }
+.cm-overlay .cm-front-small .st-name { font-size: 1em; }
+.cm-overlay .cm-front-small .st-photo { display: none; }
+.cm-overlay .st-ask { font-size: .8em; }
+.cm-overlay .st-back { font-size: 1em; padding: .6em .8em; }
+.cm-overlay .st-answer { font-size: 1em; }
+.cm-overlay .st-answer-big { font-size: 1.3em; }
+.cm-overlay .st-ings.big { font-size: 1em; }
+.cm-overlay .bt-spec-lines { font-size: 1em; }
+.cm-overlay .bt-spec-row { font-size: .85em; grid-template-columns: auto 1fr; }
+.cm-overlay .st-photo { max-height: 38vh; max-height: 38dvh; width: auto; max-width: 100%; }
+.cm-overlay .st-badges .badge, .cm-overlay .st-back .badge { font-size: .7em; }
+.cm-overlay .cm-done { align-items: center; justify-content: center; text-align: center; gap: 12px; cursor: default; }
+.cm-bar { display: grid; grid-template-columns: 48px 1fr 1fr 1fr 48px; gap: 6px; padding-top: 8px; }
+.cm-btn { min-height: 48px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; padding: 4px 6px; line-height: 1.15; }
+.cm-btn:disabled { opacity: .4; cursor: default; }
+.cm-btn.ok { color: var(--ok); border-color: var(--ok); }
+.cm-btn.warn { color: var(--warn); border-color: var(--warn); }
+.cm-btn.flip { color: var(--brand); border-color: var(--brand); }
+.cm-hint { text-align: center; font-size: 11px; color: var(--text-3); padding-top: 4px; }
+@media (hover: hover) and (pointer: fine) { .cm-hint { display: none; } }
+
+/* Sideways: just the card. The controls shrink to small buttons along the bottom edge. */
+.cm-overlay.sideways .cm-stage { padding-top: 0; }
+.cm-overlay.sideways .st-card.cm-card { padding: 14px 64px 50px; border-radius: 16px; }
+.cm-overlay.sideways .cm-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); grid-template-columns: repeat(5, auto); gap: 6px; padding: 0; opacity: .85; z-index: 3; }
+.cm-overlay.sideways .cm-btn { min-height: 36px; min-width: 44px; border-radius: 999px; font-size: 12px; padding: 2px 10px; }
+.cm-overlay.sideways .cm-btn span { display: none; }
+.cm-overlay.sideways .cm-hint { display: none; }
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  .cm-overlay .cm-stage { padding-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-flip, .cm-anim-next, .cm-anim-prev, .cm-anim-know, .cm-anim-practice { animation: none; }
+  .cm-flash { animation: none; opacity: 1; }
+}
+
+/* ---------------------------------------------------------------- quizzes on a phone */
+html.sb-quizfocus .bottomnav { display: none; }
+@media (max-width: 900px) {
+  html.sb-quizfocus .main { padding-bottom: env(safe-area-inset-bottom); }
+  /* "Next" always at the bottom of the screen, above the home bar */
+  html.sb-quizfocus .tr-take { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  html.sb-quizfocus .tr-take-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--surface); border-top: 1px solid var(--border);
+    padding: 10px max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+}
+.tr-take-nav .btn { min-height: 48px; padding-left: 18px; padding-right: 18px; }
+.tr-take-nav .btn.primary { flex: 0 1 auto; min-width: 140px; justify-content: center; }
+@media (max-width: 640px) {
+  .tr-take-nav .btn.primary { flex: 1; }
+  .tr-choice { min-height: 56px; font-size: 16px; }
+  .tr-q-prompt { font-size: 20px; }
+}
+.qz-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qz-chip { min-height: 44px; min-width: 52px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 800; font-size: 16px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.qz-chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.qz-chip:disabled { opacity: .5; cursor: default; }
+.qz-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.qz-suggest button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px dashed var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
+.qz-suggest button:hover { border-color: var(--brand); }
+.qz-field { display: flex; flex-direction: column; gap: 8px; }
+.qz-field .bt-typed .input { min-height: 52px; font-size: 1.25rem; }
+
+/* Full spec, one line at a time */
+.qz-step { display: flex; flex-direction: column; gap: 10px; }
+.qz-step-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); font-weight: 700; }
+.qz-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+.qz-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); font-size: 11px; font-weight: 800; color: var(--text-3); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.qz-dot.filled { border-color: var(--brand); color: var(--brand); }
+.qz-dot.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.qz-dot.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.qz-dot.bad { background: var(--bad); border-color: var(--bad); color: #fff; }
+.qz-line-big { border: 2px solid var(--brand); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--brand-soft); }
+.qz-line-text { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.qz-blank { display: inline-block; min-width: 64px; border-bottom: 3px solid var(--brand); color: var(--brand); text-align: center; }
+.qz-context { margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+.qz-context li.cur { color: var(--text); }
+.qz-context .qz-line-text { font-size: 14px; font-weight: 600; gap: 4px; }
+.qz-context li.cur .qz-line-text { font-weight: 800; }
+.qz-context .qz-blank { min-width: 28px; border-bottom-width: 2px; }
+.qz-ask, .qz-answers { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.qz-step-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qz-step-nav .btn { min-height: 48px; justify-content: center; }
+.qz-review { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.qz-review li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.qz-review li.ok { border-color: var(--ok); background: var(--ok-soft); }
+.qz-review li.bad { border-color: var(--bad); background: var(--bad-soft); }
+.qz-review .qz-mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.qz-review li.ok .qz-mark { background: var(--ok); }
+.qz-review li.bad .qz-mark { background: var(--bad); }
+.qz-review li.plain .qz-mark { background: var(--surface-3); color: var(--text-3); }
+
+/* Results */
+.qz-results-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.qz-results-actions .btn { min-height: 48px; }
+
+/* A quiz held sideways on a phone: the question on the left, the answers on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .tr-take { max-width: none; }
+  .tr-q.qz-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+  .tr-q.qz-two > .qz-ask { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; }
+  .tr-q.qz-two .tr-q-photo { width: 100%; margin: 0; border-radius: 10px; max-height: 40vh; max-height: 40dvh; }
+  .tr-q.qz-two > .qz-answers { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tr-q.qz-two .tr-choice { min-height: 48px; }
+  .tr-take-head { margin-bottom: 4px; }
+}
+
+/* Recipe study (pages/RecipeStudy.jsx): bigger blanks and the quick-pour chips for the one being filled */
+.rcp-blank { min-height: 44px; font-size: 1.05rem; }
+.rcp-blank.rcp-target { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.rcp-chips { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.cm-overlay:focus { outline: none; }

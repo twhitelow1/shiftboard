@@ -3,6 +3,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Empty } from '../ui.jsx';
 import { useT, translateError } from '../i18n/index.js';
+import { AmountChips } from './QuizPhone.jsx';
+import { normalizeAmount } from '../../../core/study-phone.js';
+import '../cardmode.css';
 
 const unitLabel = (t, u) => (u ? (t(`recipes.units.${u}`) === `recipes.units.${u}` ? u : t(`recipes.units.${u}`)) : '');
 
@@ -61,6 +64,10 @@ function Drill({ d, need, onBack, onNext }) {
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [state, setState] = useState(d);
+  // The quick-pour chips fill the blank last tapped into (or the first empty one).
+  const blanks = d.ingredients.filter((i) => i.blank);
+  const [focus, setFocus] = useState(null);
+  const target = blanks.find((i) => i.id === focus) || blanks.find((i) => !answers[i.id]) || blanks[0];
   const byId = Object.fromEntries((result?.results || []).map((r) => [r.id, r]));
   const check = async (e) => {
     e.preventDefault();
@@ -90,8 +97,9 @@ function Drill({ d, need, onBack, onNext }) {
               <li key={i.id}>
                 <span className="rcp-amt">
                   {i.blank ? (
-                    <input className="input" style={{ width: '5.5em' }} inputMode="decimal" autoComplete="off" aria-label={i.name} disabled={!!result}
-                      value={answers[i.id] || ''} onChange={(e) => setAnswers((a) => ({ ...a, [i.id]: e.target.value }))} />
+                    <input className={`input rcp-blank ${target?.id === i.id && !result ? 'rcp-target' : ''}`} style={{ width: '5.5em' }} inputMode="decimal" autoComplete="off" aria-label={i.name} disabled={!!result}
+                      value={answers[i.id] || ''} onFocus={() => setFocus(i.id)} onBlur={(e) => { const v = normalizeAmount(e.target.value); if (v !== e.target.value) setAnswers((a) => ({ ...a, [i.id]: v })); }}
+                      onChange={(e) => setAnswers((a) => ({ ...a, [i.id]: e.target.value }))} />
                   ) : i.amount}
                   {' '}{unitLabel(t, i.unit)}
                 </span>
@@ -103,6 +111,16 @@ function Drill({ d, need, onBack, onNext }) {
             );
           })}
         </ul>
+        {!result && target && (
+          <div className="rcp-chips">
+            <div className="small muted">{target.name}</div>
+            <AmountChips value={answers[target.id] || ''} onPick={(c) => {
+              setAnswers((a) => ({ ...a, [target.id]: c }));
+              const next = blanks.find((x) => x.id !== target.id && !answers[x.id]); // then on to the next empty blank
+              if (next) setFocus(next.id);
+            }} />
+          </div>
+        )}
         {d.method.length > 0 && (<><h3>{t('recipes.method')}</h3><ol className="rcp-steps">{d.method.map((s, n) => <li key={n}>{s}</li>)}</ol></>)}
         <dl className="rcp-facts">
           {d.glass && <><dt>{t('recipes.glass')}</dt><dd>{d.glass}</dd></>}
