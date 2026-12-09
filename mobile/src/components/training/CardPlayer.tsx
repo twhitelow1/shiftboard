@@ -5,7 +5,7 @@
 // I know it, down = Need practice, and buttons for each gesture along the bottom. Turning the phone sideways opens it by
 // itself: the app is portrait-only except while a deck is open (expo-screen-orientation). Swipes: src/lib/cardGestures.ts.
 // Also the shelf of decks for Study (decks.list).
-import * as ScreenOrientation from 'expo-screen-orientation';
+import { lockPortrait, unlockRotation } from '../../lib/orientation';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
@@ -29,8 +29,8 @@ function shuffleKey(id: string, seed: number) {
 function useLandscapeHere() {
   useEffect(() => {
     if (Platform.OS === 'web') return undefined;
-    ScreenOrientation.unlockAsync().catch(() => {});
-    return () => { ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); };
+    unlockRotation();
+    return () => { lockPortrait(); };
   }, []);
 }
 
