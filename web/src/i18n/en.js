@@ -34,6 +34,7 @@ import learning, { roles as learningRoles } from './en-learning.js'; // Learning
 import flashcards from './en-flashcards.js'; // Menu training → Study: flashcards, review, guest practice, allergens
 import decks from './en-decks.js'; // drinks in Menu training, the ingredient decks, flashcard decks and Create with AI
 import bartraining, { smartImport as barImport } from './en-bartraining.js'; // bar training: Served at, auto decks, spec cards, auto quizzes
+import cardmode from './en-cardmode.js'; // studying on a phone: Card mode, phone-friendly quizzes
 const catalog = {
   lang: {
     change: 'Change language',
@@ -2361,6 +2362,7 @@ const catalog = {
   ...flashcards,
   ...decks,
   ...bartraining,
+  ...cardmode,
 };
 Object.assign(catalog.integrations, reviewIntegrations); // Settings → Integrations: the Google and Yelp cards
 Object.assign(catalog.roles, feedbackRoles); // Settings → Roles & features: the Feedback box's two rows

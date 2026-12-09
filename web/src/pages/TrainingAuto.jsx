@@ -6,6 +6,7 @@
 //   AutoDeckStudy    one auto deck (#/training/study/auto/<id>): spec cards for drinks (study.mark), the menu's own cards
 //                    for food (training.flashcards.mark), "Spec cards | Menu cards" for drinks
 //   SpecCard         a drink's spec in bar order: "1.5 oz Gin", the method, Glass, Garnish
+//   (the card itself, with Card mode, swipes and keys, is pages/CardMode.jsx; typing answers is pages/QuizPhone.jsx)
 //   AutoQuizzes      Menu training → Quizzes: the auto quizzes, with the options for recipe fill-in-the-blank
 //                    (Quantities | Ingredients | Mixed, how to answer, glass / garnish / method) remembered on this device
 // Words: web/src/i18n/en-bartraining.js and es-bartraining.js.
@@ -17,6 +18,7 @@ import { specLineText } from '../../../core/spec-quiz.js';
 import { Photo, TIcon, Chips } from './TrainingShared.jsx';
 import { useMenu } from './TrainingMenu.jsx';
 import { Deck } from './TrainingStudy.jsx';
+import { CardStage } from './CardMode.jsx';
 import '../bartraining.css';
 
 const remember = (k, v) => { try { localStorage.setItem(`sb_bar_${k}`, typeof v === 'string' ? v : JSON.stringify(v)); } catch { /* private window */ } };
@@ -185,14 +187,6 @@ function SpecPlayer({ cards, onMark }) {
   const card = deck[i];
   const step = (dx) => { setOpen(false); setI((x) => Math.max(0, Math.min(deck.length, x + dx))); };
   const answer = (status) => { if (!card) return; if (status) onMark(card.key, status); if (only && status === 'mastered') setOpen(false); else step(1); };
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.target.closest?.('input, select, textarea, button, a')) return;
-      if (e.key === ' ') { e.preventDefault(); setOpen((o) => !o); } else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
   const toolbar = (
     <div className="st-tools">
       <label className="check small"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />{t('decks.practiceOnly')}</label>
@@ -200,47 +194,38 @@ function SpecPlayer({ cards, onMark }) {
     </div>
   );
   if (!deck.length && i === 0) return <>{toolbar}<div className="card"><Empty icon="check" title={only ? t('decks.noPractice') : t('bars.noCards')} /></div></>;
-  if (!card) {
-    return (
-      <>{toolbar}
-        <div className="card card-pad st-done">
-          <Icon name="check" size={28} />
-          <div className="st-done-text">{cards.every((c) => c.status === 'mastered') ? t('decks.allKnown') : t('decks.deckDone', { count: deck.length || i })}</div>
-          <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
-            <button className="btn primary" onClick={() => { setI(0); setOpen(false); }}>{t('flashcards.startAgain')}</button>
-            <button className="btn" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t('flashcards.shuffle')}</button>
-          </div>
-        </div>
-      </>
-    );
-  }
+  const doneCard = (
+    <div className="card card-pad st-done">
+      <Icon name="check" size={28} />
+      <div className="st-done-text">{cards.every((c) => c.status === 'mastered') ? t('decks.allKnown') : t('decks.deckDone', { count: deck.length || i })}</div>
+      <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+        <button className="btn primary" onClick={() => { setI(0); setOpen(false); }}>{t('flashcards.startAgain')}</button>
+        <button className="btn" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t('flashcards.shuffle')}</button>
+      </div>
+    </div>
+  );
+  const shown = card && {
+    key: card.key,
+    top: <>
+      <span className="st-section">{sectionName(t, card.section)}</span>
+      {card.status && <span className={`badge ${card.status === 'mastered' ? 'ok' : 'warn'}`}>{card.status === 'mastered' ? t('flashcards.mastered') : t('flashcards.needsPractice')}</span>}
+    </>,
+    front: <>
+      {card.photoId && !open && <Photo id={card.photoId} alt="" className="st-photo bt-photo" />}
+      <div className="st-name">{card.name}</div>
+      <BarBadges list={card.servedAt} />
+    </>,
+    back: <SpecCard spec={card.spec} />,
+  };
   return (
     <>
       {toolbar}
-      <div className={`st-card bt-card ${open ? 'open' : ''}`}>
-        <div className="st-card-top">
-          <span className="st-section">{t(`recipes.sections.${card.section}`) === `recipes.sections.${card.section}` ? card.section : t(`recipes.sections.${card.section}`)}</span>
-          {card.status && <span className={`badge ${card.status === 'mastered' ? 'ok' : 'warn'}`}>{card.status === 'mastered' ? t('flashcards.mastered') : t('flashcards.needsPractice')}</span>}
-          <span className="spacer" />
-          <span className="small muted num">{t('flashcards.position', { n: i + 1, total: deck.length })}</span>
-        </div>
-        <div className="st-front">
-          {card.photoId && !open && <Photo id={card.photoId} alt="" className="st-photo bt-photo" />}
-          <div className="st-name">{card.name}</div>
-          <BarBadges list={card.servedAt} />
-        </div>
-        {open && <div className="st-back" aria-live="polite"><SpecCard spec={card.spec} /></div>}
-        <button className={`btn ${open ? '' : 'primary'} st-reveal`} onClick={() => setOpen(!open)} aria-expanded={open}>{open ? t('flashcards.hide') : t('flashcards.reveal')}</button>
-      </div>
-      <div className="st-actions">
-        <button className="btn st-practice" onClick={() => answer('practice')}>{t('flashcards.needPractice')}</button>
-        <button className="btn st-know" onClick={() => answer('mastered')}>{t('flashcards.knowIt')}</button>
-        <button className="btn ghost st-skip" onClick={() => answer(null)}>{t('flashcards.skip')}<Icon name="right" size={14} /></button>
-      </div>
-      <div className="help st-help">{t('flashcards.keysHelp')}</div>
+      <CardStage card={shown} done={doneCard} n={i + 1} total={deck.length} open={open} onFlip={setOpen}
+        onNext={() => step(1)} onPrev={() => step(-1)} onKnow={() => answer('mastered')} onPractice={() => answer('practice')} onSkip={() => answer(null)} />
     </>
   );
 }
+const sectionName = (t, s) => (t(`recipes.sections.${s}`) === `recipes.sections.${s}` ? s : t(`recipes.sections.${s}`));
 
 // ---------------------------------------------------------------- auto quizzes
 
@@ -343,45 +328,6 @@ export function AutoQuizzes({ onPublish }) {
           <SpecOptions o={o} set={set} sections={['Cocktails', 'Mocktails']} />
         </Modal>
       )}
-    </div>
-  );
-}
-
-/** A typed answer while taking a quiz: an amount (with its unit), a name, or every line of a drink. */
-export function TypedAnswer({ q, value, onChange, disabled }) {
-  const t = useT();
-  if (q.input === 'lines') {
-    const v = value && typeof value === 'object' ? value : {};
-    return (
-      <div className="bt-lines">
-        {q.lines.map((l) => {
-          const res = q.lineResults?.find((x) => x.id === l.id);
-          const amountBlank = l.blank && l.field !== 'name';
-          const nameBlank = l.blank && l.field === 'name';
-          const input = (
-            <input className={`input sm ${amountBlank ? 'bt-amt' : 'bt-name'} ${res ? (res.correct ? 'ok' : 'bad') : ''}`} value={res ? res.given : v[l.id] || ''} disabled={disabled || !!res}
-              inputMode={amountBlank ? 'decimal' : 'text'} aria-label={amountBlank ? `${t('bars.typeAmount')}: ${l.name}` : t('bars.typeAnswer')}
-              onChange={(e) => onChange({ ...v, [l.id]: e.target.value })} />
-          );
-          return (
-            <div key={l.id} className="bt-line">
-              {amountBlank ? input : <span className="bt-amt-text">{l.amount}</span>}
-              <span className="bt-unit">{l.unit}</span>
-              {nameBlank ? input : <span className="bt-line-name">{l.name}{l.note ? `, ${l.note}` : ''}</span>}
-              {res && !res.correct && <span className="small tr-wrong-text">{t('bars.lineWrong', { answer: res.right })}</span>}
-              {res?.correct && <Icon name="check" size={14} style={{ color: 'var(--ok)' }} />}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-  return (
-    <div className="row bt-typed">
-      <input className="input" autoFocus value={value || ''} disabled={disabled} inputMode={q.input === 'amount' ? 'decimal' : 'text'} autoComplete="off" autoCapitalize="off"
-        aria-label={q.input === 'amount' ? t('bars.typeAmount') : t('bars.typeAnswer')} placeholder={q.input === 'amount' ? '1 1/2' : t('bars.typeAnswer')}
-        onChange={(e) => onChange(e.target.value)} />
-      {q.input === 'amount' && q.unit && <span className="bt-unit">{q.unit}</span>}
     </div>
   );
 }

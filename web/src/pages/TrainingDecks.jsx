@@ -5,12 +5,13 @@
 //   WhatsInDeck   front: an ingredient (or two); back: the items that have it. Marks kept per person (deckId 'ingredients')
 // "Need practice" / "I know it ✓" / "Skip" like the menu's flashcards; "Only cards I need to practice" is the review.
 // Words: web/src/i18n/en-decks.js, en-flashcards.js (and es-*).
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Empty } from '../ui.jsx';
 import { useT, translateError, prettyDate } from '../i18n/index.js';
 import { Photo, TIcon, useLang } from './TrainingShared.jsx';
 import { useMenu } from './TrainingMenu.jsx';
 import { Deck, useIngredients } from './TrainingStudy.jsx';
+import { CardStage } from './CardMode.jsx';
 
 const pickLang = (lang, en, es) => (lang === 'es' && es && String(es).trim() ? es : en);
 
@@ -95,7 +96,6 @@ function Player({ cards, onMark, extra = null }) {
   const [seed, setSeed] = useState(0);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
-  const touch = useRef(null);
   const order = useMemo(() => new Map(cards.map((c, k) => [c.key, seed ? Math.random() : k])), [cards.length, seed]); // eslint-disable-line react-hooks/exhaustive-deps
   // The review: only cards marked "Need practice"; "I know it" takes one out and the next moves into its place.
   const deck = useMemo(() => cards.filter((c) => !only || c.status === 'practice').sort((a, b) => order.get(a.key) - order.get(b.key)), [cards, only, order]);
@@ -107,14 +107,6 @@ function Player({ cards, onMark, extra = null }) {
     if (status) onMark(card.key, status);
     if (only && status === 'mastered') setOpen(false); else step(1);
   };
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.target.closest?.('input, select, textarea, button, a')) return;
-      if (e.key === ' ') { e.preventDefault(); setOpen((o) => !o); } else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
   const toolbar = (
     <div className="st-tools">
       <label className="check small"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />{t('decks.practiceOnly')}</label>
@@ -123,41 +115,26 @@ function Player({ cards, onMark, extra = null }) {
     </div>
   );
   if (!deck.length && i === 0) return <>{toolbar}<div className="card"><Empty icon="check" title={only ? t('decks.noPractice') : t('flashcards.noItems')} /></div></>;
-  if (!card) {
-    return (
-      <>{toolbar}
-        <div className="card card-pad st-done">
-          <Icon name="check" size={28} />
-          <div className="st-done-text">{cards.every((c) => c.status === 'mastered') ? t('decks.allKnown') : t('decks.deckDone', { count: deck.length || i })}</div>
-          <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
-            <button className="btn primary" onClick={() => { setI(0); setOpen(false); }}>{t('flashcards.startAgain')}</button>
-            <button className="btn" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t('flashcards.shuffle')}</button>
-          </div>
-        </div>
-      </>
-    );
-  }
+  const doneCard = (
+    <div className="card card-pad st-done">
+      <Icon name="check" size={28} />
+      <div className="st-done-text">{cards.every((c) => c.status === 'mastered') ? t('decks.allKnown') : t('decks.deckDone', { count: deck.length || i })}</div>
+      <div className="row wrap" style={{ gap: 8, justifyContent: 'center' }}>
+        <button className="btn primary" onClick={() => { setI(0); setOpen(false); }}>{t('flashcards.startAgain')}</button>
+        <button className="btn" onClick={() => setSeed((s) => s + 1)}><TIcon name="shuffle" />{t('flashcards.shuffle')}</button>
+      </div>
+    </div>
+  );
+  const shown = card && {
+    key: card.key,
+    top: card.status && <span className={`badge ${card.status === 'mastered' ? 'ok' : 'warn'}`}>{card.status === 'mastered' ? t('flashcards.mastered') : t('flashcards.needsPractice')}</span>,
+    front: card.front, back: card.back,
+  };
   return (
     <>
       {toolbar}
-      <div className={`st-card ${open ? 'open' : ''}`}
-        onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
-        onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }}>
-        <div className="st-card-top">
-          {card.status && <span className={`badge ${card.status === 'mastered' ? 'ok' : 'warn'}`}>{card.status === 'mastered' ? t('flashcards.mastered') : t('flashcards.needsPractice')}</span>}
-          <span className="spacer" />
-          <span className="small muted num">{t('flashcards.position', { n: i + 1, total: deck.length })}</span>
-        </div>
-        <div className="st-front">{card.front}</div>
-        {open && <div className="st-back" aria-live="polite">{card.back}</div>}
-        <button className={`btn ${open ? '' : 'primary'} st-reveal`} onClick={() => setOpen(!open)} aria-expanded={open}>{open ? t('flashcards.hide') : t('flashcards.reveal')}</button>
-      </div>
-      <div className="st-actions">
-        <button className="btn st-practice" onClick={() => answer('practice')}>{t('flashcards.needPractice')}</button>
-        <button className="btn st-know" onClick={() => answer('mastered')}>{t('flashcards.knowIt')}</button>
-        <button className="btn ghost st-skip" onClick={() => answer(null)}>{t('flashcards.skip')}<Icon name="right" size={14} /></button>
-      </div>
-      <div className="help st-help">{t('flashcards.keysHelp')}</div>
+      <CardStage card={shown} done={doneCard} n={i + 1} total={deck.length} open={open} onFlip={setOpen}
+        onNext={() => step(1)} onPrev={() => step(-1)} onKnow={() => answer('mastered')} onPractice={() => answer('practice')} onSkip={() => answer(null)} />
     </>
   );
 }

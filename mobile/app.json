@@ -3,7 +3,7 @@
     "slug": "shiftboard",
     "owner": "dublow-digital",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -51,6 +51,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
       [
         "expo-image-picker",
         {
