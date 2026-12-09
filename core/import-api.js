@@ -95,7 +95,11 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
       const colors = target === 'availability' && r?.colors && typeof r.colors === 'object' ? Object.fromEntries(Object.entries(r.colors).filter(([k, v]) => DAY_FIELDS.includes(k) && COLOR_FAMILIES.includes(v))) : null;
       const section = target === 'availability' && typeof r?.section === 'string' ? r.section.slice(0, 60) : null;
       const house = target === 'availability' ? cleanHouse(r?.house) : null; // the house schedule workbook (core/house-grid.js)
-      return { row, values, present: [...new Set([...present, ...Object.keys(values)])], ...(id ? { id } : {}), ...(colors ? { colors } : {}), ...(section ? { section } : {}), ...(house ? { house } : {}) };
+      // A recipe sheet: handwriting by the drink's name, and the fields the AI wasn't sure it read right (flagged to check).
+      const handwritten = target === 'recipes' && typeof r?.handwritten === 'string' && r.handwritten.trim() ? r.handwritten.trim().slice(0, 60) : null;
+      const unsure = target === 'recipes' && Array.isArray(r?.unsure) ? r.unsure.filter((k) => keys.has(k)).slice(0, 8) : null;
+      return { row, values, present: [...new Set([...present, ...Object.keys(values)])], ...(id ? { id } : {}), ...(colors ? { colors } : {}), ...(section ? { section } : {}), ...(house ? { house } : {}),
+        ...(handwritten ? { handwritten } : {}), ...(unsure?.length ? { unsure } : {}) };
     });
   }
   /** A house-workbook record's part, checked (core/house-grid.js houseRecords). */
@@ -1062,7 +1066,7 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
     return /oz|dash|barspoon/.test(ings) || /cocktail|coctel|syrup|jarabe|drink|bebida/i.test(section) ? 'beverage' : 'food';
   };
   /** A record's values → the recipe's fields as text (ingredients one canonical line each), with the row's flags. */
-  function normalizeRecipe(values = {}) {
+  function normalizeRecipe(values = {}, rec = null) {
     const lines = String(values.ingredients || '').split(/\r?\n|;\s*/).map((l) => l.trim()).filter(Boolean);
     const parsed = lines.map(parseIngredientLine).filter(Boolean);
     const ings = parsed.map(ingredientLine).join('\n');
@@ -1079,14 +1083,24 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
       if (p.flags.includes('noAmount')) issues.push({ code: 'recipeNoAmount', params: { name: p.name } });
     }
     if (!parsed.length) issues.push({ code: 'recipeNoIngredients' });
+    // Handwriting next to the drink's name on a printed sheet (kept in the notes): someone should check it.
+    if (rec?.handwritten) issues.push({ code: 'recipeHandwritten', params: { name: data.name, text: clean(rec.handwritten).slice(0, 60) } });
+    for (const f of Array.isArray(rec?.unsure) ? rec.unsure : []) if (typeof f === 'string') issues.push({ code: 'recipeUnsure', params: { name: data.name, field: f.slice(0, 30) } });
     return { data, issues, parsed };
   }
+  /** A row's own choices (options.rows, by the record's row number): { servedAt?, section? }. */
+  const rowOpt = (args, rec) => { const o = args?.options?.rows; return o && typeof o === 'object' && rec?.row != null ? o[rec.row] || null : null; };
   function recipePreview(actor, args) {
     const all = recipeList();
     const inFile = new Set();
     for (const r of Array.isArray(args.records) ? args.records : []) if (r?.values?.name) inFile.add(recipeKey(r.values.name));
     const prev = previewWith('recipes', actor, args, {
-      normalize: (values) => { const n = normalizeRecipe(values); return { data: n.data, issues: n.issues }; },
+      normalize: (values, rec) => {
+        // The whole sheet's section (Cocktails, Mocktails…), or the one picked for this row.
+        const section = clean(rowOpt(args, rec)?.section || args.options?.section || '');
+        const n = normalizeRecipe(section ? { ...values, section } : values, rec);
+        return { data: n.data, issues: n.issues };
+      },
       all: () => all,
       get: (id) => store.get('recipes', id),
       linkKey: (d) => recipeKey(d.name),
@@ -1112,7 +1126,7 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
             const p = parseIngredientLine(l) || { name: l, flags: [] };
             const k = recipeKey(p.name);
             const sub = all.find((x) => recipeKey(x.name) === k && x.id !== r?.id);
-            return { amount: p.amount || '', unit: p.unit || '', name: p.name, note: p.note || '', flags: p.flags || [], ...(sub ? { links: sub.name } : inFile.has(k) && k !== row.linkKey ? { links: p.name } : {}) };
+            return { amount: p.amount || '', unit: p.unit || '', name: p.name, note: p.note || '', flags: p.flags || [], ...(p.batch ? { batch: true } : {}), ...(sub ? { links: sub.name } : inFile.has(k) && k !== row.linkKey ? { links: p.name } : {}) };
           }),
         };
         if (!r) { row.plan = { doc: data }; return; }
@@ -1135,7 +1149,7 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
     const ings = has('ingredients') ? String(p.ingredients).split('\n').filter(Boolean).map((l) => {
       const x = parseIngredientLine(l);
       const old = (base.ingredients || []).find((o) => recipeKey(o.name) === recipeKey(x?.name)); // keep its links and "in batch" tick
-      return x && { ...(old ? { id: old.id, recipeId: old.recipeId, productId: old.productId, batch: old.batch } : {}), amount: x.amount, unit: x.unit, name: x.name, note: x.note };
+      return x && { ...(old ? { id: old.id, recipeId: old.recipeId, productId: old.productId, batch: old.batch } : {}), amount: x.amount, unit: x.unit, name: x.name, note: x.note, ...(x.batch ? { batch: true } : {}) };
     }).filter(Boolean) : base.ingredients || [];
     const kind = has('kind') && RECIPE_KINDS.includes(p.kind) ? p.kind : base.kind || 'beverage';
     return {
@@ -1155,6 +1169,15 @@ export function importApi({ store, api, fail, needMgr, now, settings = () => ({}
     });
     // Sub-recipes: an ingredient named like a recipe (one from this file or one already saved) links to it.
     if (recipes?.linkByName) recipes.linkByName([...result.ids.map((x) => x.id), ...preview.rows.filter((r) => r.status === 'unchanged' && r.match).map((r) => r.match.id)]);
+    // "Served at": the bar the sheet belongs to (options.servedAt), or a row's own (options.rows), on every recipe imported
+    // or matched (core/bar-training.js keeps its menu item in step). Nothing picked leaves the bars as they are.
+    const byKey = new Map(preview.rows.map((r) => [r.key, r]));
+    const done = [...result.ids.map((x) => ({ id: x.id, row: byKey.get(x.key) })), ...preview.rows.filter((r) => r.status === 'unchanged' && r.match && !(args.exclude || []).includes(r.key)).map((r) => ({ id: r.match.id, row: r }))];
+    for (const { id, row } of done) {
+      const own = row && args.options?.rows?.[row.rows?.[0]]?.servedAt;
+      const rooms = Array.isArray(own) ? own : Array.isArray(args.options?.servedAt) ? args.options.servedAt : null;
+      if (rooms && rooms.length && api['bars.assign']) api['bars.assign'](actor, { recipeIds: [id], rooms, mode: 'set' });
+    }
     const out = { ...result, counts: preview.counts };
     audit(actor, 'recipes', out, args);
     return out;

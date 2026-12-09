@@ -6,7 +6,7 @@
 // The "shiftboard." prefix is internal and stays the same if the app is renamed, so nobody gets signed out.
 import * as SecureStore from 'expo-secure-store';
 
-export type StoreKey = 'server' | 'token' | 'pushToken' | 'language' | 'accounts' | `token.${string}` | `daySort.${string}` | `feedback.${string}`;
+export type StoreKey = 'server' | 'token' | 'pushToken' | 'language' | 'accounts' | `token.${string}` | `daySort.${string}` | `feedback.${string}` | `bar.${string}`;
 
 // SecureStore keys may only hold letters, digits, ".", "-" and "_".
 const name = (k: StoreKey) => `shiftboard.${k}`.replace(/[^A-Za-z0-9._-]/g, '_');

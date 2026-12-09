@@ -7,7 +7,8 @@
 //   Ingredients     front: the name; back: its ingredients (its linked recipe's, else key ingredients: decks.ingredients).
 //   What's in it?   front: an ingredient (or two); back: the items that have it (marks per person: decks.mark).
 //   Allergens       every item's allergens and dietary notes, searchable.
-// Above the modes: the flashcard decks for me (decks.list; one opens at /deck/[id]).
+// At the top: the bar chips (All bars, each bar), which filter every mode and the auto decks (study.auto: Food, Cocktails,
+// Mocktails, per bar; one opens at /auto/[id]). Above the modes: the flashcard decks for me (decks.list; one opens at /deck/[id]).
 // 86'd items are left out of the decks. Open with ?mode=review|guest|ingredients|whatsin|allergens.
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
@@ -17,13 +18,14 @@ import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { TrainingPhoto } from '@/components/TrainingPhoto';
 import { CardPlayer, DeckShelf, Lines } from '@/components/training/CardPlayer';
+import { AutoDeckShelf, BarChips, useBarChoice } from '@/components/training/BarTraining';
 import { useMenu, type MenuView } from '@/components/training/useMenu';
 import { Badge, Button, Card, Chips, Empty, Loading, Row, Tabs, Txt, useColors, useToast } from '@/components/ui';
 import { useI18n, type MsgKey } from '@/i18n';
 import { useErrorText, useRpc } from '@/lib/hooks';
 import { useApp } from '@/lib/session';
 import { money, norm, reviewDeck } from '@/lib/training';
-import type { CardStatus, DeckList, FlashProgress, IngredientDecks } from '@/lib/types';
+import type { AutoDeckList, BarsInfo, CardStatus, DeckList, FlashProgress, IngredientDecks } from '@/lib/types';
 
 type Mode = 'cards' | 'review' | 'guest' | 'ingredients' | 'whatsin' | 'allergens';
 type Field = 'description' | 'selling' | 'cues' | 'ingredients' | 'price' | 'allergens' | 'dietary' | 'photo';
@@ -51,7 +53,18 @@ export default function Study() {
   const errorText = useErrorText();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<Mode>(MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'cards');
-  const { view: menu } = useMenu();
+  const { view: allMenu } = useMenu();
+  const bars = useRpc<BarsInfo>('bars.get');
+  const [bar, setBar] = useBarChoice();
+  const barOk = !bar || !!bars.data?.bars.includes(bar);
+  const shownBar = barOk ? bar : '';
+  const auto = useRpc<AutoDeckList>('study.auto', { bar: shownBar }, [shownBar]);
+  // The bar filter: items served at that bar (nothing listed: every bar).
+  const menu = useMemo(() => {
+    if (!allMenu || !shownBar || !bars.data) return allMenu;
+    const at = (id: string) => { const l = bars.data!.items[id] || []; return !l.length || l.includes(shownBar); };
+    return { ...allMenu, items: allMenu.items.filter((it) => at(it.id)) };
+  }, [allMenu, shownBar, bars.data]);
   const got = useRpc<FlashProgress>('training.flashcards.get');
   const ingGot = useRpc<IngredientDecks>('decks.ingredients');
   const [ingMine, setIng] = useState<IngredientDecks | null>(null);
@@ -86,6 +99,8 @@ export default function Study() {
   if (!menu) return <Screen title={t('study.title')} back bottomInset><Loading /></Screen>;
   return (
     <Screen title={t('study.title')} back bottomInset>
+      <BarChips bars={bars.data?.bars || []} bar={shownBar} onPick={setBar} />
+      <AutoDeckShelf list={auto.data} />
       <DeckShelf list={decks.data} />
       {mode !== 'allergens' && mode !== 'whatsin' && progress ? <ProgressCard p={progress} onReset={reset} /> : null}
       <Tabs value={mode} onChange={setMode} tabs={MODES.map((m) => ({ value: m, label: t(MODE_LABEL[m]), count: m === 'review' ? progress?.practice.length : undefined }))} />
@@ -95,8 +110,8 @@ export default function Study() {
         ))}
       </ScrollView>
       {mode === 'allergens' ? <AllergenList menu={menu} cat={cat} />
-        : mode === 'whatsin' ? <WhatsIn key={cat} ing={ing} menu={menu} cat={cat} onMark={markWhatsIn} />
-          : <Deck key={`${mode}|${cat}|${field}`} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} ing={ing} />}
+        : mode === 'whatsin' ? <WhatsIn key={`${cat}|${shownBar}`} ing={ing} menu={menu} cat={cat} onMark={markWhatsIn} />
+          : <Deck key={`${mode}|${cat}|${field}|${shownBar}`} mode={mode} menu={menu} cat={cat} field={field} setField={setField} progress={progress} onMark={mark} ing={ing} />}
       <Txt v="tiny" tone="faint" style={{ textAlign: 'center', marginTop: 8 }}>{t('study.disclaimer')}</Txt>
     </Screen>
   );
@@ -144,7 +159,7 @@ function WhatsIn({ ing, menu, cat, onMark }: { ing: Ing; menu: MenuView; cat: st
   const { t, tn } = useI18n();
   if (!ing) return <Loading />;
   const nameOf = (id: string, fallback: string) => menu.items.find((x) => x.id === id)?.name || fallback;
-  const inCat = (id: string) => !cat || menu.items.find((x) => x.id === id)?.category === cat;
+  const inCat = (id: string) => { const it = menu.items.find((x) => x.id === id); return !!it && (!cat || it.category === cat); };
   const cards = ing.whatsIn.filter((c) => c.items.some((x) => inCat(x.id))).map((c) => ({
     key: c.key, status: ing.marks[c.key] || null,
     front: <><Txt tone="muted" bold>{tn('study.whichHave', c.ingredients.length)}</Txt><Txt v="title" style={{ textAlign: 'center' }}>{c.ingredients.join(' + ')}</Txt></>,

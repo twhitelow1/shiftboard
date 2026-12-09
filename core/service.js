@@ -65,6 +65,7 @@ import { schedulePlanApi } from './schedule-plan.js';
 import { learningApi } from './learning.js';
 import { decksApi } from './decks.js';
 import { recipeMenuApi } from './recipe-menu.js';
+import { barTrainingApi } from './bar-training.js';
 
 export class AppError extends Error {
   constructor(status, message) {
@@ -2007,6 +2008,11 @@ export function createService(store, opts = {}) {
   const decks = decksApi({ store, settings, fail, now, notify, langOf: L, helpers: training.helpers, learningInput: opts.learningInput || null });
   Object.assign(api, decks.methods);
   Object.assign(api, recipeMenuApi({ store, api, fail, now, isMgr, helpers: training.helpers }).methods);
+  // Bar training: "Served at" on recipes and menu items, the auto decks and spec cards of Study, the auto quizzes and
+  // recipe fill-in-the-blank questions: bars.*, study.*, quiz.auto.* (core/bar-training.js). New RPCs only.
+  const barTraining = barTrainingApi({ store, settings, fail, now, langOf: L, helpers: training.helpers, api });
+  Object.assign(api, barTraining.methods);
+  training.helpers.setSpecSource(barTraining.specsFor);
   // Someone new on the team: onboarding checklists set to assign themselves (the answer is unchanged).
   const saveEmployee = api['employees.save'];
   api['employees.save'] = (actor, args) => {

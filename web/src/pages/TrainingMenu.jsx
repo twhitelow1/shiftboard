@@ -8,6 +8,7 @@ import { localizeItem, categoryLabel, dietaryLabel, DIETARY_TAGS, MAJOR_ALLERGEN
 import { Photo, TIcon, Chips, LangTabs, photoFromFile, useT, useLang } from './TrainingShared.jsx';
 import { useEightySix } from './EightySix.jsx';
 import { tx } from '../i18n/index.js';
+import { useBars, ServedAtChips, Group } from './TrainingAuto.jsx'; // "Served at" (core/bar-training.js)
 import { SmartImportButton } from './SmartImportButton.jsx'; // Import menu items from a file (smart import)
 
 const money = (n) => (n == null || n === '' ? '' : `$${Number(n) % 1 ? Number(n).toFixed(2) : Number(n)}`);
@@ -238,6 +239,9 @@ function ItemEditor({ item, menu, onClose }) {
   const [run, busy] = useAction();
   const [sure, setSure] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [bars] = useBars();
+  const [served, setServed] = useState(null); // null: as saved
+  const servedNow = served ?? (f.id && bars?.items?.[f.id]) ?? [];
   const side = edLang === 'es' ? f.es : f;
   const setSide = (patch) => setF((x) => (edLang === 'es' ? { ...x, es: { ...x.es, ...patch } } : { ...x, ...patch }));
 
@@ -248,7 +252,12 @@ function ItemEditor({ item, menu, onClose }) {
       dietary: [...f.dietary, ...f.otherDietary.split(',')].map((s) => s.trim()).filter(Boolean),
       ...fromSide(f), es: fromSide(f.es),
     };
-    const r = await run(() => call('menu.save', payload), t.saved);
+    const r = await run(async () => {
+      const out = await call('menu.save', payload);
+      // "Served at" is its own RPC (bars.assign: a linked recipe follows).
+      if (served) await call('bars.assign', { itemIds: [out.id], rooms: served, mode: 'set' });
+      return out;
+    }, t.saved);
     if (r) { setChanged(true); setF((x) => ({ ...x, id: r.id, photos: r.photos })); if (f.id) onClose(true); }
   };
   const del = async () => {
@@ -289,6 +298,7 @@ function ItemEditor({ item, menu, onClose }) {
         <Chips options={DIETARY_TAGS.map((d) => ({ id: d, label: dietaryLabel(d, lang) }))} value={f.dietary} onChange={(v) => setF({ ...f, dietary: v })} />
         <input className="input" value={f.otherDietary} onChange={(e) => setF({ ...f, otherDietary: e.target.value })} placeholder={t.otherDietary} style={{ marginTop: 6 }} />
       </Field>
+      {bars?.rooms?.length > 0 && <Group label={tx('bars.servedAt')}><ServedAtChips rooms={bars.rooms} value={servedNow} onChange={setServed} /></Group>}
       <label className="check"><input type="checkbox" checked={f.eightySixed} onChange={(e) => setF({ ...f, eightySixed: e.target.checked })} />{t.mark86}</label>
 
       <div className="tr-kicker">{t.groupName.selling}</div>

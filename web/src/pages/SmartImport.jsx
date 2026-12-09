@@ -10,6 +10,7 @@
 // it read carried over; fields the AI wasn't sure of are highlighted.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, Icon, Modal } from '../ui.jsx';
+import { useBars, ServedAtChips, Group } from './TrainingAuto.jsx'; // a recipe sheet's "Served at"
 import { IS_DEMO } from '../api.js';
 import { useT, translateError, prettyDate } from '../i18n/index.js';
 import {
@@ -47,7 +48,7 @@ async function readFile(f, target) {
   // recipe table (Name, Ingredients, Method…) is read row by row there too. Anything else goes the usual way.
   if (target === 'recipes' && (ext === 'docx' || ext === 'txt' || ext === 'text')) {
     const read = readRecipeDoc(ext === 'docx' ? new Uint8Array(await f.arrayBuffer()) : await f.text());
-    if (read.records.length) return { records: read.records, ignored: read.ignored.length };
+    if (read.records.length) return { records: read.records, ignored: read.ignored.filter((x) => x.why === 'outside' || x.why === 'noIngredients').length, notes: read.ignored.filter((x) => x.why !== 'outside').map((x) => x.text) };
   }
   const table = (rows) => (rows && rows.length >= 2 && Math.max(...rows.map((r) => r.length)) >= 2 ? { rows } : null);
   if (['csv', 'tsv', 'txt', 'text'].includes(ext) || (!ext && /^text\//.test(f.type))) {
@@ -144,7 +145,7 @@ export default function SmartImportDialog({ target, onClose, initial = null }) {
     if (!initial?.records?.length) return;
     setFileName(initial.fileName || '');
     if (low.size) setReadNote({ kind: 'warn', text: t('smartImport.aiUnsure', { count: low.size }) });
-    toPreview(initial.records, initial.source === 'ai' ? 'ai' : initial.source === 'simple' ? 'simple' : 'file');
+    toPreview(initial.records, initial.source === 'ai' ? 'ai' : initial.source === 'simple' ? 'simple' : 'file', initial.options || null);
   }, [initial]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (e) => setReadNote({ kind: 'bad', text: e?.key ? t(e.key) : t('smartImport.couldntRead', { error: translateError(e?.message || '') }) });
@@ -168,7 +169,7 @@ export default function SmartImportDialog({ target, onClose, initial = null }) {
       setNoColors(target === 'availability' && !out.fills && !out.house);
       if (out.records) {
         setFileName(f.name); setSource('file');
-        setReadNote({ kind: 'info', text: [t('smartImport.recipeRead', { count: out.records.length }), out.ignored ? t('smartImport.recipeIgnored', { count: out.ignored }) : ''].filter(Boolean).join(' ') });
+        setReadNote({ kind: 'info', text: [t('smartImport.recipeRead', { count: out.records.length }), out.ignored ? t('smartImport.recipeIgnored', { count: out.ignored }) : '', out.notes?.length ? t('bars.notesFound', { list: out.notes.join('; ') }) : ''].filter(Boolean).join(' ') });
         await toPreview(out.records, 'file');
       } else if (out.house) {
         // Default: the standing tab and any week from this week on.
@@ -197,11 +198,13 @@ export default function SmartImportDialog({ target, onClose, initial = null }) {
       if (my === seq.current) { setPreview(p); setStep('preview'); }
     } catch (e) { toast(translateError(e.message), 'bad'); } finally { if (my === seq.current) setBusy(false); }
   };
-  const toPreview = async (recs, src) => {
+  const toPreview = async (recs, src, preset = null) => {
     if (!recs.length) { setReadNote({ kind: 'warn', text: t('smartImport.nothingFound') }); return; }
     setRecords(recs); setDecisions({}); setExclude(new Set()); setFilter('');
     if (src) setSource(src);
-    await runPreview(recs, options, {});
+    const opts = preset ? { ...options, ...preset } : options; // Ask ShiftBoard's picks (a recipe sheet's bar)
+    if (preset) setOptions(opts);
+    await runPreview(recs, opts, {});
   };
   /** An Excel table's records with each day cell's colour family. */
   const withColors = (recs) => (!fills ? recs : recs.map((r) => {
@@ -257,8 +260,10 @@ export default function SmartImportDialog({ target, onClose, initial = null }) {
       setReadNote({ kind: 'warn', text: t('smartImport.nothingFound') });
       return;
     }
-    const recs = target === 'recipes' ? readRecipeDoc(text).records : target === 'menu' ? menuFromText(text) : target === 'products' ? productsFromText(text) : rosterFromText(text);
-    if (recs.length) setReadNote({ kind: 'info', text: t('smartImport.simpleFound', { count: recs.length }) });
+    const doc = target === 'recipes' ? readRecipeDoc(text) : null;
+    const recs = doc ? doc.records : target === 'menu' ? menuFromText(text) : target === 'products' ? productsFromText(text) : rosterFromText(text);
+    const notes = doc ? doc.ignored.filter((x) => x.why !== 'outside').map((x) => x.text) : [];
+    if (recs.length) setReadNote({ kind: 'info', text: [t('smartImport.simpleFound', { count: recs.length }), notes.length ? t('bars.notesFound', { list: notes.join('; ') }) : ''].filter(Boolean).join(' ') });
     await toPreview(recs, 'simple');
   };
 
@@ -455,6 +460,7 @@ function PreviewStep({ target, preview, options, setOption, busy, filter, setFil
           <label className="check small"><input type="checkbox" checked={options.notify} disabled={busy} onChange={(e) => setOption('notify', e.target.checked)} />{t('smartImport.optNotifyStaff')}</label>
           <div className="tiny faint">{t('smartImport.availabilityHelp')}</div>
         </>}
+        {target === 'recipes' && <RecipeSheetOptions options={options} setOption={setOption} busy={busy} />}
         {target === 'products' || target === 'availability' || target === 'recipes' ? null : target === 'employees'
           ? <label className="check small"><input type="checkbox" checked={options.createPositions} disabled={busy} onChange={(e) => setOption('createPositions', e.target.checked)} />{t('smartImport.optCreatePositions')}</label>
           : <label className="check small"><input type="checkbox" checked={options.createCategories} disabled={busy} onChange={(e) => setOption('createCategories', e.target.checked)} />{t('smartImport.optCreateCategories')}</label>}
@@ -495,7 +501,7 @@ function PreviewStep({ target, preview, options, setOption, busy, filter, setFil
             ? <HouseRowCard key={r.key} row={r} busy={busy} excluded={exclude.has(r.key)} onToggle={() => toggle(r.key)} decision={decisions[r.key]} decide={(d) => decide(r.key, d)} />
             : target === 'availability'
             ? <AvailabilityRowCard key={r.key} row={r} busy={busy} excluded={exclude.has(r.key)} onToggle={() => toggle(r.key)} decision={decisions[r.key]} decide={(d) => decide(r.key, d)} />
-            : <RowCard key={r.key} target={target} row={r} busy={busy} excluded={exclude.has(r.key)} onToggle={() => toggle(r.key)} decision={decisions[r.key]} decide={(d) => decide(r.key, d)}
+            : <RowCard key={r.key} target={target} row={r} busy={busy} options={options} setOption={setOption} excluded={exclude.has(r.key)} onToggle={() => toggle(r.key)} decision={decisions[r.key]} decide={(d) => decide(r.key, d)}
               unsure={low?.size ? new Set(r.rows.flatMap((n) => low.get(n) || []).map((f) => FIELD_OF[f] || f)) : null} />
         ))}
       </div>
@@ -513,7 +519,7 @@ const shownValue = (t, v, field) => (v === true || v === 'true' ? t('smartImport
 // A column's field → the field the preview shows it as (normalized names).
 const FIELD_OF = { ingredients: 'keyIngredients', selling: 'sellingNotes', recipe: 'recipeSteps', prep: 'prepNotes' };
 
-function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, unsure = null }) {
+function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, unsure = null, options = {}, setOption = () => {} }) {
   const t = useT();
   const mark = (f) => (unsure?.has(f) ? { className: 'si-after si-unsure', title: t('smartImport.aiUnsureField') } : { className: 'si-after' });
   const canToggle = r.status === 'new' || r.status === 'update';
@@ -553,6 +559,7 @@ function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, u
         </>
       )}
       {target === 'recipes' && r.recipe && <RecipeRowDetail recipe={r.recipe} />}
+      {target === 'recipes' && <RecipeRowOptions row={r.rows[0]} options={options} setOption={setOption} busy={busy} />}
       {r.status === 'unchanged' && <div className="small muted">{t('smartImport.noChanges')}</div>}
       {r.problems.map((p, i) => <div key={`p${i}`} className="small si-problem"><Icon name="alert" size={14} />{t(`smartImport.p_${p.code}`, p.params)}</div>)}
       {r.notes.map((n, i) => <div key={`n${i}`} className="tiny faint">{t(`smartImport.n_${n.code}`, n.params)}</div>)}
@@ -562,6 +569,56 @@ function RowCard({ target, row: r, busy, excluded, onToggle, decision, decide, u
 }
 
 /** A recipe row of the preview: what it will look like, each ingredient with its flags and the recipe it links to. */
+const SHEET_SECTIONS = ['Cocktails', 'Mocktails'];
+const sectionName = (t, s) => (t(`barSections.${s}`) === `barSections.${s}` ? s : t(`barSections.${s}`));
+/** A recipe sheet is usually one bar's: "Served at" and the section for every row (pages/TrainingAuto.jsx, bars.*). */
+function RecipeSheetOptions({ options, setOption, busy }) {
+  const t = useT();
+  const [bars] = useBars();
+  if (!bars) return null;
+  return (
+    <div className="col bt-import-opts" style={{ gap: 8 }}>
+      {bars.rooms.length > 0 && <Group label={t('bars.importBar')}><ServedAtChips rooms={bars.rooms} value={options.servedAt || []} onChange={(v) => !busy && setOption('servedAt', v)} /></Group>}
+      <label className="row small si-date">{t('bars.importSection')}
+        <select className="input sm" value={options.section || ''} disabled={busy} onChange={(e) => setOption('section', e.target.value)} style={{ maxWidth: 220 }}>
+          <option value="">{t('bars.keepSection')}</option>
+          {SHEET_SECTIONS.map((s) => <option key={s} value={s}>{sectionName(t, s)}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+/** One row's own bar and section, when it isn't the sheet's. */
+function RecipeRowOptions({ row, options, setOption, busy }) {
+  const t = useT();
+  const [bars] = useBars();
+  const own = options.rows?.[row] || {};
+  const set = (patch) => {
+    const next = { ...own, ...patch };
+    for (const k of Object.keys(next)) if (next[k] == null) delete next[k];
+    setOption('rows', { ...(options.rows || {}), [row]: next });
+  };
+  return (
+    <div className="row wrap small bt-row-opts" style={{ gap: 8 }}>
+      {bars?.rooms?.length > 0 && (
+        <label className="row" style={{ gap: 4 }}>{t('bars.rowBar')}
+          <select className="input sm" disabled={busy} value={own.servedAt ? own.servedAt[0] || '__all' : ''} onChange={(e) => set({ servedAt: e.target.value === '' ? null : e.target.value === '__all' ? [] : [e.target.value] })}>
+            <option value="">{t('bars.sameAsSheet')}</option>
+            <option value="__all">{t('bars.everywhere')}</option>
+            {bars.rooms.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="row" style={{ gap: 4 }}>{t('bars.rowSection')}
+        <select className="input sm" disabled={busy} value={own.section || ''} onChange={(e) => set({ section: e.target.value || null })}>
+          <option value="">{t('bars.sameAsSheet')}</option>
+          {SHEET_SECTIONS.map((s) => <option key={s} value={s}>{sectionName(t, s)}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 function RecipeRowDetail({ recipe: x }) {
   const t = useT();
   const sec = (s) => { const k = `recipes.sections.${s}`; const v = t(k); return v === k ? s : v; };
@@ -573,6 +630,7 @@ function RecipeRowDetail({ recipe: x }) {
           <li key={n} className={i.flags.length ? 'flag' : ''}>
             <b>{[i.amount, i.unit].filter(Boolean).join(' ') || '—'}</b> {i.name}{i.note ? <span className="muted"> ({i.note})</span> : null}
             {i.flags.includes('noUnit') && <span className="badge warn">{t('recipes.assumedOz')}</span>}
+            {i.batch && <span className="badge ok">{t('recipes.inBatch')}</span>}
             {i.links && <span className="badge brand">{t('smartImport.recipeLinks', { name: i.links })}</span>}
           </li>
         ))}

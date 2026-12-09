@@ -1,0 +1,31 @@
+/* Bar training (pages/TrainingAuto.jsx): bar chips, auto decks, spec cards, typed answers, "Served at" selection. */
+.bt-bars { margin-bottom: 10px; }
+.bt-bars .chip { display: inline-flex; align-items: center; gap: 4px; }
+.bt-tile { position: relative; padding: 0; }
+.bt-tile-link { display: flex; flex-direction: column; gap: 4px; padding: 12px; padding-right: 36px; color: inherit; text-decoration: none; min-height: 100%; }
+.bt-hide { position: absolute; top: 4px; right: 4px; }
+.bt-hidden { opacity: .6; }
+.bt-spec { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.bt-spec-lines { list-style: none; margin: 0; padding: 0; font-size: 1.1rem; font-weight: 600; line-height: 1.5; }
+.bt-spec-row { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: baseline; }
+.bt-photo { max-height: 180px; object-fit: cover; }
+.bt-answer { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.bt-typed { gap: 8px; align-items: center; }
+.bt-typed .input { font-size: 1.15rem; min-height: 48px; flex: 1; min-width: 0; }
+.bt-unit { font-weight: 700; color: var(--text-2); }
+.bt-lines { display: flex; flex-direction: column; gap: 8px; }
+.bt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bt-line .bt-amt { width: 76px; flex: none; }
+.bt-line .bt-name { flex: 1 1 140px; min-width: 0; }
+.bt-line .input.ok { border-color: var(--ok); }
+.bt-line .input.bad { border-color: var(--bad); }
+.bt-amt-text { font-weight: 700; min-width: 32px; }
+.bt-line-name { flex: 1 1 140px; min-width: 0; }
+.bt-opts { display: flex; flex-direction: column; gap: 4px; }
+.bt-ed-spec { margin-top: 8px; padding-left: 10px; border-left: 3px solid var(--border); }
+.bt-picked { outline: 2px solid var(--brand); }
+.bt-tick { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; color: transparent; }
+.bt-tick.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.rcp-card { position: relative; }
+.bt-row-opts { margin-top: 6px; }
+.bt-row-opts .input { max-width: 180px; }

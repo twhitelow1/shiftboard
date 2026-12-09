@@ -1,11 +1,12 @@
 // Menu training: the menu study guide, quizzes, the leaderboard and the employee manual (the managers on duty are on
-// My Shifts and Today on the floor, not here). Routes: #/training/menu | study[/review|guest|ingredients|whatsin|allergens] | study/deck/<deckId> | quizzes | quiz/<attemptId> | board | manual | manual/<pageId>
+// My Shifts and Today on the floor, not here). Routes: #/training/menu | study[/review|guest|ingredients|whatsin|allergens] | study/deck/<deckId> | study/auto/<autoDeckId> | quizzes | quiz/<attemptId> | board | manual | manual/<pageId>
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../ui.jsx';
 import { TIcon, useT } from './TrainingShared.jsx';
 import { MenuGuide } from './TrainingMenu.jsx';
 import { StudyHub } from './TrainingStudy.jsx';
 import { DeckStudy } from './TrainingDecks.jsx';
+import { AutoDeckStudy } from './TrainingAuto.jsx';
 import { useT as useI18nT } from '../i18n/index.js';
 import { QuizList, QuizTake } from './TrainingQuiz.jsx';
 import { Leaderboard } from './TrainingBoard.jsx';
@@ -22,6 +23,7 @@ export default function Training({ parts = [] }) {
   const t = useT();
   const tab = parts[1] || 'menu';
   if (tab === 'quiz' && parts[2]) return <div className="tr"><QuizTake attemptId={parts[2]} /></div>;
+  if (tab === 'study' && parts[2] === 'auto' && parts[3]) return <div className="tr"><AutoDeckStudy id={decodeURIComponent(parts[3])} /></div>;
   if (tab === 'study' && parts[2] === 'deck' && parts[3]) return <div className="tr"><DeckStudy id={decodeURIComponent(parts[3])} /></div>;
   if (tab === 'study') return <div className="tr"><StudyHub mode={parts[2]} /></div>;
   if (tab === 'manual' && parts[2]) return <div className="tr"><ManualPage id={parts[2]} /></div>;
