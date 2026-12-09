@@ -5,7 +5,7 @@
 
 const en = {
   lang: 'en',
-  tabs: { menu: 'Menu', quizzes: 'Quizzes', board: 'Leaderboard', manual: 'Manual' },
+  tabs: { menu: 'Menu', study: 'Flashcards', quizzes: 'Quizzes', board: 'Leaderboard', manual: 'Manual' },
   loading: 'Loading…', saved: 'Saved', saving: 'Saving…', deleted: 'Deleted', save: 'Save', cancel: 'Cancel', close: 'Close', edit: 'Edit',
   delete: 'Delete', tapAgainToDelete: 'Tap again to delete', done: 'Done', back: 'Back', next: 'Next', previous: 'Previous', remove: 'Remove',
   all: 'All', everyone: 'Everyone', onlySome: 'Only some', managersOnly: 'Managers only', english: 'English', spanish: 'Español',
@@ -126,7 +126,7 @@ const en = {
 
 const es = {
   lang: 'es',
-  tabs: { menu: 'Menú', quizzes: 'Cuestionarios', board: 'Clasificación', manual: 'Manual' },
+  tabs: { menu: 'Menú', study: 'Tarjetas', quizzes: 'Cuestionarios', board: 'Clasificación', manual: 'Manual' },
   loading: 'Cargando…', saved: 'Guardado', saving: 'Guardando…', deleted: 'Eliminado', save: 'Guardar', cancel: 'Cancelar', close: 'Cerrar', edit: 'Editar',
   delete: 'Eliminar', tapAgainToDelete: 'Toca otra vez para eliminar', done: 'Listo', back: 'Atrás', next: 'Siguiente', previous: 'Anterior', remove: 'Quitar',
   all: 'Todo', everyone: 'Todos', onlySome: 'Solo algunos', managersOnly: 'Solo gerentes', english: 'English', spanish: 'Español',

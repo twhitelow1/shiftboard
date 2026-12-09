@@ -35,6 +35,7 @@ export const smartImport = {
 export default {
   recipes: {
     nav: 'Recipes',
+    flashcards: 'Flashcards',
     study: {
       open: 'Study drinks',
       title: 'Study the drinks',

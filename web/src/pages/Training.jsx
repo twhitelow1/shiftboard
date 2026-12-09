@@ -14,6 +14,7 @@ import { Manual, ManualPage } from './TrainingManual.jsx';
 
 const TABS = [
   { key: 'menu', icon: 'book' },
+  { key: 'study', icon: 'cards' }, // Flashcards: opens the Study page (#/training/study), with the decks made from the menu and recipes
   { key: 'quizzes', icon: 'quiz' },
   { key: 'board', icon: 'trophy' },
   { key: 'manual', icon: 'cards' },
