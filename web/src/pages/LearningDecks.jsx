@@ -38,14 +38,18 @@ export function DeckStudio() {
       {!list.decks.length && <Empty icon="cards" title={t('decks.none')}>{t('decks.noneHelp')}</Empty>}
       <div className="col" style={{ gap: 8 }}>
         {list.decks.map((d) => (
-          <a key={d.id} className="card card-pad row wrap lr-row" href={`#/learning/deck/${d.id}`} style={{ gap: 10 }}>
-            <span style={{ flex: '1 1 220px', minWidth: 0 }}><b>{d.title}</b>
-              <div className="small muted">{t(d.kind === 'items' ? 'decks.kindItems' : 'decks.kindCustom')} · {t('decks.cards', { count: d.cardCount })} · {stampDay(d.updatedAt)}{d.dueDate ? ` · ${t('decks.dueOn', { date: prettyDate(d.dueDate) })}` : ''}</div></span>
+          // A published deck opens to study (Card mode); Edit opens the editor. A draft opens the editor.
+          <div key={d.id} className="card card-pad row wrap lr-row" style={{ gap: 10 }}>
+            <a href={d.status === 'published' ? `#/training/study/deck/${d.id}` : `#/learning/deck/${d.id}`} style={{ flex: '1 1 220px', minWidth: 0, color: 'inherit', textDecoration: 'none' }}><b>{d.title}</b>
+              <div className="small muted">{t(d.kind === 'items' ? 'decks.kindItems' : 'decks.kindCustom')} · {t('decks.cards', { count: d.cardCount })} · {stampDay(d.updatedAt)}{d.dueDate ? ` · ${t('decks.dueOn', { date: prettyDate(d.dueDate) })}` : ''}</div></a>
             {d.source === 'ai' && <span className="badge"><Icon name="sparkle" size={12} />{t('decks.madeWithAi')}</span>}
             {d.status === 'published' ? <span className="badge ok">{t('decks.published')}</span> : <span className="badge warn">{t('decks.draft')}</span>}
             {d.status === 'published' && d.stats?.assigned > 0 && <span className="small muted">{t('decks.stats', d.stats)}</span>}
-            <Icon name="right" size={16} />
-          </a>
+            <span className="row" style={{ gap: 6, marginLeft: 'auto' }}>
+              {d.status === 'published' && <a className="btn sm primary" href={`#/training/study/deck/${d.id}`}><Icon name="cards" size={14} />{t('cardMode.studyDeck')}</a>}
+              <a className="btn sm" href={`#/learning/deck/${d.id}`}><Icon name="edit" size={14} />{t('common.edit')}</a>
+            </span>
+          </div>
         ))}
       </div>
       {ai && <CreateWithAi initial="flashcards" onClose={() => setAi(false)} />}
