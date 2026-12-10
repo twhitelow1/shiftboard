@@ -4,6 +4,7 @@ import { addDays, weekStart, range, dow, parseDate } from '../../../core/time.js
 import { hoursOf } from '../../../core/forecast.js';
 import { sameArea, bannerColor, textOn } from '../../../core/areas.js';
 import { buildSections, shiftChoices, offPrimary } from '../../../core/layout.js';
+import { scheduleNames, nameOn } from '../../../core/names.js'; // first names on the schedule; last initial when two share one
 import { dayList, daySort, positionSections } from '../../../core/day-list.js';
 import ShiftDialog from './ShiftDialog.jsx';
 import { useShiftPaste } from './ShiftPaste.jsx'; // copy & paste a shift (managers)
@@ -73,6 +74,7 @@ export default function Schedule() {
   const t = useT();
   const app = useApp();
   const { isMgr, employees, jobs, people, me, settings, call, version, today, layout } = app;
+  const names = useMemo(() => scheduleNames(Object.values(people || {})), [people]); // first names; last initial when two share one
   // Out times on/off for the whole restaurant (settings.startTimesOnly), right from the toolbar for admins.
   const toggleOutTimes = async () => { try { await call('settings.update', { startTimesOnly: !settings.startTimesOnly }); app.refresh(); } catch (e) { app.toast(e.message, 'bad'); } };
   // Shifts in other rooms on a person's main row (settings.crossRoomRows, on unless turned off; core/layout.js mirrorShifts).
@@ -371,7 +373,7 @@ export default function Schedule() {
                             <div className="emp">
                               <Avatar user={user} size="sm" />
                               <div style={{ minWidth: 0 }}>
-                                <div className="emp-name">{isMgr ? <button type="button" className="pp-name" onClick={() => setPersonId(user.id)} title={t('personPanel.open', { name: user.name })}>{user.name}</button> : user.name}</div>
+                                <div className="emp-name">{isMgr ? <button type="button" className="pp-name" onClick={() => setPersonId(user.id)} title={t('personPanel.open', { name: user.name })}>{nameOn(names, user)}</button> : <span title={user.name}>{nameOn(names, user)}</span>}</div>
                                 {(isMgr || user.id === me.id) && <div className={`emp-hrs ${hrs > settings.overtimeHours ? 'ot' : ''}`}>{hrs ? t('schedule.hrsHrs', { hrs: hrs.toFixed(1) }) : '—'}</div>}
                               </div>
                             </div>

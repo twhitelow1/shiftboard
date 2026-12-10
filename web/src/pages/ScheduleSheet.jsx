@@ -12,6 +12,7 @@ import { useSheetEdit, usePhone } from './SheetEdit.jsx'; // typing in the cells
 import { useSheetZoom, SheetZoomBar } from './SheetZoom.jsx';
 import { eventRowParts } from '../../../core/programming.js'; // the events row's order (REGULAR SERVICE first) and parts // zoom on the grid (the Sheet view only)
 import { sheetTableStyle } from '../sheet-zoom.js';
+import { scheduleNames, nameOn } from '../../../core/names.js'; // first names; last initial when two share one
 
 // The schedule drawn like the house spreadsheet (and its PDF): a colored banner per area, a
 // header row per position with the day names, names in capitals, yellow OFF cells, the dates and
@@ -62,6 +63,7 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, c
   // Each person's week next to their name (screen only): every room's shifts once, from the week's list (not the rows,
   // so a mirrored shift or a second position row never counts twice); staff see published shifts only (web/src/week-count.js).
   const totals = React.useMemo(() => weekTotals({ shifts: data.shifts, days, settings, people, publishedOnly: !isMgr }), [data.shifts, days.join(), settings, people, isMgr]);
+  const names = React.useMemo(() => scheduleNames(Object.values(people || {})), [people]);
   const weekBadge = (userId) => {
     const w = totals.get(userId);
     if (!w) return null;
@@ -235,7 +237,7 @@ export default function ScheduleSheet({ sections, pool = null, days, data, fc, c
                       {sec.sheetLabel || plural(sec.label)}{onEditSection && sec.job && <span className="sh-edit-ic no-print" aria-hidden="true"><Icon name="users" size={12} /></span>}</td>{days.map((d) => <td key={d}>{dayName(dow(d))}</td>)}</tr>
                     {sec.rows.map(({ user, shifts }) => (
                       <tr key={user.id} className={user.id === me.id ? 'me' : ''}>
-                        <td className="sh-name" title={user.sheetName ? user.name : undefined}><span className="sh-name-in"><span className="sh-nm">{onPerson ? <button type="button" className="pp-name" onClick={() => onPerson(user.id)} title={t('personPanel.open', { name: user.name })}>{user.sheetName || user.name}</button> : user.sheetName || user.name}</span>{weekBadge(user.id)}</span></td>
+                        <td className="sh-name" title={user.name}><span className="sh-name-in"><span className="sh-nm">{onPerson ? <button type="button" className="pp-name" onClick={() => onPerson(user.id)} title={t('personPanel.open', { name: user.name })}>{nameOn(names, user)}</button> : nameOn(names, user)}</span>{weekBadge(user.id)}</span></td>
                         {days.map((d) => Cell({ date: d, sec, user, list: shifts.filter((s) => s.date === d) }))}
                       </tr>
                     ))}

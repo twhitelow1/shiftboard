@@ -16,6 +16,7 @@
 //                          'fit' (one page, never under MIN_FONT; it splits instead) or 'split' (pages
 //                          that repeat the weekday header and never part a section's header from its rows)
 // A week with any draft shift in it is watermarked DRAFT.
+import { scheduleNames, nameOn } from './names.js';
 import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { range, dow, parseDate, dayName } from './time.js';
 import { buildSections, offPrimary, OFF_PRIMARY_COLOR, mirrorShifts } from './layout.js';
@@ -81,6 +82,7 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
   const days = range(weekStart, 7);
   const jobs = Object.fromEntries((boot.jobCodes || []).map((j) => [j.id, j]));
   const people = new Map((boot.employees || []).map((e) => [e.id, e]));
+  const names = scheduleNames(boot.employees || []); // first names; last initial when two share one (core/names.js)
   const shifts = (week.shifts || []).filter((s) => s.date >= days[0] && s.date <= days[6] && (!publishedOnly || s.published));
   const approvedOff = (userId, date) => (week.timeOff || []).some((t) => t.userId === userId && t.status === 'approved' && t.startDate <= date && t.endDate >= date);
   // A note color (shift.noteStyle, core/cell-entry.js) prints the tag in that color instead of red.
@@ -100,7 +102,7 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
   const modRows = [...modIds].map((id) => people.get(id)).filter(Boolean)
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
     .map((u) => ({
-      name: (u.sheetName || u.name).toUpperCase(),
+      name: nameOn(names, u).toUpperCase(),
       cells: days.map((d) => {
         const list = modShifts.filter((s) => s.userId === u.id && s.date === d).sort(byStart);
         if (list.length) return { kind: 'shift', parts: list.map(shiftText) };
@@ -144,7 +146,7 @@ export function sheetModel({ boot, week, covers = null, weekStart, lang = 'en', 
       label: sec.sheetLabel || pluralLabel(sec.label),
       rows: [
         ...sec.rows.map(({ user, shifts: list }) => ({
-          name: (user.sheetName || user.name).toUpperCase(),
+          name: nameOn(names, user).toUpperCase(),
           cells: days.map((d) => {
             const mine = list.filter((s) => s.date === d).sort(byStart);
             // Outside their primary room for the position (Team → person): light green, like the house sheet.
