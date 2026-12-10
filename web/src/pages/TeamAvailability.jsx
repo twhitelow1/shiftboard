@@ -16,6 +16,7 @@ import { toCsv } from '../../../core/exports.js';
 import { textOn } from '../../../core/areas.js';
 import { AvailabilityDialog } from './AvailabilityEditor.jsx';
 import { plural } from './ScheduleSheet.jsx';
+import { scheduleNames, nameOn } from '../../../core/names.js'; // first names; last initial when two share one
 import '../availability.css';
 
 const key = (s) => String(s || '').trim().toLowerCase();
@@ -114,6 +115,7 @@ export function TeamAvailabilityList() {
   const { data, error } = useTeamWeek();
   const [f, setF, rows] = useFilters(data?.people);
   const [open, setOpen] = useState(null);
+  const avNames = useMemo(() => scheduleNames(data?.people || []), [data?.people]);
   if (error) return <div className="alert bad"><Icon name="alert" size={16} /><div>{error}</div></div>;
   if (!data) return <div className="empty">{t('common.loading')}</div>;
   const dows = data.dates.map((d) => parseDate(d).getUTCDay());
@@ -241,7 +243,7 @@ export function AvailabilitySheet() {
                         <tr className="sh-head"><td style={fill}>{sec.label}</td>{dows.map((d, i) => <td key={i}>{dowLong(d).toUpperCase()}</td>)}</tr>
                         {sec.people.map((p) => (
                           <tr key={p.id}>
-                            <td className="sh-name av-sheet-name" title={p.name} onClick={() => setOpen(p)}>{p.sheetName || p.name}</td>
+                            <td className="sh-name av-sheet-name" title={p.name} onClick={() => setOpen(p)}>{nameOn(avNames, p)}</td>
                             {p.days.map((d, i) => { const c = sheetCell(t, d); return <td key={i} className={c.cls} title={c.title || undefined}>{c.text}</td>; })}
                           </tr>
                         ))}

@@ -89,3 +89,46 @@ export function nameColumns(u, fallbackName = '') {
   const shown = !!u && LEGAL_FIELDS.some((k) => k in u);
   return [shown ? legalNameOf(u) || name : '', name];
 }
+
+/**
+ * The names the schedule shows (Sheet, list view, PDF): the name a manager set for the schedule
+ * (sheetName) when there is one, else the first name. When two or more active people share a first
+ * name, each gets the first letter of their last name too ("Alex R.", "Alex T."), and more letters
+ * if those still match. people: everyone on the team (the same names every week, whoever works).
+ * Returns a Map id → name; nameOn(map, user) falls back to the full name.
+ */
+export function scheduleNames(people = []) {
+  const list = [...people].filter(Boolean);
+  const parts = (u) => tidy(u.name).split(' ').filter(Boolean);
+  const firstOf = (u) => parts(u)[0] || tidy(u.name);
+  const lastOf = (u) => parts(u).slice(1).join(' ').replace(/[^\p{L}\p{N}]/gu, '');
+  // A sheetName that is just their full name again (some imports saved it that way) counts as none.
+  const own = (u) => { const sn = tidy(u.sheetName); return sn && (nameKey(sn) !== nameKey(u.name) || !parts(u)[1]) ? sn : ''; };
+  const out = new Map();
+  const taken = new Set(list.filter((u) => u.active !== false && own(u)).map((u) => nameKey(own(u))));
+  const groups = new Map();
+  for (const u of list) {
+    if (own(u)) { out.set(u.id, own(u)); continue; }
+    const k = nameKey(firstOf(u));
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(u);
+  }
+  for (const [k, group] of groups) {
+    const live = group.filter((u) => u.active !== false);
+    if (live.length <= 1 && !taken.has(k)) { for (const u of group) out.set(u.id, firstOf(u)); continue; }
+    // Shortest last-name start that tells them apart (1 letter usually).
+    const longest = Math.max(1, ...group.map((u) => lastOf(u).length));
+    let n = 1;
+    const label = (u, len) => { const l = lastOf(u); return l ? `${firstOf(u)} ${l.charAt(0).toUpperCase()}${l.slice(1, len)}.` : firstOf(u); };
+    while (n < longest) {
+      const keys = live.map((u) => nameKey(label(u, n)));
+      if (new Set(keys).size === keys.length) break;
+      n++;
+    }
+    for (const u of group) out.set(u.id, label(u, n));
+  }
+  return out;
+}
+
+/** A person's name on the schedule from scheduleNames(), else their full name. */
+export const nameOn = (names, u) => (u && names?.get(u.id)) || tidy(u?.name);

@@ -89,10 +89,10 @@ test('the same rule for the printed M.O.D. block: only shifts in a manager posit
   const boot = f.as('mid')('app.bootstrap');
   const week = f.as('mid')('shifts.list', { start: '2026-11-30', end: '2026-12-06' });
   const model = sheetModel({ boot, week, weekStart: '2026-11-30' });
-  assert.deepEqual(model.mod.map((r) => r.name).sort(), ['CLEO NIGHT', 'KIT RANGE', 'MILO CENTER', 'OPAL MORNING']);
-  const friday = model.mod.find((r) => r.name === 'CLEO NIGHT').cells[4];
+  assert.deepEqual(model.mod.map((r) => r.name).sort(), ['CLEO', 'KIT', 'MILO', 'OPAL'] /* first names on the schedule (core/names.js scheduleNames) */);
+  const friday = model.mod.find((r) => r.name === 'CLEO').cells[4];
   assert.equal(friday.kind, 'shift');
-  assert.equal(model.mod.find((r) => r.name === 'CLEO NIGHT').cells[0].kind, 'off');
+  assert.equal(model.mod.find((r) => r.name === 'CLEO').cells[0].kind, 'off');
 });
 
 // The managers on duty are for every restaurant, not only those with Training (the floor screen and My shifts show them).

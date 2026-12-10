@@ -43,7 +43,7 @@ test('primary rooms: saved per position, set by the team import, and shifts else
   const week = call('shifts.list', { start: '2026-09-28', end: '2026-10-04' });
   const model = sheetModel({ boot, week, weekStart: '2026-09-28' });
   assert.equal(model.elsewhere, true);
-  const cells = model.groups.flatMap((g) => g.sections.flatMap((s) => s.rows)).filter((r) => r.name === 'BRIAR HOLT').flatMap((r) => r.cells);
+  const cells = model.groups.flatMap((g) => g.sections.flatMap((s) => s.rows)).filter((r) => r.name === 'BRIAR').flatMap((r) => r.cells);
   assert.ok(cells.some((c) => c.elsewhere));
   const pdf = await schedulePdf(model);
   assert.ok(pdf.bytes.length > 1000, 'it prints, with the legend row');
