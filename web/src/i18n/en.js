@@ -905,6 +905,7 @@ const catalog = {
     emailIsAvailableInThe: 'Email is available in the hosted app.',
     connectedToResendEmailsCome: 'Connected to Resend. Emails come from {emailFrom}.',
     notSetUpYetAdd: 'Not set up yet. Add RESEND_API_KEY and EMAIL_FROM in Vercel (Settings → Environment Variables), then redeploy.',
+    publishInvites: 'When a schedule is posted, email a setup link to anyone on it who hasn’t set up their account yet',
     emailStaffACopyOf: 'Email staff a copy of their notifications: new schedule, shift changes, trades, time off and event updates',
     peopleYouAddWithAn: 'People you add with an email get a link to set their password, and anyone can reset a forgotten password from the sign-in page. Each person can turn notification emails off in My Shifts.',
     sendMeATestEmail: 'Send me a test email',

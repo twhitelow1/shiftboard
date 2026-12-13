@@ -557,7 +557,7 @@ export function createService(store, opts = {}) {
     'settings.update': (actor, patch) => {
       needAdmin(actor);
       const allowed = ['restaurantName', 'weekStartDow', 'closedDays', 'hours', 'openEndHours', 'overtimeHours', 'requireSwapApproval',
-        'requirePickupApproval', 'supervisorsCanApprove', 'startTimesOnly', 'emailNotifications', 'minSwapNoticeHours', 'tags', 'rooms', 'areas', 'areaColors', 'brandColor', 'navColor', 'bgColor', 'appearance', 'departments', 'dayparts', 'forecastWeeks', 'targetLaborPct', 'laborRules', 'language', 'notifyAvailabilityChanges', 'crossRoomRows', 'roomCodes'];
+        'requirePickupApproval', 'supervisorsCanApprove', 'startTimesOnly', 'emailNotifications', 'publishInvites', 'minSwapNoticeHours', 'tags', 'rooms', 'areas', 'areaColors', 'brandColor', 'navColor', 'bgColor', 'appearance', 'departments', 'dayparts', 'forecastWeeks', 'targetLaborPct', 'laborRules', 'language', 'notifyAvailabilityChanges', 'crossRoomRows', 'roomCodes'];
       const clean = {};
       for (const k of allowed) if (k in patch) clean[k] = patch[k];
       if ('areas' in clean) clean.areas = uniqueAreas(Array.isArray(clean.areas) ? clean.areas : []);
@@ -566,6 +566,7 @@ export function createService(store, opts = {}) {
       if ('language' in clean) clean.language = ['en', 'es'].includes(clean.language) ? clean.language : 'auto';
       if ('crossRoomRows' in clean) clean.crossRoomRows = clean.crossRoomRows !== false; // shifts in other rooms on a person's main row (core/layout.js mirrorShifts)
       if ('roomCodes' in clean) clean.roomCodes = Object.fromEntries(Object.entries(clean.roomCodes && typeof clean.roomCodes === 'object' ? clean.roomCodes : {}).map(([k, v]) => [cleanArea(k), cleanCode(v)]).filter(([k, v]) => k && v));
+      if ('publishInvites' in clean) clean.publishInvites = clean.publishInvites !== false; // a posted week invites people on it who haven't set up their account (server/notify-email.js)
       if ('notifyAvailabilityChanges' in clean) clean.notifyAvailabilityChanges = clean.notifyAvailabilityChanges !== false; // tell people when someone else changes their availability
       for (const k of ['brandColor', 'navColor', 'bgColor']) {
         if (k in clean) clean[k] = /^#[0-9a-f]{6}$/i.test(String(clean[k] || '')) ? String(clean[k]).toLowerCase() : '';

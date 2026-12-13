@@ -904,6 +904,7 @@ const catalog = {
     emailIsAvailableInThe: 'El correo está disponible en la app real.',
     connectedToResendEmailsCome: 'Conectado a Resend. Los correos salen de {emailFrom}.',
     notSetUpYetAdd: 'Todavía no está configurado. Agrega RESEND_API_KEY y EMAIL_FROM en Vercel (Settings → Environment Variables) y vuelve a publicar.',
+    publishInvites: 'Al publicar un horario, mandar un enlace para configurar la cuenta a quien esté en él y todavía no la haya configurado',
     emailStaffACopyOf: 'Mandarle al personal una copia de sus notificaciones por correo: horario nuevo, cambios de turno, intercambios, días libres y novedades de eventos',
     peopleYouAddWithAn: 'Las personas que agregas con correo reciben un enlace para elegir su contraseña, y cualquiera puede restablecer una contraseña olvidada desde la página para iniciar sesión. Cada persona puede apagar los correos de notificaciones en Mis turnos.',
     sendMeATestEmail: 'Mándame un correo de prueba',

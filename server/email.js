@@ -132,6 +132,19 @@ export function inviteEmail({ user, link, restaurant, brand, invitedBy, lang = '
   return { to: user.email, subject: E.inviteSubject(restaurant), html, text };
 }
 
+/** The schedule was posted and this person hasn't set up their account: the invitation, in publish words. */
+export function postedSetupEmail({ user, link, restaurant, brand, week, lang = 'en' }) {
+  const E = msg(lang).email;
+  const { html, text } = layout({
+    restaurant, brand, lang,
+    heading: E.postedSetupHeading(restaurant),
+    paragraphs: [hello(user.name, lang), E.postedSetupBody(week), E.postedSetupSteps],
+    button: { label: E.inviteButton, url: link },
+    footer: E.inviteFooter(user.email),
+  });
+  return { to: user.email, subject: E.postedSetupSubject(restaurant, week), html, text };
+}
+
 export function resetEmail({ user, link, restaurant, brand, hours = 1, sentBy, lang = 'en' }) {
   const E = msg(lang).email;
   const { html, text } = layout({

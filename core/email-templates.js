@@ -214,13 +214,23 @@ export function renderTemplate({ template, vars, restaurant, brand, lang = 'en' 
  * The email for a notification to one person.
  * @param {object} o  { note, user, settings, appUrl, brand, lang, by: the name of who made the change }
  */
+/**
+ * The email's button link with the address it went to (?e=…), so a signed-out sign-in screen fills it in.
+ * Only in the hash (never sent to the server), and only the person's own address in their own email.
+ */
+export function signInHint(link, email) {
+  const e = String(email || '').trim();
+  if (!e || !link.includes('#/')) return link;
+  return `${link}${link.split('#')[1].includes('?') ? '&' : '?'}e=${encodeURIComponent(e)}`;
+}
+
 export function notificationTemplateEmail({ note, user, settings, appUrl, brand, lang = 'en', by = '' }) {
   const type = typeOfNote(note);
   const template = templateFor(settings, type, lang);
   const restaurant = settings?.restaurantName || 'ShiftBoard';
   const vars = {
     ...noteVars(note, lang),
-    name: firstName(user?.name), restaurant, link: `${appUrl}/${note.link || '#/my'}`, message: note.text || '', manager: by || '',
+    name: firstName(user?.name), restaurant, link: signInHint(`${appUrl}/${note.link || '#/my'}`, user?.email), message: note.text || '', manager: by || '',
   };
   return { to: user.email, type, ...renderTemplate({ template, vars, restaurant, brand, lang }) };
 }

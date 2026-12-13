@@ -11,7 +11,7 @@ import { langOf } from '../core/i18n.js';
 import { canManageSchedule } from '../core/roles.js';
 import { notificationTemplateEmail, typeOfNote, typeOn } from '../core/email-templates.js';
 import { loadSheetModel, schedulePdf, pdfFileName } from '../core/schedule-pdf.js';
-import { deliverable } from './email.js';
+import { deliverable, postedSetupEmail } from './email.js';
 
 const MAX_ATTACHMENT = 2 * 1024 * 1024; // a schedule is ~20–60 KB; anything near this is a mistake, not a schedule
 
@@ -31,9 +31,10 @@ export async function weekPdf({ store, actor, weekStart, lang = 'en', rooms = []
  * The emails for new notifications: [{ ...message, attach? }] for sendNotificationEmails. Pure (no sending).
  * @param {object} o  { notes, store, settings, appUrl, brand }
  */
-export function notificationMessages({ notes, store, settings: st, appUrl, brand }) {
+export function notificationMessages({ notes, store, settings: st, appUrl, brand, skip = null }) {
   const out = [];
   for (const n of notes) {
+    if (skip?.has(n.userId) && n.kind === 'schedulePosted') continue; // they get the setup email instead (below)
     const u = store.get('users', n.userId);
     // Notification emails need the person's email consent; account emails (invites, resets, links) don't.
     if (!u || u.active === false || !emailConsentOf(u) || !deliverable(u.email)) continue;
@@ -48,8 +49,8 @@ export function notificationMessages({ notes, store, settings: st, appUrl, brand
 }
 
 /** Send them: plain ones in Resend batches, ones with the PDF one by one. Never throws (errors are logged). */
-export async function sendNotificationEmails({ notes, store, settings, appUrl, brand, mailer, idempotencyKey }) {
-  const list = notificationMessages({ notes, store, settings, appUrl, brand });
+export async function sendNotificationEmails({ notes, store, settings, appUrl, brand, mailer, idempotencyKey, skip = null }) {
+  const list = notificationMessages({ notes, store, settings, appUrl, brand, skip });
   if (!list.length) return { sent: 0 };
   const pdfs = new Map(); // one PDF per language
   for (const item of list) {
@@ -65,4 +66,49 @@ export async function sendNotificationEmails({ notes, store, settings, appUrl, b
     if (pdf && pdf.bytes.length <= MAX_ATTACHMENT) item.message.attachments = [{ filename: pdf.filename, content: Buffer.from(pdf.bytes).toString('base64') }];
   }
   return mailer.sendMany(list.map((x) => x.message), { idempotencyKey });
+}
+
+// ---------- the schedule was posted to someone who hasn't set up their account ----------
+// They can't get notification emails (those need the consent they give while setting up), so a posted week
+// brings them an invitation in publish words instead: "Your schedule is posted. Set up your account to see it."
+// The link opens the welcome wizard (#/welcome?token=…), like any invitation. Account email, so no consent needed.
+// Not twice within SETUP_GAP_HOURS (a week posted twice in a row, or an invite a manager just sent).
+// The restaurant can turn it off: settings.publishInvites === false.
+export const SETUP_GAP_HOURS = 20;
+
+/** Who gets the setup email for these new notifications: [{ user, week, lang }]. Pure. */
+export function postedSetupList({ notes, store, settings: st = {}, now = new Date() }) {
+  if (st.publishInvites === false) return [];
+  const out = [];
+  const seen = new Set();
+  for (const n of notes) {
+    if (n.kind !== 'schedulePosted' || seen.has(n.userId)) continue;
+    const u = store.get('users', n.userId);
+    // Set up = signed in before, or already agreed to notification emails (which happens while setting up).
+    if (!u || u.active === false || u.lastLoginAt || emailConsentOf(u) || !deliverable(u.email)) continue;
+    if (u.invitedAt && now - new Date(u.invitedAt) < SETUP_GAP_HOURS * 3600 * 1000) continue;
+    seen.add(u.id);
+    const lang = langOf(u, st);
+    const a = n.args?.[lang] || n.args?.en || [];
+    const week = a.length >= 2 ? (lang === 'es' ? `${a[0]} al ${a[1]}` : `${a[0]} – ${a[1]}`) : '';
+    out.push({ user: u, week, lang });
+  }
+  return out;
+}
+
+/**
+ * Send them: one invitation link each (7 days, single use), then invitedAt is stamped. Never throws.
+ * @param {object} o  { notes, store, settings, appUrl, brand, restaurant, mailer, createToken(userId), stamp(ids), now }
+ */
+export async function sendPostedSetupEmails({ notes, store, settings, appUrl, brand, restaurant, mailer, createToken, stamp, now = new Date(), idempotencyKey, list = null }) {
+  list = list || postedSetupList({ notes, store, settings, now });
+  if (!list.length || !mailer?.enabled) return { sent: 0 };
+  const messages = [];
+  for (const { user, week, lang } of list) {
+    const token = await createToken(user.id);
+    messages.push(postedSetupEmail({ user, link: `${appUrl}/#/welcome?token=${token}`, restaurant, brand, week, lang }));
+  }
+  await mailer.sendMany(messages, { idempotencyKey });
+  await stamp(list.map((x) => x.user.id));
+  return { sent: messages.length };
 }
