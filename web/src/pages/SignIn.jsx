@@ -97,8 +97,9 @@ function EnrollStep({ ticket, onDone, onBack }) {
 /** The sign-in screen: password, passkey, email link, forgot password. intro: a line above the form (connecting Claude). */
 export function SignIn({ onDone, emailEnabled, intro = null }) {
   const t = useT();
-  const [mode, setMode] = useState('login'); // login | forgot | sent | link | linkSent
-  const [email, setEmail] = useState('');
+  const [mode, setMode] = useState('login'); // login | forgot | sent | link | linkSent | setup | setupSent
+  // From an email's button (?e=…: core/email-templates.js signInHint): the address it went to, filled in.
+  const [email, setEmail] = useState(() => { try { return new URLSearchParams(location.hash.split('?')[1] || '').get('e') || ''; } catch { return ''; } });
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState(null);
@@ -112,26 +113,29 @@ export function SignIn({ onDone, emailEnabled, intro = null }) {
     setBusy(true); setErr('');
     try {
       if (mode === 'forgot') { await forgotPassword(email); setMode('sent'); }
+      // Not set up yet: the same request emails them the setup link (server/auth.js /api/auth/forgot).
+      else if (mode === 'setup') { await forgotPassword(email); setMode('setupSent'); }
       else if (mode === 'link') { await requestLink(email, code); setMode('linkSent'); }
       else setStep(await passwordStep(email, password));
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
-  if (mode === 'sent' || mode === 'linkSent') return (
+  if (mode === 'sent' || mode === 'linkSent' || mode === 'setupSent') return (
     <AuthCard onSubmit={(e) => { e.preventDefault(); back(); }}>
-      <div className="alert ok"><Icon name="send" size={16} />{mode === 'sent' ? t('main.ifEmailHasAnAccount', { email }) : t('signin.linkSent', { email })}</div>
+      <div className="alert ok"><Icon name="send" size={16} />{mode === 'sent' ? t('main.ifEmailHasAnAccount', { email }) : mode === 'setupSent' ? t('signin.setupSent', { email }) : t('signin.linkSent', { email })}</div>
       <button className="btn block">{t('main.backToSignIn')}</button>
     </AuthCard>
   );
   return (
     <AuthCard onSubmit={submit} top={mode === 'login' ? intro : null}>
       {mode === 'forgot' && <div className="small muted">{t('main.enterYourSignInEmail')}</div>}
+      {mode === 'setup' && <div><b className="auth-title">{t('signin.setupTitle')}</b><div className="small muted">{t('signin.setupHelp')}</div></div>}
       {mode === 'link' && <div><b className="auth-title">{t('signin.emailLinkTitle')}</b><div className="small muted">{t('signin.emailLinkHelp')}</div></div>}
-      <label className="field"><span>{t('common.email')}</span><input className="input" type="email" autoComplete="username webauthn" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></label>
-      {mode === 'login' && <label className="field"><span>{t('main.password')}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>}
+      <label className="field"><span>{t('common.email')}</span><input className="input" type="email" autoComplete="username webauthn" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={!email} /></label>
+      {mode === 'login' && <label className="field"><span>{t('main.password')}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus={!!email} /></label>}
       {mode === 'link' && <CodeInput value={code} onChange={setCode} autoFocus={false} label={t('signin.codeFromApp')} />}
       {err && <div className="alert bad">{err}</div>}
       <button className="btn primary block" disabled={busy || (mode === 'link' && !codeReady(code))}>
-        {mode === 'forgot' ? (busy ? t('main.sending') : t('main.emailMeAResetLink')) : mode === 'link' ? (busy ? t('main.sending') : t('signin.sendLink')) : (busy ? t('main.signingIn') : t('main.signIn'))}
+        {mode === 'setup' ? (busy ? t('main.sending') : t('signin.setupSend')) : mode === 'forgot' ? (busy ? t('main.sending') : t('main.emailMeAResetLink')) : mode === 'link' ? (busy ? t('main.sending') : t('signin.sendLink')) : (busy ? t('main.signingIn') : t('main.signIn'))}
       </button>
       {mode === 'login' && <>
         <div className="or-line"><span>{t('signin.or')}</span></div>
@@ -139,7 +143,10 @@ export function SignIn({ onDone, emailEnabled, intro = null }) {
         {emailEnabled && <button type="button" className="btn block" onClick={() => { setErr(''); setMode('link'); }}><Icon name="mail" />{t('signin.emailMeALink')}</button>}
       </>}
       {emailEnabled
-        ? <button type="button" className="btn ghost sm" onClick={() => { setErr(''); setMode(mode === 'login' ? 'forgot' : 'login'); }}>{mode === 'login' ? t('main.forgotYourPassword') : t('main.backToSignIn')}</button>
+        ? <>
+          <button type="button" className="btn ghost sm" onClick={() => { setErr(''); setMode(mode === 'login' ? 'forgot' : 'login'); }}>{mode === 'login' ? t('main.forgotYourPassword') : t('main.backToSignIn')}</button>
+          {mode === 'login' && <button type="button" className="btn ghost sm" onClick={() => { setErr(''); setMode('setup'); }}>{t('signin.firstTime')}</button>}
+        </>
         : <div className="help">{t('main.forgotYourPasswordAskA')}</div>}
     </AuthCard>
   );

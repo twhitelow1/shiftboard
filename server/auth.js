@@ -30,7 +30,7 @@ import { AppError } from '../core/service.js';
 import { generateSecret, verifyTotp, otpauthUrl } from './totp.js';
 import { createSecretBox } from './secret-box.js';
 import { DocDb } from './db.js';
-import { deliverable, resetEmail, signInLinkEmail, securityResetEmail } from './email.js';
+import { deliverable, resetEmail, inviteEmail, signInLinkEmail, securityResetEmail } from './email.js';
 
 export const TICKET_MINUTES = 10;
 export const MAX_LOGIN_ATTEMPTS = 10; // wrong passwords, per IP + email, per 15 minutes
@@ -482,6 +482,14 @@ export function createAuth(d) {
       if (u && u.active !== false && deliverable(u.email)) {
         // Sent in the background so the reply takes the same time whether or not the account exists.
         d.background((async () => {
+          // Never signed in (on the team, account not set up yet): the invitation to the welcome wizard instead,
+          // so they agree to the terms and secure their sign-in like any new person ("First time here?" on the sign-in screen).
+          if (!u.lastLoginAt) {
+            const token = await db.createToken(u.id, 'invite', 7 * 24 * 60);
+            await mailer.send(inviteEmail({ user: u, link: `${d.appUrl(req)}/#/welcome?token=${token}`, restaurant: d.restaurantName(), brand: d.brandOf(req), lang: d.langFor(u) }));
+            await db.run((s) => { s.update('users', u.id, { invitedAt: new Date().toISOString() }); }, { write: true });
+            return;
+          }
           const token = await db.createToken(u.id, 'reset', 60);
           await mailer.send(resetEmail({ user: u, link: `${d.appUrl(req)}/#/reset?token=${token}`, restaurant: d.restaurantName(), brand: d.brandOf(req), lang: d.langFor(u) }));
         })());

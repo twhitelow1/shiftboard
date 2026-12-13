@@ -8,7 +8,7 @@ import { once } from 'node:events';
 import { DocDb, openConnection, pgOptions } from '../server/db.js';
 import { openPglite } from '../server/pglite.js';
 import { createApp } from '../server/app.js';
-import { addDays, todayStr } from '../core/time.js';
+import { addDays, todayStr, weekStart as weekStartOf } from '../core/time.js';
 import { createMailer } from '../server/email.js';
 import { fakeResend } from './helpers/fake-resend.js';
 import { signIn, secondStep, onboard } from './helpers/signin.js';
@@ -319,6 +319,7 @@ test('forgot password emails a one-time link that resets the password, then the 
   const A = await emailApp(db);
   try {
     await setEmail(db, 'usr_styves', 'styves@rabbits.co');
+    await db.run((s) => s.update('users', 'usr_styves', { lastLoginAt: '2026-11-01T12:00:00.000Z' }), { write: true }); // has signed in before
     const anon = client(A.base);
     assert.deepEqual((await anon.post('/api/auth/forgot', { email: 'nobody@rabbits.co' })).body, { ok: true });
     assert.deepEqual((await anon.post('/api/auth/forgot', { email: 'Styves@Rabbits.co' })).body, { ok: true });
@@ -449,5 +450,57 @@ test('branding: admins upload a logo that everyone (and the sign-in page) can lo
     assert.notEqual((await staff.rpc('app.bootstrap')).body.result.me.emailNotifications, false);
     assert.equal((await admin.rpc('branding.removeLogo', {})).status, 200);
     assert.equal((await fetch(`${A.base}/api/branding/logo`)).status, 404);
+  } finally { await A.close(); await close(); }
+});
+
+// A posted week reaches people who never set up their account: a setup link into the welcome wizard,
+// not the plain publish email; people who have signed in get the publish email with their address on the button.
+test('a posted week emails a setup link to people who haven’t set up their account', async () => {
+  const { dbs: [db], close } = await instances(1);
+  const A = await emailApp(db);
+  try {
+    await setEmail(db, 'usr_styves', 'styves@rabbits.co'); // never signed in
+    await db.run((s) => s.update('users', 'usr_styves', { emailConsent: false, lastLoginAt: null }), { write: true }); // account not set up
+    await setEmail(db, 'usr_victor', 'victor@rabbits.co');
+    const victor = await client(A.base).login('victor@rabbits.co'); // signed in (and gets notification emails)
+    assert.equal((await victor.rpc('account.preferences', { emailNotifications: true })).status, 200);
+    const mgr = await client(A.base).login('moe@demo.shiftboard');
+    const ws = weekStartOf(addDays(todayStr(), 21));
+    for (const userId of ['usr_styves', 'usr_victor']) {
+      assert.equal((await mgr.rpc('shifts.save', { date: ws, start: '16:00', end: '22:00', jobCodeId: 'job_srv', userId })).status, 200);
+    }
+    await A.app.locals.settled();
+    const already = A.resend.emails().length;
+    assert.equal((await mgr.rpc('shifts.publish', { start: ws, end: addDays(ws, 6), attachPdf: false })).status, 200);
+    await A.app.locals.settled();
+    const sent = A.resend.emails().slice(already);
+    const toStyves = sent.filter((m) => m.to[0] === 'styves@rabbits.co');
+    assert.equal(toStyves.length, 1, 'one email, the setup one');
+    assert.match(toStyves[0].subject, /set up your account/i);
+    assert.ok(/#\/welcome\?token=[\w-]+/.test(toStyves[0].text), 'opens the welcome wizard');
+    const toVictor = sent.filter((m) => m.to[0] === 'victor@rabbits.co');
+    assert.ok(toVictor.length >= 1 && toVictor.every((m) => !/welcome\?token/.test(m.text)));
+    assert.ok(toVictor.some((m) => m.text.includes('#/my?e=victor%40rabbits.co')), 'the button fills in their email');
+    // Not again for a re-post the same day.
+    const n = A.resend.emails().length;
+    await mgr.rpc('shifts.unpublish', { start: ws, end: addDays(ws, 6), notify: false });
+    await mgr.rpc('shifts.publish', { start: ws, end: addDays(ws, 6), attachPdf: false });
+    await A.app.locals.settled();
+    assert.equal(A.resend.emails().slice(n).filter((m) => m.to[0] === 'styves@rabbits.co' && /welcome\?token/.test(m.text)).length, 0);
+  } finally { await A.close(); await close(); }
+});
+
+test('“First time here?”: someone on the team who never signed in gets the setup link, not a reset', async () => {
+  const { dbs: [db], close } = await instances(1);
+  const A = await emailApp(db);
+  try {
+    await setEmail(db, 'usr_styves', 'styves@rabbits.co');
+    const anon = client(A.base);
+    assert.deepEqual((await anon.post('/api/auth/forgot', { email: 'styves@rabbits.co' })).body, { ok: true });
+    await A.app.locals.settled();
+    const mail = A.resend.emails().at(-1);
+    assert.equal(mail.to[0], 'styves@rabbits.co');
+    assert.ok(/#\/welcome\?token=[\w-]+/.test(mail.text), 'the welcome wizard, so they accept the terms and secure their sign-in');
+    assert.ok((await db.run((s) => s.get('users', 'usr_styves'))).invitedAt);
   } finally { await A.close(); await close(); }
 });

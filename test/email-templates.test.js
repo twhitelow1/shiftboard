@@ -50,8 +50,11 @@ test('templates: the defaults are what notification emails always said', () => {
     const before = notificationEmail({ user, note, appUrl: 'https://app.test', restaurant: 'Test Bistro', lang });
     const now = notificationTemplateEmail({ note, user, settings: { restaurantName: 'Test Bistro' }, appUrl: 'https://app.test', lang });
     assert.equal(now.subject, before.subject);
-    assert.equal(now.text, before.text, lang);
-    assert.equal(now.html, before.html, lang);
+    // The button now carries the address it went to (?e=…) so the sign-in screen fills it in: otherwise the same.
+    const hinted = (x) => x.replaceAll('#/my?e=avery%40testbistro.co', '#/my');
+    assert.ok(now.text.includes('https://app.test/#/my?e=avery%40testbistro.co'), lang);
+    assert.equal(hinted(now.text), before.text, lang);
+    assert.equal(hinted(now.html), before.html, lang);
   }
   assert.equal(typeOfNote({ kind: 'schedulePosted' }), 'schedulePublished');
   assert.equal(typeOfNote({ kind: 'denied' }), 'tradeDenied');

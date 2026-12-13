@@ -10,7 +10,7 @@ import { waitUntil } from '@vercel/functions';
 import { canChangeSettings, canManageUser, canManageSchedule } from '../core/roles.js';
 import { createMailer, deliverable, notificationEmail, inviteEmail, resetEmail, testEmail, superAdminEmail } from './email.js';
 import { createChannels } from './channels.js';
-import { sendNotificationEmails } from './notify-email.js';
+import { sendNotificationEmails, sendPostedSetupEmails, postedSetupList } from './notify-email.js';
 import { mountSchedulePdf } from './schedule-pdf-routes.js';
 import { trainingRoutes } from './training-routes.js';
 import { eightySixRoutes } from './eighty-six-routes.js';
@@ -216,8 +216,15 @@ export function createApp({ db, env = process.env, staticDir, mailer = createMai
     const notes = changes.filter((c) => c.col === 'notifications' && c.isNew).map((c) => c.doc);
     if (!notes.length) return;
     const st = createService(db.store).settings();
+    // A posted week also invites the people on it who haven't set up their account (server/notify-email.js).
+    // They get that instead of the plain publish email.
+    const setup = postedSetupList({ notes, store: db.store, settings: st, now: new Date(now()) });
+    if (setup.length) {
+      background(sendPostedSetupEmails({ notes, list: setup, store: db.store, settings: st, appUrl: appUrl(req), brand: brandOf(req), restaurant: restaurantName(), mailer,
+        createToken: (id) => db.createToken(id, 'invite', 7 * 24 * 60), stamp: (ids) => stamp(ids, 'invitedAt'), idempotencyKey: `setup-${notes[0].id}` }));
+    }
     if (st.emailNotifications === false) return;
-    background(sendNotificationEmails({ notes, store: db.store, settings: st, appUrl: appUrl(req), brand: brandOf(req), mailer, idempotencyKey: `ntf-${notes[0].id}` }));
+    background(sendNotificationEmails({ notes, store: db.store, settings: st, appUrl: appUrl(req), brand: brandOf(req), mailer, idempotencyKey: `ntf-${notes[0].id}`, skip: new Set(setup.map((x) => x.user.id)) }));
   }
 
   // Phone notifications and text messages (server/channels.js): sent after the commit too, never failing the request.

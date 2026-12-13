@@ -53,7 +53,7 @@ installErrorReporting({ enabled: !IS_DEMO, lang: getLang });
 export { BrandMark }; // the sign-in card lives in pages/AuthCard.jsx now
 
 function useHashRoute() {
-  const get = () => (location.hash.replace(/^#\/?/, '') || '').split('/');
+  const get = () => (location.hash.replace(/^#\/?/, '').split('?')[0] || '').split('/'); // the route, without ?query (read with hashParams)
   const [parts, setParts] = useState(get);
   useEffect(() => {
     const on = () => { setParts(get()); window.scrollTo(0, 0); };

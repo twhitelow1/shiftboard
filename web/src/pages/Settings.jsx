@@ -138,6 +138,7 @@ export default function Settings({ parts = [] }) {
           ? <div className="alert ok"><Icon name="check" size={16} />{t('settings.connectedToResendEmailsCome', { emailFrom })}</div>
           : <div className="alert warn"><Icon name="alert" size={16} />{managed ? t('platform.askDublowEmail') : t('settings.notSetUpYetAdd')}</div>}
         <label className="check"><input type="checkbox" checked={s.emailNotifications !== false} onChange={set('emailNotifications')} disabled={!emailEnabled} />{t('settings.emailStaffACopyOf')}</label>
+        <label className="check"><input type="checkbox" checked={s.publishInvites !== false} onChange={set('publishInvites')} disabled={!emailEnabled} />{t('settings.publishInvites')}</label>
         <div className="help">{t('settings.peopleYouAddWithAn')}</div>
         <div className="row wrap" style={{ gap: 8 }}><a className="btn sm" href="#/settings/emails"><Icon name="mail" />{t('emailTemplates.open')}</a>
           <span className="help" style={{ margin: 0 }}>{t('emailTemplates.openHelp')}</span></div>
