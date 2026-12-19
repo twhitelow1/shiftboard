@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { applyBranding, logoUrl } from './theme.js';
-import { call, logout, IS_DEMO, demoPersonas, demoSwitch, demoCurrent, getConfig, billingPortal } from './api.js';
+import { call, logout, IS_DEMO, IS_TRAINING, demoPersonas, demoSwitch, demoCurrent, getConfig, billingPortal } from './api.js';
 import { Ctx, Icon, Avatar, useToasts, Modal, setStartTimesOnly } from './ui.jsx';
 import { canManageSchedule, canChangeSettings, canManageEvents, canApprove, roleLabel, useCustomRoles } from '../../core/roles.js';
 import ScheduleLog, { MyChanges } from './pages/ScheduleLog.jsx';
@@ -47,6 +47,9 @@ import ErrorBoundary from './ErrorBoundary.jsx';
 import ReportProblem from './pages/ReportProblem.jsx';
 import { installErrorReporting } from './errors.js';
 import { getLang } from './i18n/index.js';
+import './tour.css';
+import { Tour, LearnButton, practiceRole } from './Tour.jsx'; // guided tours and Learn this feature
+import { enterTraining, exitTraining, takePendingTour } from './training.js'; // Training mode: practice data in this tab
 
 // Crashes go to DubLow Digital (web/src/errors.js, Errors & reports in the console). Not from the demo: no server.
 installErrorReporting({ enabled: !IS_DEMO, lang: getLang });
@@ -199,6 +202,7 @@ function App() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [viewAsOpen, setViewAsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false); // Report a problem
+  const [tour, setTour] = useState(null); // the guided tour running (web/src/tours.js)
   const [toast, toasts] = useToasts();
   const parts = useHashRoute();
   const [config, setConfig] = useState({ email: false, emailFrom: null });
@@ -222,6 +226,9 @@ function App() {
   }, [toast]);
 
   useEffect(() => { load(); }, [load, version]);
+  // Training mode opened from Learn this feature (or the menu): its tour starts once the practice data is in.
+  const booted = !!boot;
+  useEffect(() => { if (booted && IS_TRAINING) { const pending = takePendingTour(); if (pending) setTour(pending); } }, [booted]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   // ----- language (web/src/i18n): the person's, the restaurant's, this device's or the browser's -----
@@ -321,12 +328,14 @@ function App() {
   }[route] || Schedule;
 
   const signOut = async () => { await logout(); setBoot(null); setAuthed(false); };
+  const startTraining = () => enterTraining({ role: practiceRole(ctx.me, ctx.isMgr), tour: 'start', route: '' });
   const exitView = () => endView({ refresh, toast });
   // View as: a bright banner the whole time (with the header, so it never scrolls away) and a frame around the screen.
   const header = (
     <header className="topbar">
       <span className="mobile-only topbar-logo"><BrandMark name={ctx.settings.restaurantName} logo={logoUrl(ctx.settings, IS_DEMO)} size={28} /></span>
       <h1 className="topbar-title"><span className="desktop-only">{t(current.label)}</span><span className="mobile-only">{t(PHONE_TITLE[current.key] || current.label)}</span></h1>
+      {!ctx.viewAs && <LearnButton route={route} me={ctx.me} isMgr={ctx.isMgr} onStart={setTour} />}
       {ctx.canViewAs && <ViewAsButton onOpen={() => setViewAsOpen(true)} />}
       <LanguageSwitch />
       <button className="btn ghost icon topbar-bell" onClick={() => setNotifOpen(true)} aria-label={t('main.notifications')} style={{ position: 'relative' }}>
@@ -359,7 +368,7 @@ function App() {
                 <div key={g || 'main'}>
                   {g && <button className="nav-section" aria-expanded={open} onClick={() => toggleGroup(g)}>{t(`main.navGroup_${g}`)}<Icon name={open ? 'down' : 'right'} size={14} /></button>}
                   {open && items.map((n) => (
-                    <button key={n.key} className={`nav-item ${route === n.key ? 'active' : ''}`} onClick={() => go(n.key)}>
+                    <button key={n.key} data-tour={`nav-${n.key}`} className={`nav-item ${route === n.key ? 'active' : ''}`} onClick={() => go(n.key)}>
                       <Icon name={n.icon} />{t(n.label)}
                       {n.badge && badges[n.badge] > 0 && <span className="count">{badges[n.badge]}</span>}
                     </button>
@@ -376,6 +385,7 @@ function App() {
                 <div className="tiny" style={{ color: '#94a3b8' }}>{roleLabel(ctx.me, lang)}</div>
               </div>
             </div>
+            {!IS_DEMO && !ctx.viewAs && <button className="nav-item" onClick={startTraining} title={t('trainingMode.enterTip')}><Icon name="help" />{t('trainingMode.enter')}</button>}
             {!IS_DEMO && <button className="nav-item" onClick={() => setReportOpen(true)}><Icon name="alert" />{t('report.menu')}</button>}
             {ctx.viewAs ? <button className="nav-item" onClick={exitView}><Icon name="x" />{t('viewAs.exitView')}</button>
               : !IS_DEMO && <button className="nav-item" onClick={signOut}><Icon name="logout" />{t('main.signOut')}</button>}
@@ -383,7 +393,7 @@ function App() {
         </aside>
 
         <div className="main">
-          {IS_DEMO && <DemoBar onSwitch={refresh} />}
+          {IS_TRAINING ? <TrainingBar onSwitch={refresh} onTour={() => setTour('start')} route={route} /> : IS_DEMO && <DemoBar onSwitch={refresh} />}
           <TenantBanners onEndSupport={signOut} />
           {ctx.viewAs ? <div className="viewas-head"><ViewAsBanner onSwitch={() => setViewAsOpen(true)} />{header}</div> : header}
           <main className="content">
@@ -398,7 +408,7 @@ function App() {
             { key: 'swaps', label: t('main.swaps'), icon: 'swap', badge: badges.swaps },
             ctx.isMgr && ctx.has('events') ? { key: 'events', label: t('common.events'), icon: 'glass' } : { key: 'timeoff', label: t('main.timeOff'), icon: 'sun' },
           ].filter((n) => nav.some((x) => x.key === n.key)).map((n) => (
-            <button key={n.key} className={route === n.key ? 'active' : ''} onClick={() => go(n.key)}>
+            <button key={n.key} data-tour={`nav-${n.key}`} className={route === n.key ? 'active' : ''} onClick={() => go(n.key)}>
               <Icon name={n.icon} />{n.label}
               {n.badge > 0 && <span className="dot" />}
             </button>
@@ -415,6 +425,7 @@ function App() {
                   {n.badge && badges[n.badge] > 0 && <span className="count">{badges[n.badge]}</span>}
                 </div>
               ))}
+              {!IS_DEMO && !ctx.viewAs && <div className="list-item click" onClick={startTraining}><Icon name="help" size={20} /><span style={{ fontWeight: 600 }}>{t('trainingMode.enter')}</span></div>}
               {!IS_DEMO && <div className="list-item click" onClick={() => { setMoreOpen(false); setReportOpen(true); }}><Icon name="alert" size={20} /><span style={{ fontWeight: 600 }}>{t('report.menu')}</span></div>}
               {ctx.canViewAs && <div className="list-item click" onClick={() => { setMoreOpen(false); setViewAsOpen(true); }}><Icon name="eye" size={20} /><span style={{ fontWeight: 600 }}>{t('main.viewAs')}</span></div>}
               {ctx.viewAs ? <div className="list-item click" onClick={() => { setMoreOpen(false); exitView(); }}><Icon name="x" size={20} /><span style={{ fontWeight: 600 }}>{t('viewAs.exitView')}</span></div>
@@ -426,6 +437,7 @@ function App() {
         {notifOpen && <Notifications viewing={!!ctx.viewAs} onClose={() => { setNotifOpen(false); refresh(); }} />}
         {viewAsOpen && <ViewAsDialog onClose={() => setViewAsOpen(false)} />}
         {ctx.viewAs && <div className="viewas-frame" aria-hidden="true" />}
+        {tour && <Tour key={tour} tourId={tour} available={(k) => nav.some((n) => n.key === k)} go={go} onClose={() => setTour(null)} />}
         {toasts}
       </div>
     </Ctx.Provider>
@@ -447,6 +459,27 @@ function DemoBar({ onSwitch }) {
           {personas.map((p) => <option key={p.id} value={p.id}>{p.name} ({roleLabel(p.role, t.lang)})</option>)}
         </select>
       </label>
+    </div>
+  );
+}
+
+/** Training mode's bar (web/src/training.js): it's practice, who you practice as, the tour, and the way out. */
+function TrainingBar({ onSwitch, onTour, route }) {
+  const t = useT();
+  const [cur, setCur] = useState(demoCurrent());
+  const personas = useMemo(() => demoPersonas(), []);
+  return (
+    <div className="demo-bar training-bar no-print">
+      <strong>{t('trainingMode.banner')}</strong>
+      <span className="desktop-only" style={{ opacity: .9 }}>{t('trainingMode.bannerHelp')}</span>
+      <span className="spacer" />
+      <label className="row desktop-only" style={{ gap: 6 }}><span>{t('trainingMode.practiceAs')}</span>
+        <select value={cur} onChange={(e) => { demoSwitch(e.target.value); setCur(e.target.value); onSwitch(); location.hash = '#/'; }}>
+          {personas.map((p) => <option key={p.id} value={p.id}>{p.name} ({roleLabel(p.role, t.lang)})</option>)}
+        </select>
+      </label>
+      <button className="btn sm" onClick={onTour}><Icon name="help" />{t('trainingMode.startTour')}</button>
+      <button className="btn sm" data-tour="exit-training" onClick={() => exitTraining(route)}><Icon name="x" />{t('trainingMode.exit')}</button>
     </div>
   );
 }

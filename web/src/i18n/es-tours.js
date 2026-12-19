@@ -1,0 +1,111 @@
+// El modo de práctica y los recorridos guiados (web/src/training.js, web/src/tours.js, web/src/Tour.jsx), en español.
+// Mismas claves que en-tours.js.
+export default {
+  trainingMode: {
+    learn: 'Aprende esta función',
+    learnTip: 'Haz clic para hacer un recorrido guiado por esta función',
+    enter: 'Modo de práctica',
+    enterTip: 'Practica con datos de ejemplo y un recorrido guiado. Nada de lo que hagas ahí es real.',
+    banner: 'Modo de práctica',
+    bannerHelp: 'Todo aquí son datos de práctica. Nada de lo que hagas se guarda ni se le envía a nadie.',
+    practiceAs: 'Practicar como',
+    startTour: 'Recorrido guiado',
+    exit: 'Salir de la práctica',
+    step: 'Paso {n} de {total}',
+    back: 'Atrás',
+    next: 'Siguiente',
+    done: 'Listo',
+    end: 'Terminar el recorrido',
+  },
+  tours: {
+    start: {
+      welcome: { title: 'Bienvenido al modo de práctica', body: 'Esta es una copia de práctica de ShiftBoard con personas, turnos y eventos de ejemplo. Explora y prueba lo que quieras: nada aquí es real y nadie recibe notificaciones.' },
+      menu: { title: 'Tu menú', body: 'Aquí están todas tus pantallas. Lo que ves depende de tu rol: un mesero y un gerente ven menús distintos.' },
+      my: { title: 'Mis turnos', body: 'Tu próximo turno y las semanas siguientes, cuando un gerente las publica. Es la pantalla que casi todos abren cada día.' },
+      schedule: { title: 'El horario', body: 'La semana de todo el equipo. Los gerentes lo arman y lo publican aquí; los demás ven quién trabaja y cuándo.' },
+      swaps: { title: 'Cambios y turnos libres', body: '¿No puedes ir a un turno? Ofrécelo aquí, o toma uno que alguien ofrece. Un gerente aprueba el cambio.' },
+      timeoff: { title: 'Días libres', body: 'Pide tus días libres con anticipación para que no te pongan en el horario.' },
+      bell: { title: 'Notificaciones', body: 'Aquí llegan los horarios nuevos, los cambios aprobados y los anuncios, y también a tu teléfono y correo si los activas.' },
+      learn: { title: 'Aprende cualquier pantalla', body: 'En cualquier pantalla, haz clic en “Aprende esta función” para un recorrido corto solo de esa página.' },
+      done: { title: 'Ya estás listo', body: 'Sigue practicando todo lo que quieras. Cuando termines, haz clic en Salir de la práctica para volver a la app real.' },
+    },
+    schedule: {
+      intro: { title: 'El horario', body: 'Los turnos de todos en la semana, por puesto. Los gerentes lo arman; el personal lo ve cuando se publica.' },
+      week: { title: 'Elige la semana', body: 'Desde esta barra cambias de semana, copias la anterior, imprimes y publicas el horario.' },
+      grid: { title: 'La semana de un vistazo', body: 'Cada fila es una persona y cada columna un día. Los borradores no los ve el personal hasta que se publican.' },
+      shift: { title: 'Abre un turno', body: 'Haz clic en un turno para cambiar la hora, pasárselo a otra persona o borrarlo. Pruébalo: son datos de ejemplo.' },
+      publish: { title: 'Publícalo', body: 'Cuando la semana esté bien, publícala. Todos reciben sus turnos, y quien no ha activado su cuenta recibe una invitación.' },
+    },
+    my: {
+      intro: { title: 'Mis turnos', body: 'Tu propio horario: primero el próximo turno, después el resto de la semana y más adelante.' },
+      next: { title: 'Tu próximo turno', body: 'Cuándo y dónde trabajas, con el evento o la sección que te toca.' },
+      list: { title: 'Lo que viene', body: 'Todos tus turnos publicados. Haz clic en uno para ofrecerlo o ver quién más trabaja.' },
+      practice: { title: 'Pruébalo', body: 'Usa “Practicar como” arriba para ver Mis turnos como otra persona.' },
+    },
+    calendar: {
+      intro: { title: 'Calendario', body: 'El mes de un vistazo: turnos, eventos y días libres juntos.' },
+      controls: { title: 'Muévete', body: 'Cambia de mes y elige qué mostrar.' },
+      content: { title: 'Qué hay', body: 'Haz clic en un día para ver quién trabaja y qué está pasando.' },
+    },
+    swaps: {
+      intro: { title: 'Cambios y turnos libres', body: 'Donde los turnos cambian de manos: ofertas, turnos para tomar y cambios que esperan a un gerente.' },
+      tabs: { title: 'Elige una lista', body: 'Turnos libres que puedes tomar, tus ofertas y (para gerentes) los cambios por aprobar.' },
+      content: { title: 'Toma o aprueba', body: 'Haz clic en un turno para tomarlo. Los gerentes aprueban o rechazan cada cambio desde aquí.' },
+      practice: { title: 'Pruébalo', body: 'Ofrece un turno de ejemplo y luego cambia “Practicar como” a un gerente para aprobarlo.' },
+    },
+    timeoff: {
+      intro: { title: 'Días libres', body: 'Las solicitudes de días libres y sus respuestas.' },
+      tabs: { title: 'Elige una lista', body: 'Próximas, pasadas y (para gerentes) las solicitudes que esperan respuesta.' },
+      action: { title: 'Pide días libres', body: 'Elige los días y agrega una nota. Tu gerente la ve enseguida.' },
+      content: { title: 'Solicitudes', body: 'Cada solicitud con sus días y si se aprobó.' },
+    },
+    86: {
+      intro: { title: 'La lista 86', body: 'Lo que se acabó en la cocina y el bar ahora mismo, para que nadie lo venda.' },
+      tabs: { title: 'Elige una lista', body: 'Comida, bebidas y lo que volvió a haber.' },
+      action: { title: 'Marca un 86', body: 'Avisa que algo se acabó. Todos los que están en turno lo ven.' },
+      content: { title: 'Agotado ahora', body: 'Marca un producto como disponible cuando vuelva a haber.' },
+    },
+    stock: {
+      intro: { title: 'Listas de surtido', body: 'Qué subir, reponer o pedir, compartido entre quienes están en turno.' },
+      tabs: { title: 'Elige una lista', body: 'Listas en curso, plantillas y el catálogo de productos.' },
+      action: { title: 'Empieza una lista', body: 'Una lista rápida para ahora o una plantilla que usas cada turno.' },
+      content: { title: 'Avanza', body: 'Marca los productos al terminarlos; quien siga puede continuar donde te quedaste.' },
+    },
+    recipes: {
+      intro: { title: 'Recetas', body: 'Cócteles de la casa, jarabes y preparaciones, como los hace tu restaurante.' },
+      action: { title: 'Agrega una receta', body: 'Los gerentes agregan recetas con sus medidas, copa y decoración.' },
+      content: { title: 'Busca una', body: 'Abre cualquier receta para ver cómo se prepara, los lotes y las notas.' },
+    },
+    training: {
+      intro: { title: 'Capacitación', body: 'Lo que necesitas saber del menú para tu puesto: qué hay y qué decir de cada cosa.' },
+      tabs: { title: 'Elige un tema', body: 'Comida, bebidas y las tarjetas para practicar.' },
+      content: { title: 'Estudia', body: 'Repasa las tarjetas y los cuestionarios a tu ritmo.' },
+    },
+    learning: {
+      intro: { title: 'Aprendizaje', body: 'Pasos de bienvenida, aprobaciones, cuestionarios y políticas para leer.' },
+      tabs: { title: 'Elige una sección', body: 'Lo que te falta, lo que ya terminaste y (para gerentes) lo que hay que aprobar.' },
+      content: { title: 'Tu avance', body: 'Cada elemento muestra lo que falta. Termínalos para ganar puntos e insignias.' },
+    },
+    events: {
+      intro: { title: 'Eventos y BEO', body: 'Eventos privados y sus órdenes de banquete: el menú, los horarios y el personal.' },
+      action: { title: 'Agrega un evento', body: 'Agrégalo a mano o importa un BEO, y el personal se ajusta.' },
+      content: { title: 'Próximos eventos', body: 'Haz clic en un evento para ver los detalles, los salones y quién trabaja.' },
+    },
+    announcements: {
+      intro: { title: 'Anuncios', body: 'Mensajes para el equipo, en la app, el teléfono y el correo.' },
+      tabs: { title: 'Elige una vista', body: 'Los anuncios recientes y uno nuevo para escribir.' },
+      content: { title: 'Lee y envía', body: 'Los gerentes eligen quién recibe cada mensaje y cómo. En el modo de práctica no se envía nada de verdad.' },
+    },
+    tips: {
+      intro: { title: 'Propinas', body: 'Tu parte del fondo de propinas y cómo se calculó.' },
+      controls: { title: 'Elige la semana', body: 'Cambia de semana para ver cada pago.' },
+      content: { title: 'Tus propinas', body: 'El monto, tus horas y las reglas del fondo, explicadas.' },
+    },
+    team: {
+      intro: { title: 'Equipo', body: 'Todas las personas que trabajan aquí, sus puestos y el estado de su cuenta.' },
+      tabs: { title: 'Personas y puestos', body: 'La lista del equipo y los puestos en los que se programa a cada uno.' },
+      action: { title: 'Agrega a alguien', body: 'Agrega a una persona nueva y envíale una invitación para activar su cuenta.' },
+      content: { title: 'El equipo', body: 'Haz clic en una persona para cambiar su rol, sus puestos o sus datos de contacto.' },
+    },
+  },
+};

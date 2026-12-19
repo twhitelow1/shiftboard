@@ -1,0 +1,28 @@
+/* Guided tours and training mode (web/src/Tour.jsx, web/src/training.js) */
+.tour { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
+/* The spotlight: a clear hole in a dimmed screen. The page under it stays clickable, so people can try things. */
+.tour-spot { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .55); outline: 3px solid var(--brand); outline-offset: 0;
+  transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease; }
+.tour-dim { position: fixed; inset: 0; background: rgba(15, 23, 42, .55); }
+.tour-pop { position: fixed; pointer-events: auto; padding: 14px 16px; box-shadow: 0 18px 50px rgba(15, 23, 42, .35); animation: tour-in .2s ease; }
+.tour-step { font-size: 12px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .04em; }
+.tour-title { margin: 6px 0 4px; font-size: 17px; }
+.tour-body { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.tour-dots { display: flex; gap: 5px; margin-bottom: 10px; }
+.tour-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--border); }
+.tour-dots span.on { width: 16px; background: var(--brand); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-pop { transition: none; animation: none; } }
+
+/* "Learn this feature" and its hover tip */
+.learn-wrap { position: relative; display: inline-flex; }
+.learn-btn { color: var(--brand); font-weight: 600; gap: 6px; }
+.learn-tip { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: 240px; padding: 7px 10px; border-radius: 8px;
+  background: #0f172a; color: #fff; font-size: 12.5px; line-height: 1.35; font-weight: 500; z-index: 60;
+  opacity: 0; transform: translateY(-3px); pointer-events: none; transition: opacity .15s ease, transform .15s ease; }
+.learn-tip::before { content: ''; position: absolute; top: -5px; right: 14px; border: 5px solid transparent; border-top: 0; border-bottom-color: #0f172a; }
+.learn-wrap:hover .learn-tip, .learn-btn:focus-visible + .learn-tip { opacity: 1; transform: none; }
+
+/* The training mode bar, in place of the demo's */
+.demo-bar.training-bar { background: linear-gradient(90deg, #b45309, #d97706); }
+.training-bar .btn { background: rgba(255, 255, 255, .16); color: #fff; border-color: rgba(255, 255, 255, .35); height: 26px; font-size: 12.5px; }

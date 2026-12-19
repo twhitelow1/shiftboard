@@ -387,6 +387,8 @@ export const ERRORS_ES = {
   'DubLow Digital sets this one. Ask DubLow to change it.': 'Esto lo configura DubLow Digital. Pídele a DubLow que lo cambie.',
   'This restaurant’s account is paused. Contact DubLow Digital.': 'La cuenta de este restaurante está pausada. Comunícate con DubLow Digital.',
   'Restaurant not found': 'No encontramos ese restaurante',
+  // ----- Training mode (web/src/training.js): practice data in the browser, nothing reaches the server -----
+  'Not available in training mode. Nothing you do here is saved.': 'No está disponible en el modo de práctica. Nada de lo que hagas aquí se guarda.',
   'Not available while DubLow Digital is signed in for support': 'No está disponible mientras DubLow Digital tiene la sesión abierta para darte soporte',
   'Toast isn’t connected yet. Ask DubLow Digital to connect it.': 'Toast todavía no está conectado. Pídele a DubLow Digital que lo conecte.',
   // ----- Roles & features (core/role-features.js) and View as (core/view-as.js, server/view-as.js) -----
