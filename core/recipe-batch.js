@@ -145,11 +145,17 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 /** Batch sizes the panel offers. */
 export const BATCH_LITERS = [1, 1.75, 3];
+/** A quart container (a deli quart, 32 US fl oz), batched to fill it to the top. */
+export const QUART_ML = 32 * OZ_ML;
+export const QUART_LITERS = QUART_ML / 1000;
+/** Rounded down, like roundMl: a batch that fills a container never comes out over it. */
+const floorMl = (ml) => (ml < 100 ? Math.floor(ml + 1e-9) : Math.floor((ml + 1e-9) / 5) * 5);
 
 /**
  * The batch version of a cocktail.
  * recipe: { ingredients: [{ amount, unit, name, note, batch?, productId? }] }
  * size: { equal: true } (the default view: every ounce becomes a liter, so 2 oz → 2 L), { drinks } or { liters }
+ *   ({ liters, fill: true }: to fill a container, so each line rounds down and the batch never overflows it)
  * productCategoryOf(productId) → the linked product's category (or '')
  * → { mode, drinks, drinksWhole, liters, lines: [{ name, perDrinkMl, ml, liters, oz }], totalMl, totalLiters,
  *     perDrinkMl, perDrinkOz, fresh: [{ amount, unit, name, note }], warnings: [{ code, name }], empty }
@@ -172,7 +178,7 @@ export function computeBatch(recipe, size = {}, { productCategoryOf = () => '' }
   let drinks = mode === 'equal' ? 1000 / OZ_ML : mode === 'liters' ? (perDrink > 0 ? (wantLiters * 1000) / perDrink : 0) : wantDrinks > 0 ? wantDrinks : 1;
   drinks = Math.min(drinks, 100000);
   const lines = batch.map(({ ing, r }) => {
-    const ml = mode === 'equal' && r.unit === 'oz' ? Math.round((r.ml / OZ_ML) * 1000) : roundMl(r.ml * drinks);
+    const ml = mode === 'equal' && r.unit === 'oz' ? Math.round((r.ml / OZ_ML) * 1000) : (mode === 'liters' && size.fill ? floorMl : roundMl)(r.ml * drinks);
     return { name: ing.name, note: ing.note || '', amount: ing.amount, unit: r.unit, perDrinkMl: r2(r.ml), ml, liters: litersOf(ml), oz: r1(ml / OZ_ML) };
   });
   const totalMl = lines.reduce((t, l) => t + l.ml, 0);
