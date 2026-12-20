@@ -17,6 +17,7 @@ import StaffReviewsSettings, { StaffReviewsCard } from './StaffReviewsSettings.j
 import Ratings, { RatingsCard } from './Ratings.jsx'; // Settings → Ratings: the scale, skill-mix rules, the ratings grid (managers)
 import ScheduleRules, { ScheduleRulesCard } from './ScheduleRules.jsx'; // Settings → Scheduling rules: Draft with AI's rules and settings (managers)
 import { AnnouncementSettingsCard } from './Announcements.jsx'; // texts per person per day, quiet hours
+import { ChatSettingsCard } from './Chat.jsx'; // Team chat: on or off, who starts groups
 import RolesEditor, { RolesCard } from './RolesEditor.jsx'; // Settings → Roles & features
 import { ImpactSettingsCard } from './ImpactShared.jsx'; // Positive impact: notifications, alerts, words that are never names
 import { ReplySettingsCard } from './ReviewReplies.jsx'; // Google & Yelp reviews: review alerts, the reply's tone, sign-off and contact
@@ -147,6 +148,7 @@ export default function Settings({ parts = [] }) {
 
       <TextSettingsCard />
       <AnnouncementSettingsCard />
+      <ChatSettingsCard />
       <FeedbackSettingsCard />
       <ProductsCard />
       <SeasonsCard />

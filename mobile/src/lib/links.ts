@@ -47,6 +47,9 @@ export function routeForLink(link: string | undefined, has: (f: Feature) => bool
     case 'tips':
       if (!has('tips')) break;
       return a && DATE.test(a) ? { pathname: '/tips', params: { week: a } } : '/tips';
+    case 'chat':
+      // '#/chat/<id>': a chat message's notification (core/chat.js).
+      return a ? { pathname: '/chat/[id]', params: { id: a } } : '/chat';
     case 'announcements':
       // '#/announcements/<id>': an announcement from management (its push and its notification).
       if (!has('announcements') || !a) break;

@@ -41,6 +41,7 @@ import { SECRET_FIELDS, twoStepOf, twoStepMap, passwordProblem } from './auth-fa
 import { legalNameFor, legalNamePatch } from './names.js';
 import { tradeStatsApi } from './trade-stats.js';
 import { announcementApi } from './announcements.js';
+import { chatApi } from './chat.js'; // Team chat: direct messages, groups, position chats
 import { effectiveFeatures, roleAllows, roleRefusal, roleFeatureApi, ROLE_OFF } from './role-features.js';
 import { publishOptions, scheduleNotice } from './publish-notify.js';
 import { emailTemplateApi } from './email-templates.js';
@@ -1915,6 +1916,8 @@ export function createService(store, opts = {}) {
     ...layouts.api,
     // ----- trades & pickups by season, Settings → Seasons (core/trade-stats.js) -----
     ...tradeStatsApi({ store, settings, fail, needAuth, needMgr, needAdmin, isMgr, today, langOf: L, putSettings }),
+    // ----- Team chat: direct messages, group chats, a chat per position (core/chat.js) -----
+    ...chatApi({ store, now, settings, fail, needAuth, needAdmin, putSettings, notify }),
     // ----- announcements: in-app, push, email and texts from management (core/announcements.js) -----
     ...announcementApi({ store, now, settings, fail, needAuth, needAdmin, langOf: L, channels: opts.announce }),
     // ----- Feedback box: anonymous (or signed) suggestions, the readers' inbox, "You said, we did" (core/feedback.js) -----
@@ -2022,7 +2025,7 @@ export function createService(store, opts = {}) {
     return out;
   };
   // Import from a calendar page: programming.calendar.* (core/calendar-import.js; the page is read by server/calendar/).
-  Object.assign(api, calendarImportApi({ store, settings, fail, needAuth, now, layouts, api, langOf: L, logVia }));
+  Object.assign(api, calendarImportApi({ store, settings, fail, needAuth, now, today, layouts, api, langOf: L, logVia }));
   // Quick shifts from a schedule cell: shifts.move (same id, logged as a move) and days off (core/quick-shift.js). New RPCs only.
   Object.assign(api, quickShiftApi({ store, api, fail, needAuth, needMgr, isMgr, now, slog, saveShift, roleAllows, settings }));
   Object.assign(api, shiftPasteApi({ store, fail, needMgr, saveShift, conflictList, canManageUser, settings, pendingOf: conflicts.pendingOf })); // copy & paste a shift (core/shift-paste.js)

@@ -14,6 +14,7 @@ import { Icon } from '@/components/Icon';
 import { Badge, Card, ListRow, Notice, SectionTitle, Txt, useToast } from '@/components/ui';
 import { useI18n, type Lang } from '@/i18n';
 import { displayServer } from '@/lib/api';
+import { useChatSummary } from '@/lib/chat';
 import { confirm } from '@/lib/confirm';
 import { useAction, useErrorText, useRpc } from '@/lib/hooks';
 import { pushStatus, registerForPush, type PushStatus } from '@/lib/push';
@@ -24,6 +25,7 @@ import { showTimeOffTab, timeOffRoute } from '@/navigation';
 
 export default function More() {
   const { t, tn, chosen, setLang, date } = useI18n();
+  const chat = useChatSummary();
   const { me, boot, settings, server, client, signOut, accounts, openRestaurant, startAdding, colors, has, isLead, canApprove, version, isMgr } = useApp();
   const toast = useToast();
   const errorText = useErrorText();
@@ -88,6 +90,12 @@ export default function More() {
       {billing ? (
         <Notice tone={billing.kind === 'pastDue' ? 'bad' : 'warn'} icon="alert"
           text={billing.kind === 'pastDue' ? t('more.pastDue') : billing.daysLeft ? tn('more.trialEnds', billing.daysLeft) : t('more.trialEndsToday')} />
+      ) : null}
+
+      {chat.on ? (
+        <Card pad={false} style={{ overflow: 'hidden' }}>
+          <ListRow icon="users" title={t('chat.title')} sub={chat.unread ? tn('chat.unread', chat.unread) : t('chat.menuHelp')} onPress={() => router.push('/chat')} />
+        </Card>
       ) : null}
 
       {has('assistant') ? (
