@@ -35,7 +35,7 @@ import { readPlanCsv } from '../../core/floor-plan.js';
 import { incomingFromCsv, incomingFromImage } from '../../core/floor-import.js';
 import { parseCsv } from '../../core/adp-csv.js';
 import { wordHits, headerHits, chunkText } from '../../core/import-detect.js';
-import { readRecordsWithAi, readBeoWithAi, readFloorWithAi } from './import-ai.js';
+import { readRecordsWithAi, readBeoWithAi, readFloorWithAi, readProgrammingWithAi } from './import-ai.js';
 import { parseRecipeLines, recipeRecords, readRecipeDoc } from '../../core/recipe-import.js';
 
 const REGISTRY = new Map();
@@ -545,6 +545,54 @@ registerImportTarget({
       for (const [k, v] of Object.entries(r.counts || {})) counts[k] = (counts[k] || 0) + (Number(v) || 0);
     }
     return { line: L(x.lang, `Imported: ${counts.new || 0} new reviews.`, `Importado: ${counts.new || 0} reseñas nuevas.`) };
+  },
+});
+
+// ---------------------------------------------------------------- programming (a lineup or a weekly programming sheet)
+
+const PROG_WORDS = ['programming', 'programacion', 'lineup', 'line up', 'dj', 'live music', 'jazz', 'bingo', 'trivia', 'karaoke', 'magic', 'apres', 'music', 'musica', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'lunes', 'viernes', 'sabado'];
+registerImportTarget({
+  id: 'programming', order: 45, label: { en: 'Programming / lineup', es: 'Programación / lineup' }, phrase: { en: 'a programming sheet or lineup', es: 'una programación o lineup' }, importNow: true,
+  about: 'a venue\'s programming: what runs in each room each weekday (live music, DJ nights, bingo, hours per room) or a dated lineup of DJs, bands or shows',
+  allowed: (user, has) => canManageSchedule(user) && has('programmingEdit'),
+  detect(doc, { hint = '' } = {}) {
+    const text = String(doc.text || '').slice(0, 8000);
+    let score = Math.min(70, wordHits(text, PROG_WORDS) * 8);
+    if (/programm?ing|programaci[oó]n|line-?up/i.test(text)) score += 20;
+    if (wordHits(`${hint} ${doc.name.replace(/[_.-]+/g, ' ')}`, ['programming', 'programacion', 'lineup', 'dj', 'calendar', 'shows', 'music'])) score += score ? 12 : (doc.image || doc.pdf) ? 78 : 30;
+    return Math.min(100, score);
+  },
+  async parse(doc, x) {
+    if (!x.ai?.available) return { done: true, source: 'none', payload: { events: [] }, notes: [x.aiNote].filter(Boolean) };
+    const base = await x.ctx.read('programming.fileImport.get', { events: [] });
+    const events = await readProgrammingWithAi(doc, x, { today: base.today, rooms: base.rooms || [] });
+    return { done: true, source: 'ai', payload: { events: events || [] } };
+  },
+  async preview(payload, x) {
+    const events = payload.events || [];
+    if (!events.length) return { counts: { total: 0 }, checks: 0, problems: 1, line: L(x.lang, 'Programming: nothing found in it', 'Programación: no se encontró nada'), details: [], toImport: 0 };
+    const p = await x.ctx.read('programming.fileImport.get', { events });
+    const items = p.recurring.filter((r) => r.include);
+    const ones = p.oneOffs.filter((o) => o.include);
+    const dup = p.recurring.length + p.oneOffs.length - items.length - ones.length;
+    const DAY = L(x.lang, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']);
+    const hours = (a, b) => `${a || '?'}–${b || L(x.lang, 'close', 'cierre')}`;
+    const details = [
+      ...items.map((r) => [r.name, `${r.days.map((d) => DAY[d]).join(', ')} · ${hours(r.start, r.end)} · ${r.room || L(x.lang, 'whole venue', 'todo el local')}`]),
+      ...ones.slice(0, 12).map((o) => [o.name, `${o.date}${o.start ? ` · ${hours(o.start, o.end)}` : ''}${o.room ? ` · ${o.room}` : ''}`]),
+      ...(ones.length > 12 ? [[L(x.lang, 'And', 'Y'), L(x.lang, `${ones.length - 12} more dated events`, `${ones.length - 12} eventos más con fecha`)]] : []),
+    ];
+    const noEvents = ones.length && !p.canEvents;
+    return {
+      counts: { new: items.length + ones.length, unchanged: dup, total: p.recurring.length + p.oneOffs.length },
+      checks: 0, problems: noEvents ? 1 : 0,
+      line: `${p.line}${dup ? L(x.lang, `; ${dup} already here (skipped)`, `; ${dup} ya estaban (omitidos)`) : ''}${noEvents ? L(x.lang, '; dated events need the events team', '; los eventos con fecha necesitan al equipo de eventos') : ''}`,
+      details, toImport: items.length + ones.length,
+    };
+  },
+  async apply(payload, x) {
+    const r = await x.write('programming.fileImport.apply', { events: payload.events || [] });
+    return { line: L(x.lang, `Imported ${r.line}. See it in Settings → Programming and on the calendar.`, `Se importaron ${r.line}. Está en Configuración → Programación y en el calendario.`) };
   },
 });
 
