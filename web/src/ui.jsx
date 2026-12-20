@@ -13,6 +13,7 @@ const P = {
   up: 'M18 15l-6-6-6 6',
   down: 'M6 9l6 6 6-6',
   rotateLeft: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+  refresh: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
   rotateRight: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
   calendar: 'M8 2v3M16 2v3M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

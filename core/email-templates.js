@@ -59,7 +59,9 @@ export function typeOfNote(note) {
   return hit ? hit.id : 'general';
 }
 
-export const varsOf = (type) => [...COMMON_VARS, ...(BY_ID[type]?.vars || [])];
+/** Placeholders added later, kept out of emailTemplates.get's vars (its answer stays as it was): the editor reads them from here. */
+export const EXTRA_VARS = { schedulePublished: ['note'] }; // note: the manager's message from Publish
+export const varsOf = (type) => [...COMMON_VARS, ...(BY_ID[type]?.vars || []), ...(EXTRA_VARS[type] || [])];
 
 /** The default subject and body (what every email said before templates). */
 export function defaultTemplate(type, lang = 'en') {
@@ -122,7 +124,7 @@ export function noteVars(note, lang = 'en') {
   const a = note?.args?.[lang] || note?.args?.en || [];
   const range = (from, to) => (to ? `${from} – ${to}` : from || '');
   switch (note?.kind) {
-    case 'schedulePosted': return { week: lang === 'es' ? `${a[0]} al ${a[1]}` : `${a[0]} – ${a[1]}` };
+    case 'schedulePosted': return { week: lang === 'es' ? `${a[0]} al ${a[1]}` : `${a[0]} – ${a[1]}`, note: note.publishNote || '' };
     case 'eventShiftsPosted': return { event: a[0] };
     case 'openShiftsPosted': return { count: a[0] };
     case 'newShift': case 'shiftChanged': case 'addedTo': case 'removedFrom': case 'shiftRemoved': case 'requestFilled': return { shift: a[0] };
@@ -172,6 +174,7 @@ export function sampleVars(type, lang = 'en', { restaurant = 'Our Restaurant', n
     account: M.roleNow(es ? 'Supervisor' : 'Supervisor'),
     general: es ? 'Hay novedades en ShiftBoard.' : 'There’s something new in ShiftBoard.',
   }[type] || '';
+  if (type === 'schedulePublished') base.note = es ? 'Semana de fiestas: revisen los eventos del sábado.' : 'Holiday week: check Saturday’s events.';
   return { ...base, message };
 }
 
@@ -203,7 +206,9 @@ export function renderTemplate({ template, vars, restaurant, brand, lang = 'en' 
       continue;
     }
     if (!raw.trim()) { flush(); continue; }
-    para.push(fill(raw, v));
+    const filled = fill(raw, v);
+    if (!filled.trim()) continue; // a line that was only an empty placeholder ({note} with no message)
+    para.push(...filled.split('\n')); // a value on several lines (the publish note) keeps its lines
   }
   flush();
   const { html, text } = emailLayout({ restaurant, brand, lang, blocks, footer: E.notificationFooter });
@@ -224,9 +229,22 @@ export function signInHint(link, email) {
   return `${link}${link.split('#')[1].includes('?') ? '&' : '?'}e=${encodeURIComponent(e)}`;
 }
 
+/**
+ * The manager's message from Publish goes in the email even when the restaurant's own template doesn't place it
+ * ({note}): its own paragraph before the button (or at the end). Each line of it stays a line.
+ */
+export function withPublishNote(template, note) {
+  if (!note || String(template.body || '').includes('{note}')) return template;
+  const lines = String(template.body || '').split('\n');
+  const at = lines.findIndex((l) => BUTTON.test(l));
+  const add = ['', '{note}', ''];
+  if (at < 0) lines.push(...add); else lines.splice(at, 0, ...add);
+  return { ...template, body: lines.join('\n') };
+}
+
 export function notificationTemplateEmail({ note, user, settings, appUrl, brand, lang = 'en', by = '' }) {
   const type = typeOfNote(note);
-  const template = templateFor(settings, type, lang);
+  const template = withPublishNote(templateFor(settings, type, lang), note?.publishNote);
   const restaurant = settings?.restaurantName || 'ShiftBoard';
   const vars = {
     ...noteVars(note, lang),
@@ -245,7 +263,7 @@ export function emailTemplateApi({ settings, putSettings, needAdmin, fail }) {
     const st = settings();
     return {
       types: EMAIL_TYPES.map((t) => ({
-        id: t.id, vars: varsOf(t.id), on: typeOn(st, t.id),
+        id: t.id, vars: varsOf(t.id).filter((v) => !(EXTRA_VARS[t.id] || []).includes(v)), on: typeOn(st, t.id),
         en: templateFor(st, t.id, 'en'), es: templateFor(st, t.id, 'es'),
         defaults: { en: defaultTemplate(t.id, 'en'), es: defaultTemplate(t.id, 'es') },
       })),

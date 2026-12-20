@@ -3,7 +3,7 @@ import '../email-templates.css';
 import { useApp, Icon, Field, useAction } from '../ui.jsx';
 import { IS_DEMO, ApiError } from '../api.js';
 import { useT, getLang, translateError } from '../i18n/index.js';
-import { checkTemplate, renderTemplate, sampleVars } from '../../../core/email-templates.js';
+import { checkTemplate, renderTemplate, sampleVars, EXTRA_VARS } from '../../../core/email-templates.js';
 
 // Settings → Email notifications (admins): every automatic email ShiftBoard sends. Notification emails can be
 // turned off per type, or rewritten in English and Spanish with placeholders, with a live preview, "Send me a
@@ -135,7 +135,7 @@ function TemplateEditor({ type, onSaved }) {
         <div className="small" style={{ fontWeight: 600 }}>{t('emailTemplates.placeholders')}</div>
         <div className="tiny faint" style={{ marginBottom: 6 }}>{t('emailTemplates.placeholdersHelp')}</div>
         <div className="row wrap" style={{ gap: 6 }}>
-          {type.vars.map((v) => (
+          {[...type.vars, ...(EXTRA_VARS[type.id] || [])].map((v) => (
             <button key={v} type="button" className="chip email-tpl-ph" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(v)} title={t(`emailTemplates.vars.${v}`)}>
               <code>{`{${v}}`}</code><span className="tiny faint">{t(`emailTemplates.vars.${v}`)}</span>
             </button>

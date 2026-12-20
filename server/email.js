@@ -133,12 +133,12 @@ export function inviteEmail({ user, link, restaurant, brand, invitedBy, lang = '
 }
 
 /** The schedule was posted and this person hasn't set up their account: the invitation, in publish words. */
-export function postedSetupEmail({ user, link, restaurant, brand, week, lang = 'en' }) {
+export function postedSetupEmail({ user, link, restaurant, brand, week, note = '', lang = 'en' }) {
   const E = msg(lang).email;
   const { html, text } = layout({
     restaurant, brand, lang,
     heading: E.postedSetupHeading(restaurant),
-    paragraphs: [hello(user.name, lang), E.postedSetupBody(week), E.postedSetupSteps],
+    paragraphs: [hello(user.name, lang), E.postedSetupBody(week), ...(note ? [note] : []), E.postedSetupSteps], // note: the manager's message from Publish
     button: { label: E.inviteButton, url: link },
     footer: E.inviteFooter(user.email),
   });

@@ -15,12 +15,13 @@ export default function PublishDialog({ ws, label, drafts, onClose }) {
   const { call, settings, emailEnabled } = useApp();
   const saved = { ...PUBLISH_PDF_DEFAULT, ...(settings.publishPdf || {}) };
   const [notify, setNotify] = useState(true);
+  const [note, setNote] = useState(''); // a message shown with the notification and in the email
   const [attach, setAttach] = useState(!!saved.attach);
   const [pdf, setPdf] = useState({ paper: saved.paper, orientation: saved.orientation, fit: saved.fit });
   const [run, busy] = useAction();
   const canAttach = notify && emailEnabled;
   const publish = async () => {
-    const r = await run(() => call('shifts.publish', { start: ws, end: addDays(ws, 6), notify, ...(emailEnabled ? { attachPdf: attach, pdf } : {}) }),
+    const r = await run(() => call('shifts.publish', { start: ws, end: addDays(ws, 6), notify, ...(notify && note.trim() ? { note } : {}), ...(emailEnabled ? { attachPdf: attach, pdf } : {}) }),
       (r) => (r.silent ? t('publish.doneSilent', { published: r.published }) : t('schedule.publishedPublishedShiftsNotifiedPeople', { published: r.published, notified: r.notified })));
     if (r) onClose(true);
   };
@@ -40,6 +41,11 @@ export default function PublishDialog({ ws, label, drafts, onClose }) {
           <label className="check"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t('publish.notify')}</label>
           <div className="help">{notify ? t('publish.notifyHelp') : t('publish.silentHelp')}</div>
         </div>
+        {notify && (
+          <Field label={t('publish.message')} help={t('publish.messageHelp')}>
+            <textarea className="input" rows={3} maxLength={1000} value={note} placeholder={t('publish.messagePlaceholder')} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        )}
         <div>
           <label className="check"><input type="checkbox" checked={canAttach && attach} disabled={!canAttach} onChange={(e) => setAttach(e.target.checked)} />{t('publish.attach')}</label>
           <div className="help">{!emailEnabled ? t('publish.attachNeedsEmail') : !notify ? t('publish.attachNeedsNotify') : t('publish.attachHelp')}</div>

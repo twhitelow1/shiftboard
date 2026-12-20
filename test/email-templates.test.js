@@ -213,3 +213,57 @@ test('a week is posted to everyone on the schedule and every manager, even with 
     assert.ok(pdfTo.includes('drew@testbistro.co'), 'the tabloid PDF goes to people with no shift too');
   } finally { await A.close(); }
 });
+
+test('publish with a message: on every notification, in the email (default template, and a custom one with or without {note})', async () => {
+  const { A, rpc, week, drafts } = await setup();
+  try {
+    await drafts(week);
+    await A.settled();
+    const before = A.resend.emails().length;
+    const note = '  Holiday week:\r\ncheck Saturday’s events <b>.\n\n\n\nThanks!  ';
+    await rpc('shifts.publish', { start: week, end: addDays(week, 6), note });
+    await A.settled();
+    await A.db.sync();
+    const posted = A.db.store.list('notifications', (n) => n.kind === 'schedulePosted');
+    assert.ok(posted.length >= 4);
+    for (const n of posted) assert.equal(n.publishNote, 'Holiday week:\ncheck Saturday’s events <b>.\n\nThanks!', 'trimmed, \\r dropped, blank lines kept to one');
+    const listed = await rpc('notifications.list');
+    assert.ok(listed.some((n) => n.publishNote?.startsWith('Holiday week')), 'the app gets the message with the notification');
+    const mails = A.resend.emails().slice(before);
+    assert.ok(mails.length >= 1);
+    for (const m of mails.filter((x) => /set up your account/.test(x.subject))) assert.ok(m.html.includes('Holiday week:'), 'the setup invitation carries it too');
+    for (const m of mails.filter((x) => !/set up your account/.test(x.subject))) {
+      assert.ok(m.html.includes('Holiday week:<br>check Saturday’s events &lt;b&gt;.'), 'escaped, lines kept');
+      assert.ok(m.html.indexOf('Holiday week') < m.html.indexOf('<a href'), 'before the button');
+      assert.ok(m.text.includes('Holiday week:\ncheck Saturday’s events <b>.'));
+    }
+
+    // A custom template that places {note} itself gets it there, once; with no message the line disappears.
+    await rpc('emailTemplates.save', { type: 'schedulePublished', lang: 'en', subject: '{restaurant}: {week}', body: 'Hi {name}.\n\nFrom {manager}: {note}\n\n[Open]({link})' });
+    const next = addDays(week, 7);
+    await drafts(next);
+    await A.settled();
+    const b2 = A.resend.emails().length;
+    await rpc('shifts.publish', { start: next, end: addDays(next, 6), note: 'Wear black.' });
+    await A.settled();
+    for (const m of A.resend.emails().slice(b2).filter((x) => !/set up your account/.test(x.subject))) assert.equal(m.html.split('Wear black.').length, 2, 'once');
+
+    await rpc('emailTemplates.save', { type: 'schedulePublished', lang: 'en', subject: '{restaurant}: {week}', body: 'Hi {name}.\n\n{note}\n\n[Open]({link})' });
+    const third = addDays(week, 14);
+    await drafts(third);
+    await A.settled();
+    const b3 = A.resend.emails().length;
+    await rpc('shifts.publish', { start: third, end: addDays(third, 6) });
+    await A.settled();
+    await A.db.sync();
+    for (const m of A.resend.emails().slice(b3).filter((x) => !/set up your account/.test(x.subject))) assert.ok(!/<p[^>]*>\s*<\/p>/.test(m.html), 'no empty paragraph');
+    assert.ok(A.db.store.list('notifications', (n) => n.kind === 'schedulePosted' && n.args?.[0]).every((n) => !n.publishNote || n.publishNote === 'Wear black.' || n.publishNote.startsWith('Holiday')));
+  } finally { await A.close(); }
+});
+
+test('the publish message is capped at 1,000 characters', async () => {
+  const { cleanPublishNote } = await import('../core/publish-notify.js');
+  assert.equal(cleanPublishNote('x'.repeat(1500)).length, 1000);
+  assert.equal(cleanPublishNote(null), '');
+  assert.equal(cleanPublishNote('   '), '');
+});

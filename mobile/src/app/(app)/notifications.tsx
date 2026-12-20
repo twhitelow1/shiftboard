@@ -49,6 +49,7 @@ export default function Notifications() {
               <View style={[styles.dot, { backgroundColor: n.read ? 'transparent' : c.brand }]} />
               <View style={{ flex: 1, gap: 3 }}>
                 <Txt style={{ fontWeight: n.read ? '400' : '600' }}>{n.text}</Txt>
+                {n.publishNote ? <Txt style={[styles.note, { borderColor: c.brand, backgroundColor: c.surface2 }]}>{n.publishNote}</Txt> : null}
                 <Txt v="tiny" tone="faint">{stamp(n.at)}</Txt>
               </View>
               <Icon name="right" size={16} color={c.text3} />
@@ -62,5 +63,6 @@ export default function Notifications() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 56 },
+  note: { borderLeftWidth: 3, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 4 }, // the manager's message on a posted schedule
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

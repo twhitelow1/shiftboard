@@ -4,6 +4,7 @@ import './styles.css';
 import { applyBranding, logoUrl } from './theme.js';
 import { call, logout, IS_DEMO, IS_TRAINING, demoPersonas, demoSwitch, demoCurrent, getConfig, billingPortal } from './api.js';
 import { Ctx, Icon, Avatar, useToasts, Modal, setStartTimesOnly } from './ui.jsx';
+import { refreshApp } from './push.js'; // the top bar's refresh button
 import { canManageSchedule, canChangeSettings, canManageEvents, canApprove, roleLabel, useCustomRoles } from '../../core/roles.js';
 import ScheduleLog, { MyChanges } from './pages/ScheduleLog.jsx';
 import WhoWorksWhere from './pages/WhoWorksWhere.jsx';
@@ -167,6 +168,18 @@ function TenantBanners({ onEndSupport }) {
   );
 }
 
+// Reload the app: a home-screen (PWA) app has no browser reload button, so this is the way to pull the latest data and version.
+function RefreshButton() {
+  const t = useT();
+  const [spinning, setSpinning] = useState(false);
+  return (
+    <button className="btn ghost icon topbar-refresh no-print" aria-label={t('main.refresh')} title={t('main.refresh')} disabled={spinning}
+      onClick={() => { setSpinning(true); refreshApp(); }}>
+      <span className={spinning ? 'refresh-spin' : ''} style={{ display: 'inline-flex' }}><Icon name="refresh" /></span>
+    </button>
+  );
+}
+
 function Notifications({ onClose, viewing }) {
   const t = useT();
   const [items, setItems] = useState(null);
@@ -183,7 +196,7 @@ function Notifications({ onClose, viewing }) {
           {items?.map((n) => (
             <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => { if (n.link) location.hash = n.link; onClose(); }}>
               <Icon name="bell" size={16} style={{ marginTop: 2, flex: 'none', color: 'var(--text-3)' }} />
-              <div><div>{n.text}</div><div className="tiny faint">{stamp(n.at)}</div></div>
+              <div><div>{n.text}</div>{n.publishNote && <div className="notif-note">{n.publishNote}</div>}<div className="tiny faint">{stamp(n.at)}</div></div>
             </div>
           ))}
         </div>
@@ -338,6 +351,7 @@ function App() {
       {!ctx.viewAs && <LearnButton route={route} me={ctx.me} isMgr={ctx.isMgr} onStart={setTour} />}
       {ctx.canViewAs && <ViewAsButton onOpen={() => setViewAsOpen(true)} />}
       <LanguageSwitch />
+      <RefreshButton />
       <button className="btn ghost icon topbar-bell" onClick={() => setNotifOpen(true)} aria-label={t('main.notifications')} style={{ position: 'relative' }}>
         <Icon name="bell" />
         {ctx.unread > 0 && <span className="count" style={{ position: 'absolute', top: -2, right: -4 }}>{ctx.unread}</span>}
