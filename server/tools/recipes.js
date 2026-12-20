@@ -55,11 +55,12 @@ export default [
     name: 'get_batch',
     title: 'Batch a cocktail',
     description: 'The batch version of a cocktail: only spirits and liqueurs, the same ratios, in milliliters and liters, for a number of drinks or a target volume '
-      + '(e.g. 1, 1.75 or 3 liters), plus what to pour per drink and the fresh ingredients to add to each drink.',
+      + '(e.g. 1, 1.75 or 3 liters, or a quart container filled full), plus what to pour per drink and the fresh ingredients to add to each drink.',
     input: {
       name: z.string().min(1).max(80).describe('The cocktail\'s name'),
       liters: z.number().positive().max(200).optional().describe('Target batch volume in liters, e.g. 1.75'),
       drinks: z.number().int().min(1).max(5000).optional().describe('Or: how many drinks'),
+      quart: z.boolean().optional().describe('Or: fill a quart container (32 oz) to the top; amounts round down so it never overflows'),
       equal: z.boolean().optional().describe('oz → L: every ounce in the recipe becomes a liter (2 oz → 2 L). The default when no liters or drinks are given.'),
       id: z.string().max(40).optional(),
     },
@@ -67,7 +68,7 @@ export default [
     async handler(user, args, ctx) {
       const { hit, list } = await find(ctx, args);
       if (!hit) return notFound(args.name, list);
-      const b = await ctx.read('recipes.batch', { id: hit.id, ...(args.drinks ? { drinks: args.drinks } : args.liters ? { liters: args.liters } : { equal: true }) });
+      const b = await ctx.read('recipes.batch', { id: hit.id, ...(args.drinks ? { drinks: args.drinks } : args.quart ? { quart: true } : args.liters ? { liters: args.liters } : { equal: true }) });
       if (b.empty) return { summary: `${b.name} has nothing to batch (no spirits or liqueurs with an amount).`, data: b };
       const lines = b.lines.map((l) => `${l.name} ${l.ml} ml`).join(', ');
       const fresh = b.fresh.map((f) => ingredientLine(f)).join(', ');

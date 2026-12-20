@@ -1,0 +1,111 @@
+// Training mode and the guided tours (web/src/training.js, web/src/tours.js, web/src/Tour.jsx), in English.
+// es-tours.js has the same keys. Each tour step has a title and a body.
+export default {
+  trainingMode: {
+    learn: 'Learn this feature',
+    learnTip: 'Click to go through a guided tour of this feature',
+    enter: 'Training mode',
+    enterTip: 'Practice on sample data with a guided tour. Nothing you do there is real.',
+    banner: 'Training mode',
+    bannerHelp: 'Everything here is practice data. Nothing you do is saved or sent to anyone.',
+    practiceAs: 'Practice as',
+    startTour: 'Guided tour',
+    exit: 'Exit training',
+    step: 'Step {n} of {total}',
+    back: 'Back',
+    next: 'Next',
+    done: 'Done',
+    end: 'End tour',
+  },
+  tours: {
+    start: {
+      welcome: { title: 'Welcome to training mode', body: 'This is a practice copy of ShiftBoard filled with sample people, shifts and events. Click around and try anything: nothing here is real, and nobody gets a notification.' },
+      menu: { title: 'Your menu', body: 'Every screen you have lives here. What you see depends on your role, so a server and a manager see different menus.' },
+      my: { title: 'My shifts', body: 'Your next shift and the weeks ahead, once a manager posts them. This is the screen most people open every day.' },
+      schedule: { title: 'The schedule', body: 'The whole team’s week. Managers build and post it here; everyone else can see who works when.' },
+      swaps: { title: 'Trades & pickups', body: 'Can’t make a shift? Offer it here, or pick up one someone else is giving away. A manager approves the trade.' },
+      timeoff: { title: 'Time off', body: 'Ask for days off ahead of time, so they’re left out when the schedule is made.' },
+      bell: { title: 'Notifications', body: 'New schedules, approved trades and announcements show up here, and on your phone and email if you turn them on.' },
+      learn: { title: 'Learn any screen', body: 'On any screen, click “Learn this feature” for a short tour of just that page.' },
+      done: { title: 'You’re ready', body: 'Keep practicing as long as you like. When you’re done, click Exit training to go back to the real app.' },
+    },
+    schedule: {
+      intro: { title: 'The schedule', body: 'Everyone’s shifts for the week, by position. Managers build it; staff see it once it’s posted.' },
+      week: { title: 'Pick the week', body: 'Move between weeks, copy last week, print, and post the schedule from this bar.' },
+      grid: { title: 'The week at a glance', body: 'Each row is a person, each column a day. Drafts stay hidden from staff until the schedule is posted.' },
+      shift: { title: 'Open a shift', body: 'Click any shift to change its time, move it to someone else or delete it. Try it: this is sample data.' },
+      publish: { title: 'Post it', body: 'When the week looks right, post it. Everyone on it gets their shifts, and people who haven’t set up their account get an invitation.' },
+    },
+    my: {
+      intro: { title: 'My shifts', body: 'Your own schedule: the next shift first, then the rest of the week and beyond.' },
+      next: { title: 'Your next shift', body: 'When and where you work next, with the event or section you’re on.' },
+      list: { title: 'Coming up', body: 'Every posted shift ahead of you. Click one to offer it for a trade or see who else is on.' },
+      practice: { title: 'Try it', body: 'Use “Practice as” at the top to see My shifts as a different person.' },
+    },
+    calendar: {
+      intro: { title: 'Calendar', body: 'The month at a glance: shifts, events and days off together.' },
+      controls: { title: 'Move around', body: 'Change the month and choose what to show.' },
+      content: { title: 'What’s on', body: 'Click a day to see who’s working and what’s happening.' },
+    },
+    swaps: {
+      intro: { title: 'Trades & pickups', body: 'Where shifts change hands: offers, pickups and the trades waiting for a manager.' },
+      tabs: { title: 'Pick a list', body: 'Open shifts you can pick up, your own offers, and (for managers) the trades to approve.' },
+      content: { title: 'Take or approve', body: 'Click a shift to pick it up. Managers approve or deny each trade from here.' },
+      practice: { title: 'Try it', body: 'Offer a sample shift, then switch “Practice as” to a manager and approve it.' },
+    },
+    timeoff: {
+      intro: { title: 'Time off', body: 'Requests for days off and their answers.' },
+      tabs: { title: 'Pick a list', body: 'Upcoming, past and (for managers) the requests waiting for an answer.' },
+      action: { title: 'Ask for time off', body: 'Pick the days and add a note. Your manager sees it right away.' },
+      content: { title: 'Requests', body: 'Each request with its days and whether it was approved.' },
+    },
+    86: {
+      intro: { title: 'The 86 list', body: 'What the kitchen and bar are out of right now, so nobody sells it.' },
+      tabs: { title: 'Pick a list', body: 'Food, drinks and what came back in stock.' },
+      action: { title: '86 an item', body: 'Report something that ran out. Everyone on shift sees it.' },
+      content: { title: 'Out right now', body: 'Mark an item back in stock when it’s available again.' },
+    },
+    stock: {
+      intro: { title: 'Stock lists', body: 'What to bring up, restock or order, shared between the people on shift.' },
+      tabs: { title: 'Pick a list', body: 'Lists in progress, templates and the product library.' },
+      action: { title: 'Start a list', body: 'A quick list for right now, or from a template you use every shift.' },
+      content: { title: 'Work through it', body: 'Check items off as you go; whoever is next can pick up where you left off.' },
+    },
+    recipes: {
+      intro: { title: 'Recipes', body: 'House cocktails, syrups and prep, the way your restaurant makes them.' },
+      action: { title: 'Add a recipe', body: 'Managers add recipes with their specs, glass and garnish.' },
+      content: { title: 'Look one up', body: 'Open any recipe for its build, batch sizes and notes.' },
+    },
+    training: {
+      intro: { title: 'Training', body: 'Menu knowledge for your position: what’s on it and what to say about it.' },
+      tabs: { title: 'Pick a topic', body: 'Food, drinks and the flashcards to practice with.' },
+      content: { title: 'Study', body: 'Work through the cards and quizzes at your own pace.' },
+    },
+    learning: {
+      intro: { title: 'Learning', body: 'Onboarding steps, sign-offs, quizzes and policies to read.' },
+      tabs: { title: 'Pick a section', body: 'What you still have to do, what you’ve finished and (for managers) what to sign off.' },
+      content: { title: 'Your progress', body: 'Each item shows what’s left. Finish them to earn points and badges.' },
+    },
+    events: {
+      intro: { title: 'Events & BEOs', body: 'Private events and their banquet event orders: the menu, timing and staffing.' },
+      action: { title: 'Add an event', body: 'Add one by hand or import a BEO, and the staffing follows.' },
+      content: { title: 'Upcoming events', body: 'Click an event for its details, rooms and who’s working it.' },
+    },
+    announcements: {
+      intro: { title: 'Announcements', body: 'Messages to the team, sent to the app, phones and email.' },
+      tabs: { title: 'Pick a view', body: 'Recent announcements and a new one to write.' },
+      content: { title: 'Read and send', body: 'Managers choose who gets each message and how. In training mode nothing is really sent.' },
+    },
+    tips: {
+      intro: { title: 'Tips', body: 'Your share of the tip pool and how it was worked out.' },
+      controls: { title: 'Pick the week', body: 'Move between weeks to see each payout.' },
+      content: { title: 'Your tips', body: 'The amount, your hours and the rules of the pool, explained.' },
+    },
+    team: {
+      intro: { title: 'Team', body: 'Everyone who works here, their positions and their account status.' },
+      tabs: { title: 'People and positions', body: 'The team list and the job codes people are scheduled in.' },
+      action: { title: 'Add someone', body: 'Add a new hire and send them an invitation to set up their account.' },
+      content: { title: 'The team', body: 'Click a person to change their role, positions or contact details.' },
+    },
+  },
+};

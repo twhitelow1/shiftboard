@@ -18,7 +18,7 @@
 import { uid } from './store.js';
 import { roleOf } from './roles.js';
 import { roleAllows } from './role-features.js';
-import { UNITS, unitOf, batchDefault, readLine, ouncesRecipe, computeBatch, BATCH_LITERS } from './recipe-batch.js';
+import { UNITS, unitOf, batchDefault, readLine, ouncesRecipe, computeBatch, BATCH_LITERS, QUART_LITERS } from './recipe-batch.js';
 import { BEVERAGE_SECTIONS, FOOD_SECTIONS, SUB_SECTION, SECTION_ES, parsePrices, priceText, recipeKey, ingredientLine } from './recipe-import.js';
 import { recipeStudyApi } from './recipe-study.js';
 
@@ -178,7 +178,8 @@ export function recipesApi({ store, now, settings, fail, langOf = () => 'en' }) 
       const liters = Number(a.liters), drinks = Number(a.drinks);
       if (a.liters != null && !(liters > 0 && liters <= 200)) fail(400, 'Pick a batch size from 0.1 to 200 liters');
       if (a.drinks != null && !(Number.isInteger(drinks) && drinks >= 1 && drinks <= 5000)) fail(400, 'Pick from 1 to 5000 drinks');
-      const size = a.equal ? { equal: true } : a.liters != null ? { liters } : { drinks: a.drinks != null ? drinks : 1 }; // equal: every oz becomes 1 L
+      // equal: every oz becomes 1 L; quart: a quart container filled to the top
+      const size = a.equal ? { equal: true } : a.quart ? { liters: QUART_LITERS, fill: true } : a.liters != null ? { liters } : { drinks: a.drinks != null ? drinks : 1 };
       return { id: r.id, name: r.name, glass: r.glass || '', garnish: r.garnish || '', method: r.method || [], ...computeBatch(r, size, { productCategoryOf }) };
     },
     /** What the editor can link to: menu items, catalog products, other recipes (sub-recipes). */

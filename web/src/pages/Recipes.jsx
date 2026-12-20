@@ -8,7 +8,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useApp, Icon, Modal, Field, Empty } from '../ui.jsx';
 import { useT, translateError } from '../i18n/index.js';
 import { Photo } from './TrainingShared.jsx';
-import { computeBatch, batchDefault, readLine, ouncesRecipe, UNITS, BATCH_LITERS, fmtLiters } from '../../../core/recipe-batch.js';
+import { computeBatch, batchDefault, readLine, ouncesRecipe, UNITS, BATCH_LITERS, QUART_LITERS, fmtLiters } from '../../../core/recipe-batch.js';
 import { priceText, parsePrices, BEVERAGE_SECTIONS, FOOD_SECTIONS } from '../../../core/recipe-import.js';
 import { RecipeMenuSync } from './RecipeMenuSync.jsx';
 import { useBars, ServedAtChips, BarBadges, Group } from './TrainingAuto.jsx';
@@ -237,7 +237,8 @@ function BatchPanel({ r }) {
   const [liters, setLiters] = useState(1);
   const [custom, setCustom] = useState('');
   const [drinks, setDrinks] = useState(10);
-  const size = mode === 'equal' ? { equal: true } : mode === 'drinks' ? { drinks: Math.max(1, Math.round(Number(drinks) || 1)) } : { liters: custom !== '' ? Number(String(custom).replace(',', '.')) || 0 : liters };
+  const quart = mode === 'liters' && custom === '' && liters === QUART_LITERS; // a quart container, filled to the top
+  const size = mode === 'equal' ? { equal: true } : mode === 'drinks' ? { drinks: Math.max(1, Math.round(Number(drinks) || 1)) } : quart ? { liters, fill: true } : { liters: custom !== '' ? Number(String(custom).replace(',', '.')) || 0 : liters };
   const catOf = (pid) => r.ingredients.find((i) => i.productId === pid)?.product?.category || '';
   const b = useMemo(() => computeBatch(r, size, { productCategoryOf: catOf }), [r, mode, liters, custom, drinks]); // eslint-disable-line react-hooks/exhaustive-deps
   const print = () => {
@@ -259,6 +260,7 @@ function BatchPanel({ r }) {
       {mode === 'equal' ? <div className="small rcp-sizes">{t('recipes.equalHelp')}</div> : mode === 'liters' ? (
         <div className="row wrap rcp-sizes" role="group" aria-label={t('recipes.litersLabel')}>
           {BATCH_LITERS.map((l) => <button key={l} type="button" className={`chip ${custom === '' && liters === l ? 'on' : ''}`} onClick={() => { setLiters(l); setCustom(''); }}>{fmtLiters(l, lang)}</button>)}
+          <button type="button" className={`chip ${quart ? 'on' : ''}`} title={t('recipes.quartHelp')} onClick={() => { setLiters(QUART_LITERS); setCustom(''); }}>{t('recipes.quart')}</button>
           <label className="row rcp-custom"><span className="small">{t('recipes.custom')}</span>
             <input className="input sm" inputMode="decimal" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="2.5" aria-label={t('recipes.litersLabel')} /><span className="small">L</span></label>
         </div>
@@ -270,7 +272,7 @@ function BatchPanel({ r }) {
         <div className="rcp-print-only"><h2>{t('recipes.printTitle', { name: r.name })}</h2></div>
         {b.empty ? <div className="alert info">{t('recipes.nothingToBatch')}</div> : (
           <>
-            <div className="small muted rcp-makes">{mode !== 'drinks' ? t('recipes.makes', { count: num(b.drinks, lang) }) : t('recipes.forDrinks', { count: b.drinks })} · {fmtLiters(b.totalLiters, lang)}</div>
+            <div className="small muted rcp-makes">{mode !== 'drinks' ? t('recipes.makes', { count: num(b.drinks, lang) }) : t('recipes.forDrinks', { count: b.drinks })} · {fmtLiters(b.totalLiters, lang)}{quart ? ` · ${t('recipes.quartFull')}` : ''}</div>
             <table className="rcp-table">
               <thead><tr><th>{t('recipes.ingredient')}</th><th className="num">ml</th><th className="num">L</th></tr></thead>
               <tbody>

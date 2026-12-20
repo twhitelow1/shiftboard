@@ -15,12 +15,17 @@ import { startServiceWorker, forgetThisDevice } from './push.js';
 import { getLang, translateError } from './i18n/index.js';
 import { viewCall, viewedPerson } from '../../core/view-as.js';
 import { noteRpc } from './errors.js';
+import { TRAINING, trainingState, guardServer } from './training.js';
+import { trainingPersona } from './tours.js';
 
 // The server answers errors in the caller's language; this tells it the app's language (which it uses
 // when the person hasn't picked one, and before sign-in). See server/app.js and core/errors.js.
 const langHeader = () => ({ 'X-ShiftBoard-Language': getLang() });
 
-export const IS_DEMO = __DEMO__;
+// Training mode (web/src/training.js) runs the hosted app exactly as the demo does: practice data, in this tab.
+export const IS_TRAINING = !__DEMO__ && TRAINING;
+export const IS_DEMO = __DEMO__ || IS_TRAINING;
+if (IS_TRAINING) guardServer(() => translateError('Not available in training mode. Nothing you do here is saved.'));
 // Phone notifications need the service worker (web/public/sw.js). The demo has no server, so no worker.
 if (!IS_DEMO) startServiceWorker();
 export const DEMO_NOW = new Date(2026, 8, 27, 12, 0, 0); // Sun Sep 27 2026, noon
@@ -41,7 +46,9 @@ function getDemo() {
     ids.userId.Owner = store.insert('users', { id: 'usr_demo_owner', name: 'Owner', role: 'super_admin', order: 0, email: 'owner@demo.shiftboard', phone: '',
       jobCodes: [], active: true, availability: {}, onSchedule: false, passwordHash: null, createdAt: DEMO_NOW.toISOString() }).id;
     const service = createService(store, { now: () => DEMO_NOW, announce: DEMO_CHANNELS }); // announcements "go out" at once
-    demo = { store, ids, service, userId: ids.userId['Moe'], view: null };
+    // Training mode practices as someone with the person's own role (core: tours.js); the demo starts as Moe.
+    const who = IS_TRAINING ? trainingPersona(trainingState()?.role) : 'Moe';
+    demo = { store, ids, service, userId: ids.userId[who] || ids.userId.Moe, view: null };
   }
   return demo;
 }

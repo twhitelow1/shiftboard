@@ -14,6 +14,7 @@ import { dedupeBeos } from '../../../core/beo-match.js';
 import { visibleSections, sectionsFound } from '../../../core/beo-sections.js';
 import { demoBeoSamples } from '../../../core/beo-demo.js';
 import { readBeoWithAi } from '../beo-api.js';
+import { IS_DEMO } from '../api.js';
 import { SectionBody, SectionChips, SectionChanges, sectionTitle } from './BeoSections.jsx';
 import { SERVICE_STYLES, styleLabel } from '../../../core/beo.js';
 import { useVenueRooms } from './Sections.jsx';
@@ -120,7 +121,7 @@ export default function BeoImport({ onClose, initial = null }) {
   };
   /** "Read it with AI" (server/beo-ai-routes.js): its events get the same preview and duplicate checks. */
   const readWithAi = async () => {
-    if (__DEMO__ || !items) { setAi({ busy: false, error: t('beo.aiNotSetUp') }); return; }
+    if (IS_DEMO || !items) { setAi({ busy: false, error: t('beo.aiNotSetUp') }); return; }
     setAi({ busy: true, error: '' });
     try {
       const evs = await readBeoWithAi(beoText(items));
@@ -175,7 +176,7 @@ export default function BeoImport({ onClose, initial = null }) {
         <label className="btn primary sm"><Icon name="upload" />{reading ? t('beoImport.reading') : t('beoImport.uploadPdf')}
           <input type="file" accept=".pdf,application/pdf" hidden disabled={reading} onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
-        {__DEMO__ && <button className="btn sm" disabled={reading} onClick={loadSample}><Icon name="glass" />{t('beo.sampleButton')}</button>}
+        {IS_DEMO && <button className="btn sm" disabled={reading} onClick={loadSample}><Icon name="glass" />{t('beo.sampleButton')}</button>}
         {fileName && <span className="small muted" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{fileName}</span>}
       </div>
 
@@ -269,7 +270,7 @@ export default function BeoImport({ onClose, initial = null }) {
               );
             })}
           </div>
-          {!__DEMO__ && items && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} disabled={ai.busy} onClick={readWithAi}><Icon name="sparkle" />{ai.busy ? t('beo.aiReading') : t('beo.aiTryInstead')}</button>}
+          {!IS_DEMO && items && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} disabled={ai.busy} onClick={readWithAi}><Icon name="sparkle" />{ai.busy ? t('beo.aiReading') : t('beo.aiTryInstead')}</button>}
           <label className="beo-imp-ctl">
             <span>{t('beoImport.addNewEventsAs')}</span>
             <select className="input sm" value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>

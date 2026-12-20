@@ -15,7 +15,7 @@ import { seedDemo } from '../core/seed.js';
 import { translateError } from '../core/errors.js';
 import { roleAllows, featuresForMethod } from '../core/role-features.js';
 import { featureForMethod } from '../server/platform/plans.js';
-import { parseAmount, unitOf, batchDefault, readLine, computeBatch, roundMl, OZ_ML } from '../core/recipe-batch.js';
+import { parseAmount, unitOf, batchDefault, readLine, computeBatch, roundMl, OZ_ML, QUART_ML, QUART_LITERS } from '../core/recipe-batch.js';
 import { parseIngredientLine, parseTitle, parseSubTitle, parseRecipeLines, readRecipeDoc, docxLines, recipeRecords } from '../core/recipe-import.js';
 import { TARGETS, FIELDS } from '../core/smart-import.js';
 import { toolByName, runTool, createToolContext } from '../server/tools/index.js';
@@ -119,6 +119,18 @@ test('what goes in the batch: spirits and liqueurs in; juices, syrups, fortified
   // A manager's tick wins over everything.
   assert.equal(readLine({ amount: '.5', unit: 'oz', name: 'Sweet vermouth', batch: true }).include, true);
   assert.equal(readLine({ amount: '2', unit: 'oz', name: 'Rye whiskey', batch: false }).include, false);
+});
+
+test('batch for a quart container: filled to the top, never over it', () => {
+  const b = computeBatch(COCKTAIL, { liters: QUART_LITERS, fill: true });
+  assert.equal(Math.round(QUART_ML), 946); // 32 oz
+  const [rye, liq] = b.lines;
+  assert.equal(rye.ml, 755); // 4/5 of 946.4 ml = 757.1, rounded down to 5 ml
+  assert.equal(liq.ml, 185); // 1/5 = 189.3, rounded down
+  assert.ok(b.totalMl <= QUART_ML && b.totalMl > QUART_ML - 15, `${b.totalMl} ml fills the quart`);
+  // Rounded to the nearest instead, the same batch could come out over the container.
+  const odd = { ingredients: [{ amount: '1.5', unit: 'oz', name: 'Gin' }, { amount: '.75', unit: 'oz', name: 'Orange liqueur' }, { amount: '.75', unit: 'oz', name: 'Aperitivo' }] };
+  for (const recipe of [COCKTAIL, odd]) assert.ok(computeBatch(recipe, { liters: QUART_LITERS, fill: true }).totalMl <= QUART_ML);
 });
 
 test('batch by liters: same ratios, rounded lines, total, per-drink pour and the fresh ingredients', () => {
@@ -315,6 +327,9 @@ test('Claude tools: search_recipes, get_recipe, get_batch (staff can read)', asy
   const b = await runTool(toolByName('get_batch'), { name: 'Lantern Sour', liters: 1.75 }, ctx);
   assert.equal(b.data.totalMl, 1750);
   assert.match(b.summary, /1\.75 L/);
+  const q = await runTool(toolByName('get_batch'), { name: 'Lantern Sour', quart: true }, ctx); // a quart container, filled full
+  assert.equal(q.data.totalMl, 940);
+  assert.deepEqual(q.data.lines.map((l) => l.ml), [755, 185]);
 });
 
 test('Ask ShiftBoard: a dropped recipe document is detected and read as recipes', async () => {

@@ -5,6 +5,7 @@ import auth from './en-auth.js'; // signing in, two-step, the welcome wizard, co
 import legal from './en-legal.js'; // legal name vs. the name people go by
 import reports from './en-reports.js'; // Reports (managers)
 import trades from './en-trades.js'; // Trades & pickups by season, Settings → Seasons, Announcements
+import tours from './en-tours.js'; // Training mode and the guided tours
 import report from './en-report.js'; // Report a problem, and the screen when something crashes
 import claude from './en-claude.js'; // the Claude connector: connecting, Connected apps, Settings → Claude connector
 import impact from './en-impact.js'; // Positive impact and OpenTable
@@ -2333,6 +2334,7 @@ const catalog = {
   ...auth,
   ...legal,
   ...trades,
+  ...tours,
   ...reports,
   ...report,
   ...claude,
