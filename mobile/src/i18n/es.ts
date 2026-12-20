@@ -1426,6 +1426,8 @@ const es: Messages = {
   },
   recipes: {
     byEqual: 'oz → L',
+    quart: 'Contenedor de un cuarto',
+    quartFull: 'Llena un contenedor de un cuarto hasta arriba.',
     title: 'Recetas',
     menuHelp: 'Cómo preparamos cada bebida y preparación, y los lotes de cocteles en litros',
     beverage: 'Bebidas',

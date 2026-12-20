@@ -1428,6 +1428,8 @@ const en = {
   },
   recipes: {
     byEqual: 'oz → L',
+    quart: 'Quart container',
+    quartFull: 'Fills a quart container to the top.',
     title: 'Recipes',
     menuHelp: 'How we make every drink and prep, and cocktail batches in liters',
     beverage: 'Beverage',

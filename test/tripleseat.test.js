@@ -562,7 +562,9 @@ test('HTTP: status and Sync now for managers, the webhook only with the restaura
   _tokenCache.clear();
   const conn = await openPglite();
   const db = new DocDb(conn);
-  const fake = fakeTripleseat({ events: [tsEvent(1, { date: '2026-12-10' })] });
+  // A month out: inside the sync's window (a week ago through 120 days ahead) whatever day the test runs.
+  const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const fake = fakeTripleseat({ events: [tsEvent(1, { date: soon })] });
   const realFetch = globalThis.fetch;
   globalThis.fetch = (url, init) => (String(url).startsWith(HOST) ? fake.fetch(url, init) : realFetch(url, init));
   const WEBHOOK_SECRET = 'whsec-test-value';
@@ -593,7 +595,7 @@ test('HTTP: status and Sync now for managers, the webhook only with the restaura
 
     // The webhook: the restaurant’s own link (admins get it), then a signature over the exact bytes.
     const token = (await req('/api/rpc/tripleseat.webhookLink', { cookie: moe, method: 'POST', body: {} })).body.result.token;
-    fake.state.events[0] = tsEvent(1, { date: '2026-12-10', guests: 120 }); // what Tripleseat says now
+    fake.state.events[0] = tsEvent(1, { date: soon, guests: 120 }); // what Tripleseat says now
     const body = JSON.stringify({ webhook_trigger_type: 'CHANGE_EVENT_GUEST_COUNTS', event: { id: 1, guest_count: 9999, name: 'Not trusted' } });
     const t = Math.floor(Date.now() / 1000);
     const hook = (path, sig, raw = body) => req(path, { method: 'POST', raw, headers: { 'X-Signature': sig } });
