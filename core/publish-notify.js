@@ -28,6 +28,9 @@ export function weekAudience(users, shifts) {
  * What a publish (or unpublish) asked for: notify (on unless false), and the PDF to attach (null for none).
  * Attaching only happens when people are notified. `remember` is what to save as the restaurant's choice.
  */
+/** The manager's message to the team when posting: trimmed, plain text, up to 1000 characters ('' for none). */
+export const cleanPublishNote = (note) => String(note ?? '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
+
 export function publishOptions(args = {}, settings = {}) {
   const notify = wantsNotify(args);
   const saved = { ...PUBLISH_PDF_DEFAULT, ...(settings.publishPdf || {}) };
@@ -51,12 +54,15 @@ export function publishOptions(args = {}, settings = {}) {
  * @param {boolean} [o.openShifts] tell qualified people about open shifts (default true)
  * @param {boolean} [o.wholeTeam] a week's posting (default): everyone on the schedule and every manager, shift or not
  * @param {Set<string>} [o.skip]   people already told another way (e.g. "what changed for you" after an unpublish)
+ * @param {string} [o.note]       the manager's message to the team, typed when posting: kept on each notification
+ *                                 (publishNote), shown under it in the app and put in the email ({note})
  * @returns {{ notified: number, openNotified: number }}
  */
-export function scheduleNotice(ctx, { shifts, start, end, eventId, notify = true, attach = null, text, openShifts = true, skip = null, wholeTeam = true }) {
+export function scheduleNotice(ctx, { shifts, start, end, eventId, notify = true, attach = null, text, openShifts = true, skip = null, wholeTeam = true, note = '' }) {
   const { say, day } = ctx;
-  const extra = attach && !eventId && start ? { attach: { kind: 'schedulePdf', weekStart: start, ...attach } } : null;
-  const tell = staffNotifier((ids, msgText, link) => ctx.notify(ids, msgText, link, extra), { notify });
+  const publishNote = cleanPublishNote(note);
+  const extra = { ...(attach && !eventId && start ? { attach: { kind: 'schedulePdf', weekStart: start, ...attach } } : {}), ...(publishNote ? { publishNote } : {}) };
+  const tell = staffNotifier((ids, msgText, link) => ctx.notify(ids, msgText, link, Object.keys(extra).length ? extra : null), { notify });
   const tellOpen = staffNotifier(ctx.notify, { notify });
   const byUser = new Set(shifts.map((s) => s.userId).filter(Boolean));
   const message = text || (eventId ? say('eventShiftsPosted', ctx.store.get('events', eventId)?.name) : say('schedulePosted', day(start, { dow: false }), day(end, { dow: false })));

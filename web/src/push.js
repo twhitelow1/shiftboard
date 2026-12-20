@@ -32,6 +32,15 @@ export function startServiceWorker() {
   });
 }
 
+/** The refresh button: check for a newer service worker (briefly), then load the page again so a home-screen app picks up the latest version. */
+export async function refreshApp() {
+  try {
+    const reg = 'serviceWorker' in navigator ? await withTimeout(navigator.serviceWorker.getRegistration('/'), 1500) : null;
+    if (reg) await withTimeout(reg.update(), 2000);
+  } catch { /* offline or slow: reload anyway */ }
+  location.reload();
+}
+
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Timed out')), ms))]);
 
 /** The service worker registration once it's active (so a tap can subscribe right away), or null. */

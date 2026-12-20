@@ -91,7 +91,7 @@ export function postedSetupList({ notes, store, settings: st = {}, now = new Dat
     const lang = langOf(u, st);
     const a = n.args?.[lang] || n.args?.en || [];
     const week = a.length >= 2 ? (lang === 'es' ? `${a[0]} al ${a[1]}` : `${a[0]} – ${a[1]}`) : '';
-    out.push({ user: u, week, lang });
+    out.push({ user: u, week, lang, note: n.publishNote || '' });
   }
   return out;
 }
@@ -104,9 +104,9 @@ export async function sendPostedSetupEmails({ notes, store, settings, appUrl, br
   list = list || postedSetupList({ notes, store, settings, now });
   if (!list.length || !mailer?.enabled) return { sent: 0 };
   const messages = [];
-  for (const { user, week, lang } of list) {
+  for (const { user, week, lang, note } of list) {
     const token = await createToken(user.id);
-    messages.push(postedSetupEmail({ user, link: `${appUrl}/#/welcome?token=${token}`, restaurant, brand, week, lang }));
+    messages.push(postedSetupEmail({ user, link: `${appUrl}/#/welcome?token=${token}`, restaurant, brand, week, note, lang }));
   }
   await mailer.sendMany(messages, { idempotencyKey });
   await stamp(list.map((x) => x.user.id));

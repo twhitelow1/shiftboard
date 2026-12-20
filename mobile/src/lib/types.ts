@@ -151,6 +151,7 @@ export interface AppNotification {
   link?: string;
   read: boolean;
   at: string;
+  publishNote?: string; // the manager's message on a posted schedule (core/publish-notify.js)
 }
 
 // The 86 List (core/eighty-six.js): eightySix.board.get and eightySix.summary.

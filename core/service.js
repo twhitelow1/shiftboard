@@ -1181,7 +1181,7 @@ export function createService(store, opts = {}) {
       if (remember && !eventId) putSettings({ publishPdf: remember });
       // Posted again after an unpublish: those people hear what changed for them instead (core/unpublish.js).
       const told = eventId ? new Set() : unpublish.republished({ start, end, published: drafts, args: { notify: tell } });
-      const { notified } = scheduleNotice({ notify, users, say, day, store }, { shifts: drafts, start, end, eventId, notify: tell, attach, skip: told });
+      const { notified } = scheduleNotice({ notify, users, say, day, store }, { shifts: drafts, start, end, eventId, notify: tell, attach, skip: told, note: opts.note });
       if (drafts.length) slog(actor, 'week.publish', { kind: 'week', date: start || drafts[0].date, weekStart: start || null, affected: drafts.map((s) => s.userId), extra: { count: drafts.length, end: end || null, eventId: eventId || null, silent: !tell } });
       const overTold = conflicts.onPublish(actor, drafts, tell); // scheduled over a blocked day: told once (core/schedule-conflicts.js)
       return { published: drafts.length, notified, silent: !tell, ...(overTold ? { conflictsNotified: overTold } : {}) };

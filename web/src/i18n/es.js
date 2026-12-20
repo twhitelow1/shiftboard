@@ -114,6 +114,7 @@ const catalog = {
     saving: 'Guardando…',
     saveAndSignIn: 'Guardar y entrar',
     notifications: 'Notificaciones',
+    refresh: 'Actualizar',
     youreAllCaughtUp: 'Estás al día.',
     signOut: 'Cerrar sesión',
     mine: 'Míos',

@@ -115,6 +115,7 @@ const catalog = {
     saving: 'Saving…',
     saveAndSignIn: 'Save and sign in',
     notifications: 'Notifications',
+    refresh: 'Refresh',
     youreAllCaughtUp: 'You\'re all caught up.',
     signOut: 'Sign out',
     mine: 'Mine',
