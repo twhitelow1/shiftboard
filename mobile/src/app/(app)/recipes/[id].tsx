@@ -1,5 +1,5 @@
 // One recipe: ingredients (with the house recipe each one uses), method, glass, garnish, notes, "Used in", and for a
-// cocktail its batch: 1 L, 1.75 L, 3 L or a number of drinks, worked out by the server (recipes.batch, core/recipe-batch.js):
+// cocktail its batch: 1 L, 1.75 L, 3 L, a quart container filled full or a number of drinks, worked out by the server (recipes.batch, core/recipe-batch.js):
 // spirits and liqueurs only, the same ratios, in ml and liters, what to pour per drink and the fresh ingredients to add.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -93,7 +93,7 @@ function BatchCard({ id }: { id: string }) {
   const c = useColors();
   const [size, setSize] = useState<string>('equal'); // default: every oz becomes 1 L
   const [drinks, setDrinks] = useState('10');
-  const args = size === 'equal' ? { id, equal: true } : size === 'drinks' ? { id, drinks: Math.max(1, Math.min(5000, Math.round(Number(drinks) || 1))) } : { id, liters: Number(size) };
+  const args = size === 'equal' ? { id, equal: true } : size === 'drinks' ? { id, drinks: Math.max(1, Math.min(5000, Math.round(Number(drinks) || 1))) } : size === 'quart' ? { id, quart: true } : { id, liters: Number(size) };
   const b = useRpc<Batch>('recipes.batch', args, [JSON.stringify(args)]);
   const n = (v: number) => String(v).replace('.', lang === 'es' ? ',' : '.');
   return (
@@ -101,11 +101,12 @@ function BatchCard({ id }: { id: string }) {
       <Txt bold>{t('recipes.batch')}</Txt>
       <Txt v="small" tone="faint">{t('recipes.batchHelp')}</Txt>
       <Chips single value={[size]} onChange={(v) => v[0] && setSize(v[0])} label={t('recipes.batch')}
-        options={[{ value: 'equal', label: t('recipes.byEqual') }, { value: '1', label: `${n(1)} L` }, { value: '1.75', label: `${n(1.75)} L` }, { value: '3', label: `${n(3)} L` }, { value: 'drinks', label: t('recipes.drinks') }]} />
+        options={[{ value: 'equal', label: t('recipes.byEqual') }, { value: '1', label: `${n(1)} L` }, { value: '1.75', label: `${n(1.75)} L` }, { value: '3', label: `${n(3)} L` }, { value: 'quart', label: t('recipes.quart') }, { value: 'drinks', label: t('recipes.drinks') }]} />
       {size === 'drinks' ? <Field label={t('recipes.drinks')} value={drinks} onChangeText={setDrinks} keyboardType="number-pad" /> : null}
       {!b.data ? <Loading /> : b.data.empty ? <Notice tone="brand" text={t('recipes.nothingToBatch')} /> : (
         <View style={{ gap: 6 }}>
           <Txt v="small" tone="muted">{(b.data.mode !== 'drinks' ? t('recipes.makes', { count: n(b.data.drinks), liters: `${n(b.data.totalLiters)} L` }) : t('recipes.forDrinks', { count: b.data.drinks, liters: `${n(b.data.totalLiters)} L` }))}</Txt>
+          {size === 'quart' ? <Txt v="small" tone="muted">{t('recipes.quartFull')}</Txt> : null}
           {b.data.lines.map((l) => (
             <View key={l.name} style={[styles.line, { borderColor: c.border }]}>
               <Txt style={{ flex: 1 }}>{l.name}</Txt>
