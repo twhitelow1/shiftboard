@@ -29,6 +29,7 @@ import Inventory from './pages/Inventory.jsx'; // Inventory control, a plan add-
 import Reports from './pages/Reports.jsx';
 import Account from './pages/Security.jsx';
 import Announcements from './pages/Announcements.jsx';
+import Chat from './pages/Chat.jsx'; // Team chat (core/chat.js)
 import TradeStats from './pages/reports/TradeStats.jsx';
 import { ViewAsButton, ViewAsBanner, ViewAsDialog, endView } from './pages/ViewAs.jsx';
 import { setTradesOn } from './pages/TradeHint.jsx';
@@ -78,6 +79,7 @@ const NAV = [
   { key: 'stock', group: 'floor', label: 'stock.nav', icon: 'box', feature: 'stock' }, // Stock lists: everyone (core/stock.js)
   { key: 'products', side: false, label: 'stock.libraryNav', icon: 'search', feature: 'stock' }, // the product library: look anything up
   { key: 'swaps', label: 'main.swapsTrades', short: 'main.swaps', icon: 'swap', badge: 'swaps', feature: 'trades' },
+  { key: 'chat', label: 'chat.nav', icon: 'chat', badge: 'chat', chat: true }, // Team chat: everyone, unless an admin turned it off (core/chat.js)
   { key: 'announcements', group: 'floor', label: 'announcements.title', icon: 'megaphone', feature: 'announcements' },
   { key: 'ask', group: 'people', label: 'assistant.nav', icon: 'sparkle', feature: 'assistant' }, // Ask ShiftBoard (plan ∩ role)
   { key: 'trade-stats', label: 'tradeStats.title', icon: 'chart', mgr: true, hide: true }, // linked from Team and Swaps
@@ -216,6 +218,17 @@ function App() {
   const [viewAsOpen, setViewAsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false); // Report a problem
   const [tour, setTour] = useState(null); // the guided tour running (web/src/tours.js)
+  const [chat, setChat] = useState({ on: false, unread: 0 }); // Team chat: on, and its unread badge (chat.summary)
+  useEffect(() => {
+    if (!boot) return undefined;
+    let live = true;
+    const tick = () => { if (document.visibilityState !== 'hidden') call('chat.summary').then((r) => { if (live) setChat(r); }).catch(() => {}); };
+    tick();
+    const id = setInterval(tick, 30_000);
+    window.addEventListener('sb:chat', tick);
+    window.addEventListener('focus', tick);
+    return () => { live = false; clearInterval(id); window.removeEventListener('sb:chat', tick); window.removeEventListener('focus', tick); };
+  }, [boot?.me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [toast, toasts] = useToasts();
   const parts = useHashRoute();
   const [config, setConfig] = useState({ email: false, emailFrom: null });
@@ -322,19 +335,19 @@ function App() {
     return signedOut(<ConsentGate me={ctx.me} sms={sms} legal={config.legal} call={call} onDone={refresh} onSignOut={async () => { await logout(); setBoot(null); setAuthed(false); }} />);
   }
 
-  const nav = NAV.filter((n) => (!n.mgr || ctx.isMgr) && (!n.admin || ctx.isAdmin) && (!n.feature || ctx.has(n.feature)) && !n.hide);
+  const nav = NAV.filter((n) => (!n.mgr || ctx.isMgr) && (!n.admin || ctx.isAdmin) && (!n.feature || ctx.has(n.feature)) && (!n.chat || chat.on) && !n.hide);
   const home = [ctx.isMgr ? 'schedule' : 'my', 'my', 'schedule', 'calendar'].find((k) => nav.some((n) => n.key === k)) || nav[0]?.key || 'account';
   const offPlan = (key) => NAV.some((n) => n.key === key && n.feature && !ctx.has(n.feature));
   // The phone app sends people who still need a second step to #/security-setup: My settings → Sign-in & security.
   const asked = parts[0] === 'security-setup' ? 'account' : parts[0];
   const route = asked && !offPlan(asked) ? asked : home;
-  const badges = { swaps: (ctx.canApprove ? ctx.pendingApprovals : 0) + ctx.openOffers, timeoff: 0 };
+  const badges = { swaps: (ctx.canApprove ? ctx.pendingApprovals : 0) + ctx.openOffers, timeoff: 0, chat: chat.unread || 0 };
   const current = NAV.find((n) => n.key === route) || NAV[0];
 
   const Page = {
     schedule: Schedule, calendar: CalendarPage, my: MyShifts, swaps: Swaps, events: Events, tips: Tips,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix, reports: Reports,
-    account: Account, announcements: Announcements, 'trade-stats': TradeStats,
+    account: Account, announcements: Announcements, chat: Chat, 'trade-stats': TradeStats,
     forecast: Forecast, team: Team, timeoff: TimeOff, settings: Settings, venue: Venue, training: Training, 86: EightySix,
     account: Account, impact: ImpactReport, kudos: Kudos, ask: Assistant, feedback: Feedback, 'feedback-inbox': FeedbackInbox, stock: Stock, products: Library, inventory: Inventory,
     recipes: Recipes, learning: Learning, 'staff-reviews': StaffReviews, 'my-reviews': MyReviews, 'schedule-log': ScheduleLog, 'my-changes': MyChanges, 'who-works-where': WhoWorksWhere, 'draft-ai': DraftWithAi,
@@ -352,6 +365,12 @@ function App() {
       {ctx.canViewAs && <ViewAsButton onOpen={() => setViewAsOpen(true)} />}
       <LanguageSwitch />
       <RefreshButton />
+      {chat.on && (
+        <button className="btn ghost icon topbar-bell topbar-chat" onClick={() => { location.hash = '#/chat'; }} aria-label={t('chat.open')} title={t('chat.open')} style={{ position: 'relative' }}>
+          <Icon name="chat" />
+          {chat.unread > 0 && <span className="count" style={{ position: 'absolute', top: -2, right: -4 }}>{chat.unread}</span>}
+        </button>
+      )}
       <button className="btn ghost icon topbar-bell" onClick={() => setNotifOpen(true)} aria-label={t('main.notifications')} style={{ position: 'relative' }}>
         <Icon name="bell" />
         {ctx.unread > 0 && <span className="count" style={{ position: 'absolute', top: -2, right: -4 }}>{ctx.unread}</span>}

@@ -27,12 +27,17 @@
 //   programming.calendar.apply  { id, selections?, dryRun? } → saves the ticked ones (programming through
 //                               programming.save; events as confirmed events, no per-event notification); one audit entry (programming.calendarImport, with via) besides theirs
 //   programming.calendar.forget → forgets the remembered page
+// A file instead of a page (a photo, PDF or text of a lineup or a weekly schedule, read by Ask ShiftBoard's file
+// import, server/assistant/import-registry.js), the same suggestions and the same apply:
+//   programming.fileImport.get    { events } → { today, rooms, line, recurring, oneOffs, unmatched } (nothing saved)
+//   programming.fileImport.apply  { events, name } → keeps the read (source 'file') and saves what isn't a
+//                                 duplicate; recurring items with no room matched go to the whole venue
 import { uid } from './store.js';
 import { addDays, dow, toMin, daysBetween } from './time.js';
 import { cleanArea, sameArea } from './areas.js';
 import { roleAllows, ROLE_OFF } from './role-features.js';
 import { canManageEvents } from './roles.js';
-import { COLORS, PROG_COL } from './programming.js';
+import { COLORS, PROG_COL, isRegularService } from './programming.js';
 
 export const IMPORTS = 'calendarImports';
 export const SOURCES = 'calendarSources';
@@ -263,7 +268,7 @@ const WORDS = {
 /**
  * The RPCs. d: { store, settings(), fail, needAuth, now, layouts, api (to call programming.save / events.save), langOf, logVia }.
  */
-export function calendarImportApi({ store, settings, fail, needAuth, now, layouts, api, langOf, logVia }) {
+export function calendarImportApi({ store, settings, fail, needAuth, now, today = () => now().toISOString().slice(0, 10), layouts, api, langOf, logVia }) {
   const needEdit = (a) => { needAuth(a); if (!canImportCalendar(a, settings())) fail(403, ROLE_OFF); };
   const W = (a) => WORDS[langOf(a) === 'es' ? 'es' : 'en'];
   const roomNames = () => {
@@ -314,7 +319,57 @@ export function calendarImportApi({ store, settings, fail, needAuth, now, layout
     return { items, events };
   }
 
+  /** Events read from a file → a read like a page's (cleaned; dates in order; a window around them). */
+  function fileRead(events) {
+    const t = today();
+    const list = (Array.isArray(events) ? events : []).slice(0, 400).map((e, i) => {
+      const o = e && typeof e === 'object' ? e : {};
+      const title = String(o.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      const date = DATE.test(String(o.date || '')) ? String(o.date) : '';
+      const days = Array.isArray(o.days) ? [...new Set(o.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+      if (!title || (!date && !days.length)) return null;
+      return {
+        title, date, start: TIME.test(String(o.start || '')) ? o.start : '', end: TIME.test(String(o.end || '')) ? o.end : '',
+        room: String(o.room || '').slice(0, 80), description: String(o.description || '').slice(0, 300), url: '',
+        ...(!date ? { uid: `file${i}`, recurrence: { days, first: t, ...(o.interval === 2 ? { interval: 2 } : {}) } } : {}),
+      };
+    }).filter(Boolean);
+    // A dated night with no time (a DJ lineup) takes the hours of what that room runs that weekday: a weekly item in
+    // this file, else the venue's programming (not regular service). An après set ("(Après)") has its own hours: left blank.
+    const rooms = roomNames();
+    const aliases = store.get(SOURCES, 'main')?.aliases || {};
+    const weekly = [
+      ...list.filter((e) => e.recurrence && e.start).map((e) => ({ room: roomOfEvent(e, rooms, aliases).room, days: e.recurrence.days, start: e.start, end: e.end, regular: isRegularService({ name: e.title }) })),
+      ...store.list(PROG_COL, (x) => x.active !== false && x.start).map((x) => ({ room: x.rooms?.length === 1 ? x.rooms[0] : '', days: x.days || [], start: x.start, end: x.end || '', regular: isRegularService(x) })),
+    ].filter((w) => w.room && !w.regular);
+    for (const e of list) {
+      if (!e.date || e.start || /apr[eè]s/i.test(e.title)) continue;
+      const room = roomOfEvent(e, rooms, aliases).room;
+      const hit = room && weekly.find((w) => sameArea(w.room, room) && w.days.includes(dow(e.date)));
+      if (hit) { e.start = hit.start; e.end = hit.end; }
+    }
+    const dates = list.map((e) => e.date).filter(Boolean).sort();
+    return { url: '', source: 'file', from: dates[0] && dates[0] < t ? dates[0] : t, to: addDays(dates.at(-1) && dates.at(-1) > t ? dates.at(-1) : t, 7), events: list };
+  }
+  /** A file's suggestions with every recurring item that has no room on the whole venue. */
+  const fileSelections = (plan) => ({ recurring: Object.fromEntries(plan.recurring.filter((r) => !r.room).map((r) => [r.key, { room: '*' }])) });
+
   return {
+    'programming.fileImport.get': (actor, { events } = {}) => {
+      needEdit(actor);
+      const read = fileRead(events);
+      const p = planOf(read);
+      const items = p.recurring.filter((r) => r.include).length;
+      const evs = p.oneOffs.filter((o) => o.include).length;
+      return { today: today(), rooms: roomNames(), canEvents: canManageEvents(actor), line: W(actor).line(items, evs), ...p };
+    },
+    'programming.fileImport.apply': (actor, { events } = {}) => {
+      needEdit(actor);
+      const read = fileRead(events);
+      if (!read.events.length) fail(400, W(actor).nothing);
+      const id = keepCalendarRead(store, actor, { read, at: now().toISOString() });
+      return api['programming.calendar.apply'](actor, { id, selections: fileSelections(planOf(read)) });
+    },
     'programming.calendar.get': (actor, { id } = {}) => {
       needEdit(actor);
       const imp = importOf(actor, id);

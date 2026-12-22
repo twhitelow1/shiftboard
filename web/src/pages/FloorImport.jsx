@@ -29,11 +29,11 @@ export function downloadBlob(blob, filename) {
 }
 
 /** A picture or a PDF's first page, shrunk to a JPEG the server takes: { base64, dataUrl, mediaType, width, height }. */
-export async function preparePicture(file) {
+export async function preparePicture(file, { maxSide = MAX_SIDE } = {}) {
   let source;
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
     const { pdfFirstPageCanvas } = await import('../pdf.js');
-    source = await pdfFirstPageCanvas(file, MAX_SIDE);
+    source = await pdfFirstPageCanvas(file, maxSide);
   } else {
     source = await new Promise((resolve, reject) => {
       const img = new Image();
@@ -44,7 +44,7 @@ export async function preparePicture(file) {
     });
   }
   const w0 = source.naturalWidth || source.width, h0 = source.naturalHeight || source.height;
-  for (const side of [MAX_SIDE, 1200, 900]) {
+  for (const side of [...new Set([maxSide, MAX_SIDE, 1200, 900])].filter((x) => x <= maxSide)) {
     const k = Math.min(1, side / Math.max(w0, h0));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(w0 * k));

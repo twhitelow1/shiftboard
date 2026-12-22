@@ -44,7 +44,7 @@ export async function readAttachment(f) {
       if (!IS_DEMO) { const { pdfToItems } = await import('./pdf.js'); items = (await pdfToItems(f)).items; }
       payload = { ...base, items, ...(!items.length && f.size <= MAX_PDF_BYTES ? { data: await base64(f) } : {}) };
     } else {
-      const p = await preparePicture(f);
+      const p = await preparePicture(f, { maxSide: 2000 }); // a document photo stays sharp (a lineup, a menu)
       if (!p) throw err('assistant.fileUnreadable');
       picture = { ...p, name: f.name };
       payload = { ...base, type: p.mediaType, mediaType: p.mediaType, data: p.base64, width: p.width, height: p.height };

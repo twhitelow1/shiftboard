@@ -5,6 +5,7 @@ import legal from './es-legal.js'; // nombre legal y nombre con el que se conoce
 import reports from './es-reports.js'; // Informes (gerentes)
 import trades from './es-trades.js'; // Trades & pickups by season, Settings → Seasons, Announcements
 import tours from './es-tours.js'; // Training mode and the guided tours
+import chat from './es-chat.js'; // Team chat
 import report from './es-report.js'; // Reportar un problema, y la pantalla cuando algo falla
 import claude from './es-claude.js'; // el conector de Claude
 import impact from './es-impact.js'; // Impacto positivo y OpenTable
@@ -2335,6 +2336,7 @@ const catalog = {
   ...legal,
   ...trades,
   ...tours,
+  ...chat,
   ...reports,
   ...report,
   ...claude,

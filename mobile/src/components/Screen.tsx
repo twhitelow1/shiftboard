@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { useI18n } from '@/i18n';
+import { useChatSummary } from '@/lib/chat';
 import { useSession } from '@/lib/session';
 import { Icon } from './Icon';
 import { LanguageButton } from './LanguageButton';
@@ -70,6 +71,7 @@ export function Screen({ title, back, bell = !back, children, onRefresh, scroll 
           )}
           {/* Long titles (often in Spanish) get two smaller lines instead of being cut off. */}
           <Txt v="h2" lines={2} style={[styles.title, { color: fg }, title.length > 20 && { fontSize: 16, lineHeight: 19 }]}>{title}</Txt>
+          {bell && token ? <ChatButton fg={fg} ring={backdrop ? c.loginBg : c.nav} /> : null}
           {bell && token ? (
             <Pressable onPress={() => router.push('/notifications')} style={styles.iconBtn} hitSlop={4} accessibilityRole="button"
               accessibilityLabel={unread ? `${t('header.notifications')}, ${tn('header.unread', unread)}` : t('header.notifications')} testID="bell">
@@ -90,6 +92,21 @@ export function Screen({ title, back, bell = !back, children, onRefresh, scroll 
         </KeyboardAvoidingView>
       ) : body}
     </View>
+  );
+}
+
+/** Team chat (core/chat.js), with its unread count, beside the bell. Hidden when the restaurant turned chat off. */
+function ChatButton({ fg, ring }: { fg: string; ring: string }) {
+  const c = useColors();
+  const { t, tn } = useI18n();
+  const chat = useChatSummary();
+  if (!chat.on) return null;
+  return (
+    <Pressable onPress={() => router.push('/chat')} style={styles.iconBtn} hitSlop={4} accessibilityRole="button" testID="chat-button"
+      accessibilityLabel={chat.unread ? `${t('chat.title')}, ${tn('chat.unread', chat.unread)}` : t('chat.title')}>
+      <Icon name="message" size={22} color={fg} />
+      {chat.unread > 0 ? <View style={[styles.dot, { backgroundColor: c.bad, borderColor: ring }]}><Text style={styles.dotText}>{chat.unread > 99 ? '99+' : chat.unread}</Text></View> : null}
+    </Pressable>
   );
 }
 

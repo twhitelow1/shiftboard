@@ -6,6 +6,8 @@ import { Platform } from 'react-native';
 import type { AskFilePayload } from './assistant';
 import { pickPhotos, shrink } from './photos';
 
+// A document photo (a menu, a lineup, a schedule) needs to stay sharp: larger than the 86 List's pictures.
+export const DOC_PHOTO = { maxSide: 2000, maxBytes: 1_100_000 };
 export const MAX_FILE_BYTES = 1_400_000; // the server takes about 2 MB per request (base64 adds a third)
 export type Attached = { file: AskFilePayload } | { denied: true } | { error: 'type' | 'tooBig' | 'unreadable' } | null;
 type Words = { title: string; why: string; allow: string; cancel: string };
@@ -20,7 +22,7 @@ const photoPayload = (name: string, p: { dataUrl: string; w: number; h: number }
 
 /** A photo from the library or the camera. */
 export async function attachPhoto(source: 'camera' | 'library', words: Words): Promise<Attached> {
-  const r = await pickPhotos(source, 1, words);
+  const r = await pickPhotos(source, 1, words, DOC_PHOTO);
   if ('denied' in r) return { denied: true };
   if ('failed' in r) return { error: 'unreadable' };
   const p = r.photos[0];
@@ -44,7 +46,7 @@ export function attachWebFile(): Promise<Attached> {
         if (IMAGE.test(f.name) || f.type.startsWith('image/')) {
           const url = URL.createObjectURL(f);
           const size = await new Promise<{ w: number; h: number }>((ok, bad) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = bad; i.src = url; });
-          const p = await shrink(url, size.w, size.h);
+          const p = await shrink(url, size.w, size.h, DOC_PHOTO);
           URL.revokeObjectURL(url);
           resolve(p ? { file: photoPayload(f.name, p) } : { error: 'unreadable' });
           return;
