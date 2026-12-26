@@ -32,8 +32,12 @@ export function signInStatus(e) {
 
 export default function Team({ parts = [] }) {
   const t = useT();
-  const { employees, jobCodes, jobs, me, emailEnabled, refresh, toast, has } = useApp();
+  const { employees, jobCodes, jobs, me, emailEnabled, refresh, toast, has, call } = useApp();
   const [tab, setTab] = useState('people');
+  // People removed from the team (employees.remove): hidden here, even with "Show inactive".
+  const [removed, setRemoved] = useState(() => new Set());
+  const loadRemoved = () => call('employees.removed.list').then((ids) => setRemoved(new Set(ids || []))).catch(() => {});
+  useEffect(() => { if (!IS_DEMO) loadRemoved(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('');
   const [job, setJob] = useState('');
   const [role, setRole] = useState('');
@@ -49,7 +53,7 @@ export default function Team({ parts = [] }) {
     if (e) { setEdit(e); history.replaceState(null, '', '#/team'); }
   }, [parts[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = employees.filter((e) => (showInactive || e.active !== false) && nameMatches(e, q)
+  const list = employees.filter((e) => !removed.has(e.id) && (showInactive || e.active !== false) && nameMatches(e, q)
     && (!job || e.jobCodes?.some((j) => j.jobCodeId === job)) && (!role || roleOf(e) === role)
     && (!noEmailOnly || !deliverable(e.email)));
   const depts = [...new Set(jobCodes.map((j) => j.department))];
@@ -153,7 +157,7 @@ export default function Team({ parts = [] }) {
         ))}
       </>}
 
-      {edit && <EmployeeDialog emp={edit} onClose={(changed) => { setEdit(null); if (changed) refresh(); }} />}
+      {edit && <EmployeeDialog emp={edit} onClose={(changed) => { setEdit(null); if (changed) { refresh(); loadRemoved(); } }} />}
       {adding && <AddEmployeeDialog onClose={(changed) => { setAdding(false); if (changed) refresh(); }}
         onFullEditor={() => { setAdding(false); setEdit({ jobCodes: [], role: 'employee', active: true, onSchedule: true }); }} />}
       {editJob && <JobDialog job={editJob} onClose={() => setEditJob(null)} />}
@@ -322,6 +326,7 @@ function EmployeeDialog({ emp, onClose }) {
       {emp.id && <PersonLearning person={emp} />}
 
       {emp.id && editable && !self && roleOf(emp) !== 'super_admin' && <MergePerson emp={emp} onDone={() => onClose(true)} />}
+      {emp.id && editable && !self && !IS_DEMO && <RemovePerson emp={emp} onDone={() => onClose(true)} />}
 
       {emp.id && !IS_DEMO && (editable || self) && (
         <div className="card card-pad col" style={{ gap: 8, background: 'var(--bg-2, transparent)' }}>
@@ -460,6 +465,29 @@ function MergePerson({ emp, onDone }) {
           {choices.map((e) => <option key={e.id} value={e.id}>{e.name}{e.sheetName ? ` (${e.sheetName})` : ''}</option>)}
         </select>
         <button type="button" className={`btn ${sure ? 'danger solid' : ''}`} disabled={!into || busy} onClick={merge}><Icon name="copy" />{sure ? t('team.tapAgainMergeIntoName', { name: target?.name }) : t('team.merge')}</button>
+      </div>
+    </Field>
+  );
+}
+
+/** Remove from the team: their sign-in is gone for good and they're hidden from Team; their history stays. */
+function RemovePerson({ emp, onDone }) {
+  const t = useT();
+  const { call } = useApp();
+  const [sure, setSure] = useState(false);
+  const [run, busy] = useAction();
+  const remove = async () => {
+    if (!sure) return setSure(true);
+    const r = await run(() => call('employees.remove', { userId: emp.id }), t('team.removedName', { name: emp.name }));
+    if (r) onDone();
+  };
+  return (
+    <Field label={t('team.removeFromTeam')} help={t('team.removeHelp', { name: emp.name })}>
+      <div className="row wrap">
+        <button type="button" className={`btn danger ${sure ? 'solid' : ''}`} disabled={busy} onClick={remove}>
+          <Icon name="trash" />{sure ? t('team.tapAgainRemove', { name: emp.name }) : t('team.removeFromTeam')}
+        </button>
+        {sure && <button type="button" className="btn" onClick={() => setSure(false)}>{t('common.cancel')}</button>}
       </div>
     </Field>
   );

@@ -131,6 +131,8 @@ const METHOD_FEATURES = {
   'settings.laborRules': ['forecast'],
   'employees.save': ['team'],
   'employees.merge': ['team'],
+  'employees.remove': ['team'],
+  'employees.removed.list': ['team'],
   'employees.resetPassword': ['team'],
   'employees.importMapping': ['team'], // smart import (core/import-api.js)
   'employees.importPreview': ['team'],

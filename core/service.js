@@ -813,6 +813,32 @@ export function createService(store, opts = {}) {
       const merged = store.update('users', into.id, patch);
       return { ...out, into: legalNameFor(actor, merged, userView(merged)) };
     },
+    // Remove from the team: their sign-in is gone for good (email, phone, password, devices cleared; signed out
+    // everywhere) and they're hidden from Team, even with "Show inactive". Their name and history stay (past shifts,
+    // tips, reviews), so reports still add up. Not yourself, not the last active Super Admin. Audited.
+    'employees.remove': (actor, { userId } = {}) => {
+      needMgr(actor);
+      const u = userById(userId);
+      if (!u) fail(404, 'Person not found');
+      if (u.id === actor.id) fail(400, 'You can’t remove yourself.');
+      if (!canManageUser(actor, u)) fail(403, `Only a higher role can remove ${/^[AEIOU]/.test(roleLabel(u)) ? 'an' : 'a'} ${roleLabel(u)}`);
+      if (roleOf(u) === 'super_admin' && !users().some((x) => x.id !== u.id && roleOf(x) === 'super_admin' && x.active !== false)) {
+        fail(400, 'There must always be at least one active Super Admin. Make someone else a Super Admin first.');
+      }
+      const at = now().toISOString();
+      store.update('users', u.id, {
+        active: false, removed: true, removedAt: at, removedBy: actor.id, email: '', phone: '', sheetName: '', passwordHash: null,
+        sessionVersion: (u.sessionVersion || 0) + 1, smsConsent: false, emailConsent: false,
+      });
+      for (const col of ['deviceTokens', 'pushSubscriptions']) for (const x of store.list(col, (d) => d.userId === u.id)) store.remove(col, x.id);
+      store.insert('auditLog', { id: uid('aud'), at, actorId: actor.id, targetId: u.id, action: 'employees.removed', details: { name: u.name } });
+      return { ok: true, id: u.id };
+    },
+    /** The ids of people removed from the team (Team hides them). */
+    'employees.removed.list': (actor) => {
+      needMgr(actor);
+      return store.list('users', (u) => u.removed === true).map((u) => u.id);
+    },
     // Anyone's own; someone else's: managers and up (and supervisors for employees if Roles & features allows it).
     // Logged with before → after per day, and the person is told when it wasn't them (core/availability-api.js).
     'employees.setAvailability': (actor, a = {}) => availability.rpc(actor, a),
